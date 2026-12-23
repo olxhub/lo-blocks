@@ -14,13 +14,13 @@ import {
   useEffect, useEffectEvent, useLayoutEffect, useRef, useState,
   type DragEvent, type PointerEvent as ReactPointerEvent,
 } from 'react';
-import type { Passage } from './types';
+import type { ChoiceIndex, Passage } from './types';
 
 interface Gesture {
   pointerId: number;
   /** Where the press was, and the last choice the pointer reached. */
-  from: number;
-  to: number;
+  from: ChoiceIndex;
+  to: ChoiceIndex;
   /** What the choices become: a category, or null to clear. Fixed at the press. */
   category: string | null;
   /** Released on the choice of the press: the click is still to come. */
@@ -30,16 +30,18 @@ interface Gesture {
 interface GestureOptions {
   passage: Passage;
   enabled: boolean;
-  categoryOnPress: (choiceIndex: number) => string | null;
+  categoryOnPress: (choiceIndex: ChoiceIndex) => string | null;
   /** Called with the choice of a press, and with null when the gesture is over. */
-  setAnchor: (choiceIndex: number | null) => void;
+  setAnchor: (choiceIndex: ChoiceIndex | null) => void;
   /** The arguments of marks.setRange. Called at most once, on release. */
-  commit: (from: number, to: number, category: string | null) => void;
+  commit: (from: ChoiceIndex, to: ChoiceIndex, category: string | null) => void;
 }
 
-function choiceIndexAt(container: Element, element: Element | null): number | null {
+function choiceIndexAt(container: Element, element: Element | null): ChoiceIndex | null {
   const label = element?.closest<HTMLElement>('[data-choice]');
-  return label && container.contains(label) ? Number(label.dataset.choice) : null;
+  if (!label || !container.contains(label)) return null;
+  // A cast: _ChoiceControl.tsx wrote the attribute from a ChoiceIndex.
+  return Number(label.dataset.choice) as ChoiceIndex;
 }
 
 export function useGesture({ passage, enabled, categoryOnPress, setAnchor, commit }: GestureOptions) {

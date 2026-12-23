@@ -10,9 +10,12 @@
 // kept whole or ignored whole: nothing is guessed, and nothing throws.
 // normalize() is idempotent, and decode(encode(marks)) gives the same marks.
 
-import { integers } from '@/lib/util';
 import { addressOf, resolveAddress } from './address';
-import { NO_CATEGORY, type Passage, type Run, type Selection, type TextRange } from './types';
+import { choiceIndices, choicesBetween, findChoice } from './indices';
+import {
+  NO_CATEGORY, type ChoiceIndex, type Passage, type PieceIndex, type Run, type Selection,
+  type TextRange,
+} from './types';
 
 /** Opaque: read it with the functions below. */
 export type Marks = ReadonlySet<string>;
@@ -20,8 +23,9 @@ export type Marks = ReadonlySet<string>;
 type CategorizedRun = { run: Run; category: string };
 
 // Names of categories contain no colon: authoring.ts checks the attribute.
-const markOf = (choiceIndex: number, category: string) => `${choiceIndex}:${category}`;
-const choiceIndexOf = (mark: string) => Number(mark.slice(0, mark.indexOf(':')));
+const markOf = (choiceIndex: ChoiceIndex, category: string) => `${choiceIndex}:${category}`;
+// A cast: markOf() wrote it from a ChoiceIndex.
+const choiceIndexOf = (mark: string) => Number(mark.slice(0, mark.indexOf(':'))) as ChoiceIndex;
 
 /** Without declared categories there is one implicit category. */
 const categoriesOf = ({ categories }: Passage) => (categories.length ? categories : [NO_CATEGORY]);
@@ -68,7 +72,8 @@ export function toMarks(passage: Passage, runs: CategorizedRun[]): Marks {
   return new Set(runs.flatMap(({ run, category }) => {
     const ends = choiceEndsOf(passage, run);
     if (!ends) return [];
-    return integers(ends.from, ends.to).map(choiceIndex => markOf(choiceIndex, category));
+    return choicesBetween(passage.choices, ends.from, ends.to)
+      .map(choiceIndex => markOf(choiceIndex, category));
   }));
 }
 
@@ -76,18 +81,21 @@ export function toMarks(passage: Passage, runs: CategorizedRun[]): Marks {
  * The choice that starts with the first piece of the run, and the one that
  * ends with its last. Null if either is missing.
  */
-function choiceEndsOf({ choices }: Passage, run: Run): { from: number; to: number } | null {
-  const from = choices.findIndex(choice => choice.first === run.first);
-  const to = choices.findIndex(choice => choice.last === run.last);
-  return from < 0 || to < 0 ? null : { from, to };
+function choiceEndsOf(
+  { choices }: Passage, run: Run,
+): { from: ChoiceIndex; to: ChoiceIndex } | null {
+  const from = findChoice(choices, choice => choice.first === run.first);
+  const to = findChoice(choices, choice => choice.last === run.last);
+  return from === null || to === null ? null : { from, to };
 }
 
 /** 5. Grouping: pick="piece" merges neighbours on a line; otherwise one run per choice. */
 function groupMarks(passage: Passage, marks: Marks): CategorizedRun[] {
   return [NO_CATEGORY, ...passage.categories].flatMap(category => {
     const runs: CategorizedRun[] = [];
-    passage.choices.forEach(({ first, last }, choiceIndex) => {
+    choiceIndices(passage.choices).forEach(choiceIndex => {
       if (!marks.has(markOf(choiceIndex, category))) return;
+      const { first, last } = passage.choices[choiceIndex];
       const previous = runs[runs.length - 1];
       if (previous && extendsRun(passage, previous.run, first)) {
         previous.run.last = last;
@@ -99,7 +107,7 @@ function groupMarks(passage: Passage, marks: Marks): CategorizedRun[] {
   });
 }
 
-function extendsRun({ pick, pieces, text }: Passage, { last }: Run, next: number): boolean {
+function extendsRun({ pick, pieces, text }: Passage, { last }: Run, next: PieceIndex): boolean {
   return pick === 'piece' && next === last + 1
     // Blocks are separated by line breaks too.
     && !text.slice(pieces[last].end, pieces[next].start).includes('\n');
@@ -121,12 +129,12 @@ function inOrder(passage: Passage, runs: CategorizedRun[]): CategorizedRun[] {
 // --- Reading marks ---
 
 /** Null if not selected. If several are stored, the first in declared order. */
-export function categoryOf(passage: Passage, marks: Marks, choiceIndex: number): string | null {
+export function categoryOf(passage: Passage, marks: Marks, choiceIndex: ChoiceIndex): string | null {
   return categoriesOf(passage).find(category => marks.has(markOf(choiceIndex, category))) ?? null;
 }
 
 /** In the given category, or in any. */
-export function isSelected(marks: Marks, choiceIndex: number, category?: string): boolean {
+export function isSelected(marks: Marks, choiceIndex: ChoiceIndex, category?: string): boolean {
   return category === undefined
     ? [...marks].some(mark => choiceIndexOf(mark) === choiceIndex)
     : marks.has(markOf(choiceIndex, category));
@@ -138,8 +146,8 @@ export function countSelected(marks: Marks): number {
 
 /** A selection as displayed. `from` and `to` are its choices; `category` may be NO_CATEGORY. */
 export interface SelectedRange extends TextRange {
-  from: number;
-  to: number;
+  from: ChoiceIndex;
+  to: ChoiceIndex;
   text: string;
   category: string;
 }
@@ -165,14 +173,13 @@ export function selectedRanges(passage: Passage, marks: Marks): SelectedRange[] 
  * Indices outside the passage are clamped.
  */
 export function setRange(
-  passage: Passage, marks: Marks, from: number, to: number, category: string | null,
+  passage: Passage, marks: Marks, from: ChoiceIndex, to: ChoiceIndex, category: string | null,
 ): Marks {
   // A category that the passage does not declare changes nothing.
   if (category !== null && !categoriesOf(passage).includes(category)) return marks;
+  // An index can come from the page (useGesture.ts), so it is checked.
   if (!Number.isInteger(from) || !Number.isInteger(to)) return marks;
-  const lowest = Math.max(Math.min(from, to), 0);
-  const highest = Math.min(Math.max(from, to), passage.choices.length - 1);
-  const changed = integers(lowest, highest);
+  const changed = choicesBetween(passage.choices, from, to);
   return new Set([
     ...[...marks].filter(mark => !changed.includes(choiceIndexOf(mark))),
     ...(category === null ? [] : changed.map(choiceIndex => markOf(choiceIndex, category))),

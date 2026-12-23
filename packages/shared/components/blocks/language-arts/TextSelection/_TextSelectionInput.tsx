@@ -29,7 +29,7 @@ import { countSelected, decode, encode, isSelected, setRange } from './marks';
 import { contentOf, markedOf, markParts, toneOf, type Annotations } from './_annotations';
 import { Radios, SelectionList } from './_Controls';
 import { PassageView } from './_PassageView';
-import { NO_CATEGORY, type Block, type Selection } from './types';
+import { NO_CATEGORY, type Block, type ChoiceIndex, type Selection } from './types';
 import { useGesture } from './useGesture';
 
 const NO_SELECTIONS: Selection[] = [];
@@ -76,7 +76,7 @@ export default function TextSelectionInput(props: RuntimeProps) {
   // The one way to change the answer, with the arguments of marks.setRange. It
   // starts from the marks as rendered: the store and React handle a write in
   // microtasks, so before the browser's next event.
-  const edit = (from: number, to: number, category: string | null) => {
+  const edit = (from: ChoiceIndex, to: ChoiceIndex, category: string | null) => {
     const next = encode(passage, setRange(passage, marks, from, to, category));
     // The platform logs every write, changed or not. encode() is canonical, so
     // equal answers are equal as JSON.
@@ -89,7 +89,7 @@ export default function TextSelectionInput(props: RuntimeProps) {
 
   // A press toggles: it clears a choice that is selected in any category, and
   // otherwise selects it in the active one.
-  const categoryOnPress = (choiceIndex: number) =>
+  const categoryOnPress = (choiceIndex: ChoiceIndex) =>
     (isSelected(marks, choiceIndex) ? null : activeCategory);
   const { gesture, containerProps } = useGesture({
     passage,
@@ -106,12 +106,12 @@ export default function TextSelectionInput(props: RuntimeProps) {
   // memoized ChoiceControl, and what it does depends on this render's answer.
   // The ref holds the handler of the latest render and nothing else. Replay: it
   // is derived from props and fields at each render, so it carries no state.
-  const toggle = useRef<(choiceIndex: number) => void>(null!);
+  const toggle = useRef<(choiceIndex: ChoiceIndex) => void>(null!);
   // Not during render, which React may abandon.
   useLayoutEffect(() => {
     toggle.current = choiceIndex => edit(choiceIndex, choiceIndex, categoryOnPress(choiceIndex));
   });
-  const onToggle = useCallback((choiceIndex: number) => toggle.current(choiceIndex), []);
+  const onToggle = useCallback((choiceIndex: ChoiceIndex) => toggle.current(choiceIndex), []);
 
   // Not left to the link: the URL's fragment belongs to the application.
   const skip = (event: MouseEvent) => {

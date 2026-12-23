@@ -16,7 +16,8 @@
 // TODO(later): pieces within a word, as "weed/e" and "weed.2/e.1". Text that
 // a learner is still editing needs stable IDs for its words instead.
 
-import type { Passage, Run } from './types';
+import { findPiece } from './indices';
+import type { Address, Passage, Run } from './types';
 
 /**
  * The names of the pieces with these texts, in order: passage.ts stores each
@@ -39,7 +40,12 @@ export function namesOf(texts: string[]): string[] {
  * "#id" if the run is exactly a key run with an ID, otherwise the names of its
  * first and last pieces.
  */
-export function addressOf(passage: Passage, { first, last }: Run): string {
+export function addressOf(passage: Passage, run: Run): Address {
+  // The one place a string becomes an Address.
+  return spell(passage, run) as Address;
+}
+
+function spell(passage: Passage, { first, last }: Run): string {
   const named = passage.key.find(run => run.id && run.first === first && run.last === last);
   if (named) return `#${named.id}`;
   const { pieces } = passage;
@@ -49,6 +55,7 @@ export function addressOf(passage: Passage, { first, last }: Run): string {
 /**
  * Strict: only what addressOf writes resolves. The one alias is the address by
  * pieces of a run that has an ID, so that adding an ID keeps old answers.
+ * Takes any string: a stored address was made for the passage as it was then.
  */
 export function resolveAddress(passage: Passage, address: string): Run | null {
   // No piece begins with "#".
@@ -59,8 +66,8 @@ export function resolveAddress(passage: Passage, address: string): Run | null {
   const names = address.split(' ');
   if (names.length > 2) return null;
   const [first, last = first] = names.map(name =>
-    passage.pieces.findIndex(piece => piece.name === name));
-  if (first < 0 || last < 0) return null;
+    findPiece(passage.pieces, piece => piece.name === name));
+  if (first === null || last === null) return null;
   if (names.length === 1) return { first, last };
   if (last <= first) return null;
   return passage.pieces[first].block === passage.pieces[last].block ? { first, last } : null;

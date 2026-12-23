@@ -5,7 +5,7 @@
 
 import React, { Fragment, type ReactNode } from 'react';
 import { resolveContentPath } from '@/lib/content/contentPaths';
-import type { Block, InlineNode, Passage, TextRange } from './types';
+import type { Block, ChoiceIndex, InlineNode, Passage, TextRange } from './types';
 
 export type Link = Extract<InlineNode, { type: 'link' }>;
 
@@ -99,7 +99,7 @@ export function linksIn(nodes: InlineNode[]): Link[] {
  * which is a gap between choices or, in the Read view, a whole block.
  */
 export interface Part extends TextRange {
-  choiceIndex: number | null;
+  choiceIndex: ChoiceIndex | null;
 }
 
 /**

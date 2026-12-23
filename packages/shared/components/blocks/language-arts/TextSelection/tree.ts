@@ -2,10 +2,10 @@
 //
 // Walking the syntax tree, placed (with display ranges) or not.
 
-import type { ContainerNode, InlineNode, TextRange } from './types';
+import type { ContainerNode, InlineNode, SourceRange } from './types';
 
 /** The source range of plain text, which has no authored source. */
-export const NOWHERE: TextRange = { start: 0, end: 0 };
+export const NOWHERE: SourceRange = { start: 0, end: 0 };
 
 /** Every inline node, containers before their contents. */
 export function nodesIn<N extends { type: string; children?: any[] }>(

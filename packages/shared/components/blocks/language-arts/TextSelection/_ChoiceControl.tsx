@@ -4,9 +4,10 @@
 // checkbox is invisible and the text carries the whole look (textselection.css).
 
 import React, { memo, type MouseEvent, type ReactNode } from 'react';
+import type { ChoiceIndex } from './types';
 
 interface ChoiceControlProps {
-  choiceIndex: number;
+  choiceIndex: ChoiceIndex;
   selected: boolean;
   /** The index of the category: its colour. */
   tone: number;
@@ -14,7 +15,7 @@ interface ChoiceControlProps {
   preview?: 'select' | 'clear';
   /** Id of the element that names the category. */
   describedBy?: string;
-  onToggle: (choiceIndex: number) => void;
+  onToggle: (choiceIndex: ChoiceIndex) => void;
   children: ReactNode;
 }
 

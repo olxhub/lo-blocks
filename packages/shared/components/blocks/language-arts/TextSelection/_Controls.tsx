@@ -4,6 +4,7 @@
 
 import React, { useEffect, useId, useRef } from 'react';
 import type { SelectedRange } from './marks';
+import type { ChoiceIndex } from './types';
 
 interface RadiosProps {
   legend: string;
@@ -43,7 +44,7 @@ interface SelectionListProps {
   categories: string[];
   t: (key: string, values?: Record<string, unknown>) => string;
   /** The arguments of marks.setRange. `category` null: remove. */
-  onChange: (from: number, to: number, category: string | null) => void;
+  onChange: (from: ChoiceIndex, to: ChoiceIndex, category: string | null) => void;
 }
 
 export function SelectionList({ items, categories, t, onChange }: SelectionListProps) {

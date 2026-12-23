@@ -4,7 +4,9 @@
 
 import { expect } from 'vitest';
 import { buildActivity, parse } from './passage';
-import type { Activity, Passage, PassageOptions, PickRule } from './types';
+import type {
+  Activity, ChoiceIndex, Passage, PassageOptions, PickRule, PieceIndex, SourceRange, TextRange,
+} from './types';
 
 export function build(body: string, pick: PickRule = 'piece', categories: string[] = []) {
   const { tree, diagnostics: syntax } = parse(`Prompt\n---\n${body}`);
@@ -72,4 +74,17 @@ export function randomizer(seed: number): (n: number) => number {
     t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
     return ((t ^ (t >>> 14)) >>> 0) % n;
   };
+}
+
+// --- What the types refuse ---
+//
+// Here and not in a *.test.ts file: tsc checks this one, and fails if either
+// line below starts to compile.
+
+export function refusedByTheTypes(piece: PieceIndex, inSource: SourceRange) {
+  // @ts-expect-error an index into pieces is not an index into choices
+  const choice: ChoiceIndex = piece;
+  // @ts-expect-error a range of the source is not a range of the display text
+  const inDisplay: TextRange = inSource;
+  return [choice, inDisplay];
 }

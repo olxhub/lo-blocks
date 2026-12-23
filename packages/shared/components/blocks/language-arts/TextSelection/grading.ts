@@ -11,9 +11,11 @@
 import {
   countSelected, isSelected, selectedRanges, toMarks, type Marks, type SelectedRange,
 } from './marks';
+import { choiceIndices } from './indices';
 import { meet } from './ranges';
 import {
-  NO_CATEGORY, type Activity, type Choice, type Condition, type KeyRun, type Passage, type Run,
+  NO_CATEGORY, type Activity, type Choice, type ChoiceIndex, type Condition, type KeyRun,
+  type Passage, type Run,
 } from './types';
 
 export const SCORING = ['rightMinusWrong', 'exact', 'weighted'] as const;
@@ -40,14 +42,14 @@ export function computeStats(passage: Passage, marks: Marks): Stats {
     choicesOf(passage, run).every(choiceIndex => isSelected(marks, choiceIndex, run.category));
   // Neutral and decoy choices are wrong; optional ones are not. A required
   // choice is wrong if it is also selected in a category other than its own.
-  const isWrong = (choiceIndex: number) => {
+  const isWrong = (choiceIndex: ChoiceIndex) => {
     const choice = passage.choices[choiceIndex];
     if (choice.role !== 'required') return choice.role !== 'optional';
     const wanted = requiredCategoryOf(passage, choice);
     return wanted !== undefined && passage.categories.some(category =>
       category !== wanted && isSelected(marks, choiceIndex, category));
   };
-  const wrong = passage.choices.filter((_, choiceIndex) =>
+  const wrong = choiceIndices(passage.choices).filter(choiceIndex =>
     isSelected(marks, choiceIndex) && isWrong(choiceIndex));
   // A note on a required phrase usually affirms it, so it must not appear for
   // half the phrase.
@@ -65,7 +67,7 @@ export function computeStats(passage: Passage, marks: Marks): Stats {
 
 /** Indices of the choices that share a piece with `run`. */
 const choicesOf = ({ choices }: Passage, run: Run) =>
-  choices.flatMap((choice, choiceIndex) => (meet(choice, run) ? [choiceIndex] : []));
+  choiceIndices(choices).filter(choiceIndex => meet(choices[choiceIndex], run));
 
 /** Undefined if any would do. passage.checkChoices() allows a choice only one. */
 const requiredCategoryOf = ({ key }: Passage, choice: Run) =>

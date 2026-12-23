@@ -57,7 +57,10 @@ export const fields = state.fields([
   'view', // 'mark' or 'read'
 ]);
 
-/** What a TextSelection grader receives as input. */
+/**
+ * What a TextSelection grader receives as input. `span` is any string here, not
+ * an Address (types.ts): this also describes what storage may hold.
+ */
 export const selectionsSchema = z.array(z.object({
   span: z.string(),
   category: z.string().optional(),

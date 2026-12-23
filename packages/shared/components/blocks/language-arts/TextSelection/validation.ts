@@ -11,10 +11,10 @@
 
 import { intersect, isCovered, meet } from './ranges';
 import { nodesIn, NOWHERE, type KeyNode } from './tree';
-import type { Diagnostic, InlineNode, Passage, TextRange, Tree } from './types';
+import type { Diagnostic, InlineNode, Passage, SourceRange, Tree } from './types';
 
 const problem = (severity: Diagnostic['severity']) =>
-  (code: string, message: string, source: TextRange): Diagnostic => ({ severity, code, message, source });
+  (code: string, message: string, source: SourceRange): Diagnostic => ({ severity, code, message, source });
 export const error = problem('error');
 const warning = problem('warning');
 

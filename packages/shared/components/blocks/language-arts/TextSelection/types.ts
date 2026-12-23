@@ -15,18 +15,77 @@
 //   Selection     the learner's answer as stored: one record per selected run,
 //                 which it names by an address (address.ts).
 //   Tree          the syntax of a source. Activity: the checked model built from it.
-//
-// Numbers
-//   start, end    half-open, in UTF-16 units: into the source in a field named
-//                 `source`, otherwise into the display text.
-//   first, last   indices into Passage.pieces, both inclusive.
-//   choiceIndex, from, to   indices into Passage.choices; from..to is
-//                 inclusive, in either order.
 
+import type { Branded } from '@/lib/types/brand';
+
+// --- Coordinates ---
+//
+// Four kinds of number point into four different things: the display text,
+// the authored source, Passage.pieces and Passage.choices. A value of one kind
+// used as another is always a bug, and at run time nothing tells them apart;
+// these types do. So does Address, for the string that names a run in storage.
+//
+// Counts, lengths and single offsets are plain numbers. An offset is used
+// beside the text it points into, and added to and compared freely; branding
+// it would cost a cast at every sum.
+
+declare const RANGE_OF: unique symbol;
+
+/**
+ * A range of the display text: half-open, in UTF-16 units, so that
+ * `text.slice(start, end)` is what it covers.
+ *
+ * `{ start, end }` may be written wherever one is wanted. Once a value has
+ * this type it cannot be passed as a SourceRange: the phantom field differs.
+ * It is optional and never set, so a range stays plain JSON. A brand would be
+ * stricter, and need a cast at each of the many places a range is computed.
+ */
 export interface TextRange {
   start: number;
   end: number;
+  readonly [RANGE_OF]?: 'display';
 }
+
+/**
+ * A range of the source as authored, markup included: where a diagnostic
+ * points. Same units as a TextRange and never interchangeable with one: the
+ * two texts differ wherever there is markup. Only the grammar measures the
+ * source; the rest of the block passes these on, to a message.
+ */
+export interface SourceRange {
+  start: number;
+  end: number;
+  readonly [RANGE_OF]?: 'source';
+}
+
+/**
+ * An index into Passage.pieces. A Run holds two, both inclusive.
+ *
+ * May index `pieces`, and be compared with another. `first + 1` is a plain
+ * number again, rightly: it may be past the end. Not to be had from a number
+ * or a ChoiceIndex by assignment: indices.ts gives them out, from the array.
+ */
+export type PieceIndex = Branded<number, 'PieceIndex'>;
+
+/**
+ * An index into Passage.choices: what a click, a mark and an edit name. In
+ * `from` and `to` the two are inclusive, in either order.
+ *
+ * The same number is usually also a valid PieceIndex, of some other word,
+ * which is why the two are types. Given out by indices.ts, and read back in
+ * the two places where this block wrote one: a mark, a data-choice attribute.
+ */
+export type ChoiceIndex = Branded<number, 'ChoiceIndex'>;
+
+/**
+ * The stored name of a run: "went.1", "went home", "#verb" (address.ts).
+ *
+ * Made only by address.addressOf(), so a value of this type is canonical for
+ * the passage it was made from. A string from storage is not one, and no cast
+ * makes it one: address.resolveAddress() takes any string and gives a Run, or
+ * null. Nothing else may be done with an address but store and compare it.
+ */
+export type Address = Branded<string, 'TextSelectionAddress'>;
 
 /** The category of every mark where none are declared. Never stored. */
 export const NO_CATEGORY = '';
@@ -36,7 +95,7 @@ export interface Diagnostic {
   severity: 'error' | 'warning';
   code: string;
   message: string;
-  source: TextRange;
+  source: SourceRange;
 }
 
 // --- Syntax tree: what textSelection.pegjs returns ---
@@ -44,8 +103,8 @@ export interface Diagnostic {
 type KeyRole = 'required' | 'optional' | 'decoy';
 
 interface NodeBase {
-  source: TextRange;
-  /** Range in the display text. Absent from the grammar's output. */
+  source: SourceRange;
+  /** Absent from the grammar's output. */
   display: TextRange;
 }
 
@@ -112,9 +171,9 @@ interface FeedbackById {
 export interface Tree {
   prompt: string;
   /** Null if there is none, which is also a diagnostic. */
-  passage: { blocks: Unplaced<Block>[]; source: TextRange } | null;
-  rules: (ScoringRule & { source: TextRange })[];
-  feedback: (FeedbackById & { source: TextRange })[];
+  passage: { blocks: Unplaced<Block>[]; source: SourceRange } | null;
+  rules: (ScoringRule & { source: SourceRange })[];
+  feedback: (FeedbackById & { source: SourceRange })[];
 }
 
 // --- Activity: the one model for the renderer, the graders and validation ---
@@ -132,9 +191,10 @@ export interface Piece extends TextRange {
   name: string;
 }
 
+/** Neighbouring pieces in one block, both ends inclusive. */
 export interface Run {
-  first: number;
-  last: number;
+  first: PieceIndex;
+  last: PieceIndex;
 }
 
 /**
@@ -182,9 +242,15 @@ export interface Activity {
 
 // --- Stored answer ---
 
-/** `category` is present exactly when the input declares categories. */
+/**
+ * A record of the answer as this block writes it. `category` is present
+ * exactly when the input declares categories.
+ *
+ * What comes back from storage is `unknown` until marks.decode() has read it:
+ * there `span` is any string (selectionsSchema in TextSelectionInput.ts).
+ */
 export interface Selection {
-  /** An address, not a TextRange. The name is the stored format's. */
-  span: string;
+  /** The name is the stored format's. */
+  span: Address;
   category?: string;
 }

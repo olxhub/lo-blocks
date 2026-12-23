@@ -19,7 +19,10 @@ import type { AnswerRange } from './grading';
 import { categoryOf, selectedRanges, type Marks, type SelectedRange } from './marks';
 import { ChoiceControl } from './_ChoiceControl';
 import { linksIn, renderInline, takes, type Link, type Part } from './_PassageView';
-import { NO_CATEGORY, type Block, type Passage, type TextRange } from './types';
+import { choiceIndices } from './indices';
+import {
+  NO_CATEGORY, type Block, type ChoiceIndex, type Passage, type TextRange,
+} from './types';
 
 /** An answer, and the ranges displayed for it. */
 interface Marked {
@@ -47,7 +50,7 @@ export interface Annotations {
   id: string;
   t: (key: string, values?: Record<string, unknown>) => string;
   /** The same function at every render, or every choice would render again. */
-  onToggle: (choiceIndex: number) => void;
+  onToggle: (choiceIndex: ChoiceIndex) => void;
 }
 
 /**
@@ -122,7 +125,7 @@ export const markParts = (passage: Passage): MarkParts =>
 function buildParts({ text, choices }: Passage, { display, children }: Block): MarkPart[] {
   const links = linksIn(children);
   const parts: MarkPart[] = [];
-  const add = (start: number, end: number, choiceIndex: number | null) => {
+  const add = (start: number, end: number, choiceIndex: ChoiceIndex | null) => {
     const part = { start, end, choiceIndex };
     const content = renderInline(children, part, {
       text: range => text.slice(range.start, range.end),
@@ -133,7 +136,8 @@ function buildParts({ text, choices }: Passage, { display, children }: Block): M
     if (content) parts.push({ ...part, content, links: links.filter(endsHere) });
   };
   let at = display.start;
-  choices.forEach(({ start, end }, choiceIndex) => {
+  choiceIndices(choices).forEach(choiceIndex => {
+    const { start, end } = choices[choiceIndex];
     if (start < display.start || end > display.end) return;
     add(at, start, null);
     add(start, end, choiceIndex);
@@ -147,7 +151,7 @@ function buildParts({ text, choices }: Passage, { display, children }: Block): M
 
 interface AnnotationOptions {
   /** The choice that the range is, if it is one. */
-  choiceIndex?: number | null;
+  choiceIndex?: ChoiceIndex | null;
   /** Links to open, shown after the range. */
   links?: Link[];
   /** Whether the labels of the categories and roles that end in the range follow it. */
@@ -188,7 +192,7 @@ interface Look {
 }
 
 function lookOf(
-  { passage, now, next }: Annotations, range: TextRange, choiceIndex: number | null,
+  { passage, now, next }: Annotations, range: TextRange, choiceIndex: ChoiceIndex | null,
 ): Look {
   // Null is unselected.
   const categoryIn = ({ marks, ranges }: Marked) => (choiceIndex === null
@@ -216,7 +220,8 @@ function answerText({ answer }: Annotations, range: TextRange, content: ReactNod
 }
 
 function checkbox(
-  annotations: Annotations, choice: TextRange, choiceIndex: number, look: Look, content: ReactNode,
+  annotations: Annotations, choice: TextRange, choiceIndex: ChoiceIndex, look: Look,
+  content: ReactNode,
 ): ReactNode {
   return (
     <ChoiceControl

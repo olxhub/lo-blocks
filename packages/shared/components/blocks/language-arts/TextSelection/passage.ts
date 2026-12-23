@@ -9,6 +9,7 @@
 
 import { namesOf } from './address';
 import * as grammar from './_textSelectionParser';
+import { pieceIndices } from './indices';
 import { intersect, isCovered, meet } from './ranges';
 import { isKey, nodesIn, NOWHERE, type KeyNode } from './tree';
 import type {
@@ -204,7 +205,7 @@ function findPieces(text: string, blocks: Block[]): Piece[] {
 // --- Choices ---
 
 function runTouching(range: TextRange, pieces: Piece[]): Run | null {
-  const touched = pieces.flatMap((piece, i) => (intersect(piece, range) ? [i] : []));
+  const touched = pieceIndices(pieces).filter(i => intersect(pieces[i], range));
   return touched.length ? { first: touched[0], last: touched[touched.length - 1] } : null;
 }
 
@@ -220,7 +221,7 @@ function findChoices(
   const bare = ({ first, last }: Run) =>
     ({ first, last, start: pieces[first].start, end: pieces[last].end });
   switch (pick) {
-    case 'piece': return pieces.map((_, i) => bare({ first: i, last: i }));
+    case 'piece': return pieceIndices(pieces).map(i => bare({ first: i, last: i }));
     // Disjoint and ascending, as choices must be: the grammar reports nested brackets.
     case 'bracketed': return key.map(bare);
     case 'block': return stretches(blocks.map(block => block.display), pieces, text);
