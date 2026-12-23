@@ -45,11 +45,15 @@ function choiceIndexAt(container: Element, element: Element | null): number | nu
 export function useGesture({ passage, enabled, categoryOnPress, setAnchor, commit }: GestureOptions) {
   const container = useRef<HTMLDivElement>(null);
 
-  // HACK: the gesture is local state, so a drag in progress is neither logged
-  // nor restored. The gestureAnchor field only records that there was one:
-  // nothing reads it.
-  // TODO(later): a gesturePath field for the choices the pointer has passed. It
-  // waits for fields that batch samples into one event.
+  // HACK: the gesture is local state, not a field. The log has the press
+  // (gestureAnchor), the answer if the release changed it, and the end
+  // (gestureAnchor null); it does not have the path of the drag. So an analyst
+  // cannot recover what the learner swept across before releasing, and a
+  // replay shows no preview. The answer itself replays exactly: the release
+  // writes it whole, and nothing is derived from this state but the preview.
+  // TODO(later): the gesturePath field that is commented out in
+  // TextSelectionInput.ts closes that hole, and this state then becomes a read
+  // of it. It needs a field that batches samples into one event.
   const [gesture, setGesture] = useState<Gesture | null>(null); // useState-ok: see HACK above
   // END HACK
 
@@ -73,6 +77,8 @@ export function useGesture({ passage, enabled, categoryOnPress, setAnchor, commi
     if (gesture && !gesture.released) event.preventDefault();
   };
 
+  // An effect event: the cleanup below runs long after the render that made
+  // it, and has to end the gesture of the latest one.
   const endGesture = useEffectEvent(() => {
     if (!gesture) return;
     setGesture(null);
@@ -82,21 +88,30 @@ export function useGesture({ passage, enabled, categoryOnPress, setAnchor, commi
   // A gesture ends with its passage, with the Mark view, and at unmount. By
   // value: equal content can come as another object. A layout effect, so that
   // no event comes between the change and the end.
-  // eslint-disable-next-line react-hooks/exhaustive-deps -- the rule's version does not know effect events
+  // eslint-plugin-react-hooks 5.2 does not know effect events (6.1 does): it
+  // asks for endGesture in the list, where an effect event must not be.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   useLayoutEffect(() => () => endGesture(), [passage.text, passage.choices.length, enabled]);
 
-  // No dependency list: at every render, so that the listeners see the current props.
+  // The listeners of the gesture as it is now. `commit` and `setAnchor` are
+  // new functions at every render of the block, and so are the listeners.
   useEffect(() => {
     if (!gesture) return;
     const listeners = new AbortController();
     const { signal } = listeners;
+    // Once: an event that comes before the end is rendered finds no listener.
+    const end = () => {
+      listeners.abort();
+      setGesture(null);
+      setAnchor(null);
+    };
     if (gesture.released) {
       // The click reaches the window after the checkbox has changed. Other input
       // first means that no click is coming. Capturing, so that a press ends
       // this gesture before it starts the next.
-      window.addEventListener('click', () => endGesture(), { signal });
+      window.addEventListener('click', end, { signal });
       for (const instead of ['pointerdown', 'pointermove', 'keydown']) {
-        window.addEventListener(instead, () => endGesture(), { signal, capture: true });
+        window.addEventListener(instead, end, { signal, capture: true });
       }
       return () => listeners.abort();
     }
@@ -108,7 +123,7 @@ export function useGesture({ passage, enabled, categoryOnPress, setAnchor, commi
     const onMove = (event: PointerEvent) => {
       // Released where the page was not told, as under a system dialog.
       if (event.buttons === 0) {
-        endGesture();
+        end();
         return;
       }
       const reached = under(event);
@@ -124,7 +139,7 @@ export function useGesture({ passage, enabled, categoryOnPress, setAnchor, commi
         return;
       }
       commit(gesture.from, releasedOn ?? to, gesture.category);
-      endGesture();
+      end();
     };
 
     // On the window, as a drag may leave the passage.
@@ -138,9 +153,9 @@ export function useGesture({ passage, enabled, categoryOnPress, setAnchor, commi
     };
     listen('pointermove', onMove);
     listen('pointerup', onUp);
-    listen('pointercancel', () => endGesture());
+    listen('pointercancel', end);
     return () => listeners.abort();
-  });
+  }, [gesture, commit, setAnchor]);
 
   return {
     /** What release would do now. */
