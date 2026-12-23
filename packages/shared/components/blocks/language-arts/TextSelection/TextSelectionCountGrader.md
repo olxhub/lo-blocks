@@ -103,3 +103,4 @@ with a key, to cap the number of selections in a graded problem.
 
 - **TextSelectionInput**: the passage, and selecting with no right answer
 - **TextSelectionGrader**: grades against a key
+- **CorrectGrader**: accepts any submission, where the number does not matter either

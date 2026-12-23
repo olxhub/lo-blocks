@@ -51,6 +51,10 @@ which sentence, and why.
   size for an opinion.
 - *How many.* The prompt can say "one" or "two". To hold the learner to it,
   wrap the input in a TextSelectionCountGrader.
+- *Whether it needs a Submit button.* If any selection will do and you only
+  want the learner to submit one, wrap the input in a CorrectGrader, which
+  marks every submission correct. Do not use a TextSelectionGrader for a
+  passage with nothing required: it has nothing to grade against.
 - *What happens to the selection.* Shown back, written about, or kept for a
   later page. The next two tasks do this.
 
@@ -247,3 +251,4 @@ a drag is not logged, only where it began and the answer it produced.
 - **SimpleTextSelection**: a graded problem in one tag, and the source format
 - **TextSelectionGrader**: grades the selection against the key in the passage
 - **TextSelectionCountGrader**: checks only how many choices were selected
+- **CorrectGrader**: accepts any submission, for tasks with no right answer
