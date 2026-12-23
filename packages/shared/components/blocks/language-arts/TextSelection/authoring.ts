@@ -10,7 +10,7 @@ import { extractTextFromXmlNodes, loadExternalSource } from '@/lib/content/parse
 import type { RuntimeProps } from '@/lib/types';
 import type { OLXLoadingError } from '@/lib/types/errors';
 import { buildActivity, parse } from './passage';
-import type { Activity, Diagnostic, PassageOptions } from './types';
+import type { Activity, Diagnostic, PassageOptions, PickRule } from './types';
 
 const namesIn = (list?: string) => list?.split(',').map(name => name.trim()) ?? [];
 
@@ -113,27 +113,21 @@ export async function loadPassage(ctx: any): Promise<PassageKids> {
 
 // --- At run time ---
 
-// Bounded, as a learner's text is a new passage at every keystroke.
-const MEMO_SIZE = 20;
-const activityByText = new Map<string, Activity>();
+/** The activity made at content load. Null with target=. */
+export const parsedOf = (props: RuntimeProps) => (props.kids as unknown as PassageKids).parsed;
 
-/** The same object for the same text, so that whatever is derived can be memoized on it. */
-function activityOfText(text: string, options: PassageOptions): Activity {
-  const id = JSON.stringify([text, options]);
-  const known = activityByText.get(id);
-  if (known) return known;
+/**
+ * `parsed`, or with target= the activity of `targetText`, the value of the
+ * target block. `pick` and `categories` are the attributes as authored.
+ *
+ * Built anew at each call: about 1.4 ms for 2,000 words. Whoever needs the
+ * same object for the same text keeps it in a useMemo on these arguments.
+ */
+export function activityOf(
+  parsed: Activity | null, targetText: unknown, pick: PickRule, categories: string | undefined,
+): Activity {
+  if (parsed) return parsed;
+  const text = typeof targetText === 'string' ? targetText : '';
   // Never null: plain text has no key, and loadPassage refuses pick="bracketed".
-  const activity = buildActivity(text, options).activity!;
-  if (activityByText.size >= MEMO_SIZE) {
-    const oldest = activityByText.keys().next().value!;
-    activityByText.delete(oldest);
-  }
-  activityByText.set(id, activity);
-  return activity;
-}
-
-/** `targetText` is the value of the target= block, if there is one. */
-export function activityOf(props: RuntimeProps, targetText: unknown): Activity {
-  return (props.kids as unknown as PassageKids).parsed
-    ?? activityOfText(typeof targetText === 'string' ? targetText : '', optionsOf(props));
+  return buildActivity(text, { pick, categories: namesIn(categories) }).activity!;
 }

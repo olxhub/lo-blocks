@@ -5,7 +5,7 @@
 //
 //   Content load   OLX text -> authoring.loadPassage -> passage.parse -> passage.buildActivity
 //                  -> Activity, kept as this block's `kids` (JSON from server to browser).
-//   Browser        authoring.activityOf(props) -> _TextSelectionInput.tsx. With target= there
+//   Browser        authoring.activityOf() -> _TextSelectionInput.tsx. With target= there
 //                  are no kids: the activity is built from the target's text as it changes.
 //   Graders        inputApi.getActivity(); their `input` is selectors.value, so normalized.
 //   The answer     field `selections` -> marks.decode -> Marks -> marks.setRange
@@ -17,9 +17,9 @@ import { childParser } from '@/lib/content/parsers';
 import * as state from '@/lib/state';
 import type { RuntimeProps } from '@/lib/types';
 import { stateKeyForGlobalRef } from '@/lib/types/id-grammar';
-import { activityOf, loadPassage, passageAttributes } from './authoring';
+import { activityOf, loadPassage, parsedOf, passageAttributes } from './authoring';
 import { decode, normalize, selectedRanges } from './marks';
-import type { Activity, Passage, Selection } from './types';
+import type { Activity, Passage, PickRule } from './types';
 
 // Interaction state is in fields too, so that it is logged.
 export const fields = state.fields([
@@ -36,33 +36,36 @@ export const selectionsSchema = z.array(z.object({
 }));
 
 /** With target=, the passage is the target's current value, read from the store. */
-function selectActivity(reduxState: unknown, props: RuntimeProps): Activity {
-  if (!props.target) return activityOf(props, undefined);
+function targetTextOf(reduxState: unknown, props: RuntimeProps): unknown {
+  if (!props.target) return undefined;
   const target = stateKeyForGlobalRef(props.target, props.runtime.ns);
-  return activityOf(props, state.valueSelector(props, reduxState, target, { fallback: '' }).value);
+  return state.valueSelector(props, reduxState, target, { fallback: '' }).value;
 }
 
-// Subscribers compare by identity, so equal inputs must give the same array.
-const NO_SELECTIONS: Selection[] = [];
-const normalizedByPassage = new WeakMap<Passage, WeakMap<object, Selection[]>>();
+const selectActivity = (reduxState: unknown, props: RuntimeProps): Activity =>
+  activityOf(parsedOf(props), targetTextOf(reduxState, props), props.pick, props.categories);
 
-function memoNormalize({ passage }: Activity, stored: unknown): Selection[] {
-  if (!Array.isArray(stored)) return NO_SELECTIONS;
-  let ofPassage = normalizedByPassage.get(passage);
-  if (!ofPassage) {
-    ofPassage = new WeakMap();
-    normalizedByPassage.set(passage, ofPassage);
-  }
-  let selections = ofPassage.get(stored);
-  if (!selections) {
-    selections = normalize(passage, stored);
-    ofPassage.set(stored, selections);
-  }
-  return selections;
-}
-
-const deps = (reduxState: unknown, props: RuntimeProps) =>
-  [selectActivity(reduxState, props), state.decodedFieldSelector(reduxState, props, fields.selections)];
+/**
+ * A selector of something derived from the passage and the stored answer.
+ * Its deps are what those two are made from: content, attributes and values
+ * of the store, each the same object or string until it changes. A subscribed
+ * read (useFieldSelector) gates on them and computes after the gate, so it
+ * gets the same result until one changes. Any other read (valueSelector:
+ * graders, useValue, `@id.value`) computes at each call and gets an equal one.
+ */
+const derived = <T>(from: (passage: Passage, stored: unknown) => T) => ({
+  deps: (reduxState: unknown, props: RuntimeProps) => [
+    parsedOf(props),
+    targetTextOf(reduxState, props),
+    props.pick,
+    props.categories,
+    state.decodedFieldSelector(reduxState, props, fields.selections),
+  ],
+  compute: (
+    parsed: Activity | null, targetText: unknown, pick: PickRule, categories: string | undefined,
+    stored: unknown,
+  ) => from(activityOf(parsed, targetText, pick, categories).passage, stored),
+});
 
 const passageParser = childParser(loadPassage);
 // The kids are data, not blocks: there are none to serve along with this one.
@@ -78,15 +81,12 @@ const TextSelectionInput = core({
   fields,
   selectors: {
     // What graders and `@id.value` get.
-    value: { deps, compute: memoNormalize },
+    value: derived(normalize),
     // Whoever reads the field itself also sees only what the passage supports.
-    selections: { deps, compute: memoNormalize },
+    selections: derived(normalize),
     // Course content uses this name, so it is public.
-    selectedSegments: {
-      deps,
-      compute: ({ passage }: Activity, stored: unknown) =>
-        selectedRanges(passage, decode(passage, stored)).map(({ text }) => text),
-    },
+    selectedSegments: derived((passage, stored) =>
+      selectedRanges(passage, decode(passage, stored)).map(({ text }) => text)),
   },
   locals: {
     getActivity: (props: RuntimeProps, reduxState: unknown) => selectActivity(reduxState, props),

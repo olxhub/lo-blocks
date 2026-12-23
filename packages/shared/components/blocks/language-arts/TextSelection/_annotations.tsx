@@ -29,6 +29,8 @@ export const markedOf = (passage: Passage, marks: Marks): Marked =>
 /** Everything that the drawing depends on. */
 export interface Annotations {
   passage: Passage;
+  /** markParts(passage): the same at every render, or every choice would render again. */
+  parts: MarkParts;
   /** The learner's answer. */
   now: Marked;
   /** What a release of the drag would make it. Without a drag, the same as `now`. */
@@ -77,7 +79,7 @@ function cutAt({ start, end }: TextRange, others: TextRange[]): TextRange[] {
 // --- The two views ---
 
 function markViewContent(annotations: Annotations, block: Block): ReactNode {
-  return partsOf(annotations.passage, block).map(({ content, ...part }) =>
+  return annotations.parts.get(block)!.map(({ content, ...part }) =>
     annotated(annotations, part, content, part));
 }
 
@@ -106,18 +108,11 @@ interface MarkPart extends Part {
   links: Link[];
 }
 
-// Built once per passage, so that a memoized choice gets the same content at
-// each render.
-const partsByPassage = new WeakMap<Passage, Map<Block, MarkPart[]>>();
+/** By block of the passage. */
+export type MarkParts = Map<Block, MarkPart[]>;
 
-function partsOf(passage: Passage, block: Block): MarkPart[] {
-  let byBlock = partsByPassage.get(passage);
-  if (!byBlock) {
-    byBlock = new Map(passage.blocks.map(each => [each, buildParts(passage, each)]));
-    partsByPassage.set(passage, byBlock);
-  }
-  return byBlock.get(block)!;
-}
+export const markParts = (passage: Passage): MarkParts =>
+  new Map(passage.blocks.map(block => [block, buildParts(passage, block)]));
 
 /** The choices in a block, and the gaps around them, which may hold only an image. */
 function buildParts({ text, choices }: Passage, { display, children }: Block): MarkPart[] {

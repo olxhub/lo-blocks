@@ -12,7 +12,9 @@
 
 'use client';
 
-import React, { useCallback, useId, useLayoutEffect, useRef, type MouseEvent } from 'react';
+import React, {
+  useCallback, useId, useLayoutEffect, useMemo, useRef, type MouseEvent,
+} from 'react';
 import RenderMarkdown from '@/components/common/RenderMarkdown';
 import { useBlockTranslation } from '@/lib/i18n/blockI18n';
 import { useInputReadOnly } from '@/lib/player/inputInteraction';
@@ -21,10 +23,10 @@ import { updateField, useFieldState, useValue } from '@/lib/state';
 import type { RuntimeProps } from '@/lib/types';
 import { DisplayError } from '@/lib/util/debug';
 import { addressOf } from './address';
-import { activityOf } from './authoring';
+import { activityOf, parsedOf } from './authoring';
 import { answerRanges } from './grading';
 import { countSelected, decode, encode, isSelected, setRange } from './marks';
-import { contentOf, markedOf, toneOf, type Annotations } from './_annotations';
+import { contentOf, markedOf, markParts, toneOf, type Annotations } from './_annotations';
 import { Radios, SelectionList } from './_Controls';
 import { PassageView } from './_PassageView';
 import { NO_CATEGORY, type Block, type Selection } from './types';
@@ -34,10 +36,15 @@ const NO_SELECTIONS: Selection[] = [];
 
 export default function TextSelectionInput(props: RuntimeProps) {
   // --- State ---
-  const { fields, target } = props;
+  const { fields, target, pick, categories: declared } = props;
+  const parsed = parsedOf(props);
   const { value: targetText, error } = useValue(props, { target: target ?? null, fallback: '' });
-  const { prompt, passage } = activityOf(props, targetText);
+  const { prompt, passage } = useMemo(
+    () => activityOf(parsed, targetText, pick, declared),
+    [parsed, targetText, pick, declared],
+  );
   const { text, categories } = passage;
+  const parts = useMemo(() => markParts(passage), [passage]);
   const { t } = useBlockTranslation(props);
   const id = useId();
 
@@ -109,7 +116,7 @@ export default function TextSelectionInput(props: RuntimeProps) {
   const answer = showAnswer ? answerRanges(passage) : [];
   const correct = answer.filter(({ role }) => role === 'required');
   const annotations: Annotations = {
-    passage, now, next: afterGesture, answer, inMarkView, id, t, onToggle,
+    passage, parts, now, next: afterGesture, answer, inMarkView, id, t, onToggle,
   };
   const renderBlock = (block: Block) => contentOf(annotations, block);
 
