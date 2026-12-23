@@ -36,7 +36,9 @@ function forwardClick(event: MouseEvent<HTMLLabelElement>) {
 // TODO(later): one tab stop for a window of words, with arrow keys inside it,
 // once tested with screen readers.
 //
-// Memoized, as a passage can have hundreds and a drag renders at every word.
+// memo, to avoid re-rendering every choice: a passage can have hundreds, and a
+// drag renders the block at every word. With it only the choices whose look
+// changes render (tested with 700). Replay: a pure function of its props.
 export const ChoiceControl = memo(function ChoiceControl({
   choiceIndex, selected, tone, preview, describedBy, onToggle, children,
 }: ChoiceControlProps) {

@@ -10,6 +10,21 @@
 //   Graders        inputApi.getActivity(); their `input` is selectors.value, so normalized.
 //   The answer     field `selections` -> marks.decode -> Marks -> marks.setRange
 //                  -> marks.encode -> field `selections` (_TextSelectionInput.tsx).
+//
+// Invariants
+//   1. The stored answer, field `selections`, is the single source of truth. It is
+//      written in one place, edit() in _TextSelectionInput.tsx, and only as a
+//      canonical value (marks.encode).
+//   2. Everything shown, graded or exported is derived from the passage and the
+//      stored fields when it is needed. Nothing derived is stored, and no module
+//      keeps a cache.
+//   3. Reading never writes. A stored answer that the passage does not support
+//      is normalized as it is read, and stays as it was stored.
+//   4. Interaction state is in fields (activeCategory, view, gestureAnchor), so
+//      it is in the log.
+//   5. The exception is a drag in progress, which is local state (useGesture.ts).
+//      It costs the log the path of the drag; the answer still replays exactly.
+//      Which control has the focus is not in the log either (_Controls.tsx).
 
 import { z } from 'zod';
 import { core, input } from '@/lib/blocks';
@@ -26,6 +41,7 @@ export const fields = state.fields([
   'selections', // The answer: Selection[], canonical when written
   'activeCategory', // Category for new selections; never written without categories=
   'gestureAnchor', // Address of the choice a pointer gesture started on, or null
+  // 'gesturePath', // TODO(later): the choices a drag has reached; see the HACK in useGesture.ts
   'view', // 'mark' or 'read'
 ]);
 

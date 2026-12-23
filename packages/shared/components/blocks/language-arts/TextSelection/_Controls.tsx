@@ -49,8 +49,10 @@ interface SelectionListProps {
 export function SelectionList({ items, categories, t, onChange }: SelectionListProps) {
   const heading = useId();
   const group = useRef<HTMLDivElement>(null);
-  // The choice whose row should have the focus once a change of category is
-  // rendered: rows may merge then, and the control that had the focus goes.
+  // useRef: the choice whose row should have the focus once a change of
+  // category is rendered: rows may merge then, and the control that had the
+  // focus goes. Replay: focus is not in the log, so there is none to restore;
+  // nothing shown or stored depends on this.
   const focusOn = useRef<number | null>(null);
   // By value, as `items` is a new array at every render, also before the change
   // arrives.

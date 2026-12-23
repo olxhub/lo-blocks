@@ -53,7 +53,8 @@ export function useGesture({ passage, enabled, categoryOnPress, setAnchor, commi
   // writes it whole, and nothing is derived from this state but the preview.
   // TODO(later): the gesturePath field that is commented out in
   // TextSelectionInput.ts closes that hole, and this state then becomes a read
-  // of it. It needs a field that batches samples into one event.
+  // of it. It needs a field that batches samples into one event: a stateField
+  // with an encoder (lib/state/encode.ts) looks like one, and is not tried here.
   const [gesture, setGesture] = useState<Gesture | null>(null); // useState-ok: see HACK above
   // END HACK
 
