@@ -1,5 +1,15 @@
 {
+  "categoryOf": "Kategoria: „{{text}}”",
   "correctAnswer": "Poprawna odpowiedź:",
+  "mark": "Zaznaczanie",
+  "markAs": "Zaznacz jako",
+  "mode": "Widok",
+  "nothingSelected": "Nic jeszcze nie zaznaczono.",
   "numberSelected": "Zaznaczono: {{number}}",
-  "selectByKeyboard": "Strzałki przesuwają, spacja zaznacza."
+  "passage": "Tekst",
+  "read": "Czytanie",
+  "remove": "Usuń",
+  "removeText": "Usuń „{{text}}”",
+  "skipPassage": "Pomiń tekst",
+  "yourSelections": "Twoje zaznaczenia"
 }

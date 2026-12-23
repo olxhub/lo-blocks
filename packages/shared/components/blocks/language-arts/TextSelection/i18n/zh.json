@@ -1,5 +1,15 @@
 {
+  "categoryOf": "“{{text}}”的类别",
   "correctAnswer": "正确答案：",
+  "mark": "标记",
+  "markAs": "标记为",
+  "mode": "视图",
+  "nothingSelected": "尚未选择任何内容。",
   "numberSelected": "已选：{{number}}",
-  "selectByKeyboard": "方向键移动，空格键选择。"
+  "passage": "文本",
+  "read": "阅读",
+  "remove": "移除",
+  "removeText": "移除“{{text}}”",
+  "skipPassage": "跳过文本",
+  "yourSelections": "你的选择"
 }

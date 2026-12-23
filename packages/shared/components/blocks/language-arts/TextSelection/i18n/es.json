@@ -1,5 +1,15 @@
 {
+  "categoryOf": "Categoría de «{{text}}»",
   "correctAnswer": "Respuesta correcta:",
+  "mark": "Marcar",
+  "markAs": "Marcar como",
+  "mode": "Vista",
+  "nothingSelected": "Aún no has seleccionado nada.",
   "numberSelected": "Seleccionado: {{number}}",
-  "selectByKeyboard": "Las flechas mueven; la barra espaciadora selecciona."
+  "passage": "Texto",
+  "read": "Leer",
+  "remove": "Quitar",
+  "removeText": "Quitar «{{text}}»",
+  "skipPassage": "Saltar el texto",
+  "yourSelections": "Tus selecciones"
 }

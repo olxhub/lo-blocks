@@ -1,7 +1,50 @@
 /* packages/shared/components/blocks/language-arts/TextSelection/textselection.css
  *
- * Typography comes from .rendered-markdown. Selection and answer are shown by
- * underlines as well as background, so neither depends on colour. */
+ * Typography comes from .rendered-markdown. A selection has an underline as
+ * well as a colour, a category its name, and focus an outline, so nothing
+ * depends on colour. */
+
+.lo-text-selection__controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--lo-space-xs) var(--lo-space-xl);
+  margin-block-start: var(--lo-space-md);
+  font-size: var(--lo-font-size-sm);
+}
+
+.lo-text-selection__radios {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--lo-space-xs) var(--lo-space-md);
+}
+
+/* In the row with its radios. */
+.lo-text-selection__radios legend {
+  float: inline-start;
+  line-height: 24px;
+  color: var(--lo-text-secondary);
+}
+
+.lo-text-selection__radios label {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--lo-space-xs);
+  min-block-size: 24px;
+  cursor: pointer;
+}
+
+.lo-text-selection__skip {
+  text-decoration: underline;
+}
+
+.lo-text-selection__skip:not(:focus) {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
 
 /* Tells the prompt from the passage. */
 .lo-text-selection__passage {
@@ -20,43 +63,107 @@
 
 .lo-text-selection__passage img {
   display: inline-block;
-  max-width: 100%;
+  max-inline-size: 100%;
 }
 
-.lo-text-selection__unit {
+/* A drag marks. To copy text, there is Read. */
+.lo-text-selection__passage--marking {
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+/* --- Choices --- */
+
+/* Inline, not inline-block: that would let a line begin with the comma after a
+ * word, and would reverse the words of a phrase in the other direction. */
+.lo-text-selection__choice {
   cursor: pointer;
 }
 
-/* Taller targets, without moving the text. */
-.lo-text-selection__unit,
+.lo-text-selection__choice > span,
 .lo-text-selection--selected {
+  /* Taller targets, without moving the text. */
   padding-block: 0.2em;
   -webkit-box-decoration-break: clone;
   box-decoration-break: clone;
 }
 
+.lo-text-selection__choice--word {
+  position: relative;
+  white-space: nowrap;
+}
+
+.lo-text-selection__choice--word > input {
+  position: absolute;
+  inset: -0.2em 0;
+  inline-size: 100%;
+  block-size: calc(100% + 0.4em);
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.lo-text-selection__choice:not(.lo-text-selection__choice--word) > input {
+  inline-size: 1em;
+  block-size: 1em;
+  margin-inline-end: 0.3em;
+  vertical-align: -0.1em;
+  cursor: pointer;
+}
+
 @media (hover: hover) {
-  .lo-text-selection__unit:hover {
+  .lo-text-selection__choice:hover > span:not(.lo-text-selection--selected) {
     background-color: var(--lo-bg-muted);
   }
 }
 
+.lo-text-selection__choice:has(> input:focus-visible) > span {
+  outline: var(--lo-focus-ring-width) solid var(--lo-focus-ring);
+  outline-offset: var(--lo-focus-ring-offset);
+}
+
 @media (pointer: coarse) {
-  .lo-text-selection__passage {
+  .lo-text-selection__passage--marking {
     line-height: 2.25;
+  }
+
+  /* Without a label, the box is the whole target. */
+  .lo-text-selection__choice--linked > input {
+    inline-size: 24px;
+    block-size: 24px;
   }
 }
 
+/* --- Selections and categories --- */
+
+.lo-text-selection [data-tone] { --tone: var(--lo-primary); }
+.lo-text-selection [data-tone="1"] { --tone: var(--lo-info); }
+.lo-text-selection [data-tone="2"] { --tone: var(--lo-warning); }
+.lo-text-selection [data-tone="3"] { --tone: var(--lo-secondary); }
+
 .lo-text-selection__passage .lo-text-selection--selected {
-  background-color: var(--lo-primary-subtle);
+  background-color: color-mix(in srgb, var(--tone) 14%, transparent);
   color: var(--lo-text);
-  text-decoration: underline 2px var(--lo-primary);
+  text-decoration: underline 2px var(--tone);
   text-underline-offset: 0.2em;
 }
 
 .lo-text-selection__passage .lo-text-selection--answer {
   text-decoration: underline double 2px var(--lo-success);
   text-underline-offset: 0.2em;
+}
+
+.lo-text-selection__tag {
+  padding-inline: 0.3em;
+  border: 1px solid var(--tone);
+  border-radius: var(--lo-radius-sm);
+  font-size: var(--lo-font-size-xs);
+  font-weight: 400;
+  font-style: normal;
+  white-space: nowrap;
+  /* Not part of the text that is copied. */
+  -webkit-user-select: none;
+  user-select: none;
 }
 
 @media (forced-colors: active) {
@@ -66,24 +173,48 @@
     color: HighlightText;
     text-decoration-color: HighlightText;
   }
+
+  .lo-text-selection__choice:has(> input:focus-visible) > span {
+    outline-color: CanvasText;
+  }
 }
 
-.lo-text-selection__footer {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--lo-space-xs) var(--lo-space-lg);
+/* --- Below the passage --- */
+
+.lo-text-selection__status {
   margin-block-start: var(--lo-space-sm);
   font-size: var(--lo-font-size-sm);
   color: var(--lo-text-secondary);
 }
 
-/* Shown to those using the keyboard; always available as a description. */
-.lo-text-selection__hint {
-  visibility: hidden;
+.lo-text-selection__list {
+  margin-block-start: var(--lo-space-sm);
+  font-size: var(--lo-font-size-sm);
 }
 
-.lo-text-selection:has(:focus-visible) .lo-text-selection__hint {
-  visibility: visible;
+.lo-text-selection__list > div {
+  font-weight: 600;
+}
+
+.lo-text-selection__list li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--lo-space-xs) var(--lo-space-md);
+  padding-block: var(--lo-space-xs);
+}
+
+.lo-text-selection__list li > span {
+  flex: 1 1 12rem;
+}
+
+.lo-text-selection__list :is(select, button) {
+  min-block-size: 24px;
+  padding-inline: var(--lo-space-sm);
+  border: 1px solid var(--lo-border);
+  border-radius: var(--lo-radius-sm);
+  background-color: var(--lo-bg-surface);
+  cursor: pointer;
 }
 
 .lo-text-selection__answer {

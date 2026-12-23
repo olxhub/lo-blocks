@@ -1,5 +1,15 @@
 {
+  "categoryOf": "فئة «{{text}}»",
   "correctAnswer": "الإجابة الصحيحة:",
+  "mark": "تحديد",
+  "markAs": "تحديد كـ",
+  "mode": "العرض",
+  "nothingSelected": "لم يتم تحديد أي شيء بعد.",
   "numberSelected": "المحدد: {{number}}",
-  "selectByKeyboard": "مفاتيح الأسهم للتنقل، ومفتاح المسافة للتحديد."
+  "passage": "النص",
+  "read": "قراءة",
+  "remove": "إزالة",
+  "removeText": "إزالة «{{text}}»",
+  "skipPassage": "تخطي النص",
+  "yourSelections": "تحديداتك"
 }

@@ -1,5 +1,15 @@
 {
+  "categoryOf": "Category of “{{text}}”",
   "correctAnswer": "Correct answer:",
+  "mark": "Mark",
+  "markAs": "Mark as",
+  "mode": "View",
+  "nothingSelected": "Nothing selected yet.",
   "numberSelected": "Selected: {{number}}",
-  "selectByKeyboard": "Arrow keys move; Space selects."
+  "passage": "Passage",
+  "read": "Read",
+  "remove": "Remove",
+  "removeText": "Remove “{{text}}”",
+  "skipPassage": "Skip the passage",
+  "yourSelections": "Your selections"
 }
