@@ -3,6 +3,7 @@
 // What surrounds a passage: radio groups, and the list of selections.
 
 import React, { useEffect, useId, useRef } from 'react';
+import type { SelectedRange } from './marks';
 
 interface RadiosProps {
   legend: string;
@@ -29,12 +30,11 @@ export function Radios({ legend, options, value, onChange }: RadiosProps) {
 }
 
 interface SelectionListProps {
-  /** `first` and `last` are choice indices: the choices of the selection. */
-  items: { first: number; last: number; text: string; category: string }[];
+  items: SelectedRange[];
   categories: string[];
   t: (key: string, values?: Record<string, unknown>) => string;
   /** The arguments of marks.setRange. `category` null: remove. */
-  onChange: (first: number, last: number, category: string | null) => void;
+  onChange: (from: number, to: number, category: string | null) => void;
 }
 
 export function SelectionList({ items, categories, t, onChange }: SelectionListProps) {
@@ -45,7 +45,7 @@ export function SelectionList({ items, categories, t, onChange }: SelectionListP
   const changed = useRef<number | null>(null);
   useEffect(() => {
     if (changed.current === null) return;
-    const row = items.findIndex(({ first, last }) => first <= changed.current! && changed.current! <= last);
+    const row = items.findIndex(({ from, to }) => from <= changed.current! && changed.current! <= to);
     group.current!.querySelectorAll('select')[row]?.focus();
     changed.current = null;
   }, [items]);
@@ -54,13 +54,13 @@ export function SelectionList({ items, categories, t, onChange }: SelectionListP
       <div id={heading}>{t('yourSelections')}</div>
       {items.length === 0 ? <p>{t('nothingSelected')}</p> : (
         <ul>
-          {items.map(({ first, last, text, category }, i) => (
+          {items.map(({ from, to, text, category }, i) => (
             // A stored answer can have one choice in two categories.
-            <li key={`${first}-${items.slice(0, i).filter(item => item.first === first).length}`}>
+            <li key={`${from}-${items.slice(0, i).filter(item => item.from === from).length}`}>
               <span dir="auto">{text}</span>
               <select
                 value={category}
-                onChange={event => { changed.current = first; onChange(first, last, event.target.value); }}
+                onChange={event => { changed.current = from; onChange(from, to, event.target.value); }}
                 aria-label={t('categoryOfText', { text })}
               >
                 {categories.map(name => <option key={name}>{name}</option>)}
@@ -68,7 +68,7 @@ export function SelectionList({ items, categories, t, onChange }: SelectionListP
               <button
                 type="button"
                 // The button goes, and focus would go with it.
-                onClick={() => { group.current!.focus(); onChange(first, last, null); }}
+                onClick={() => { group.current!.focus(); onChange(from, to, null); }}
                 aria-label={t('removeText', { text })}
               >
                 {t('remove')}

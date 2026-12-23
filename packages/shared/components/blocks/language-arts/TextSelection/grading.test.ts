@@ -1,7 +1,7 @@
 // packages/shared/components/blocks/language-arts/TextSelection/grading.test.ts
 import { describe, expect, it } from 'vitest';
-import { computeStats, feedbackFor, scoreOf, SCORING } from './grading';
-import { decode, isSelected, setRange, type Marks } from './marks';
+import { computeStats, correctMarks, feedbackFor, scoreOf, SCORING } from './grading';
+import { decode, isSelected, selectedRanges, setRange, type Marks } from './marks';
 import { activityFrom, passageOf, PASSAGES, randomizer } from './testPassages';
 import { gradeCount } from './TextSelectionCountGrader';
 import TextSelectionGrader, { gradeSelections } from './TextSelectionGrader';
@@ -10,6 +10,26 @@ import type { Passage } from './types';
 const NONE: Marks = new Set();
 /** Records for the given words, each at its first occurrence. */
 const words = (list: string) => list.split(' ').filter(Boolean).map(span => ({ span }));
+
+describe('the correct answer', () => {
+  it.each(PASSAGES)('is fully right, and only what is required: %s', (_, passage) => {
+    const marks = correctMarks(passage);
+    const { found, required, errors } = computeStats(passage, marks);
+    expect([found, errors]).toEqual([required, 0]);
+    passage.choices.forEach(({ role }, i) => expect(isSelected(marks, i)).toBe(role === 'required'));
+  });
+
+  it.each([
+    // Its neighbour's category is not required of "Dogs", so they are two.
+    ['[Dogs] [bark|:noun]', [['Dogs', ''], ['bark', 'noun']]],
+    ['[Dogs] [bark|:verb]', [['Dogs', ''], ['bark', 'verb']]],
+    ['[Dogs|:noun] [bark|:noun]', [['Dogs bark', 'noun']]],
+    ['[Dogs] [bark] {loudly}', [['Dogs bark', '']]],
+  ])('of %s', (body, expected) => {
+    const passage = passageOf(body, 'piece', ['noun', 'verb']);
+    expect(selectedRanges(passage, correctMarks(passage)).map(({ text, category }) => [text, category])).toEqual(expected);
+  });
+});
 
 describe('statistics, score and feedback', () => {
   const activity = activityFrom([

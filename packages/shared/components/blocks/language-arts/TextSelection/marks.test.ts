@@ -85,9 +85,15 @@ describe.each(PASSAGES)('with the passage: %s', (_, p) => {
     for (const marks of samples) {
       const found = selectedRanges(p, marks);
       expect(found).toHaveLength(encode(p, marks).length);
-      expect(selectedTexts(p, marks)).toEqual(found.map(({ offset, length }) => p.text.slice(offset, offset + length)));
-      expect(found.map(r => r.offset)).toEqual(found.map(r => r.offset).sort((a, b) => a - b));
-      for (const { offset, length } of found) expect(length > 0 && offset + length <= p.text.length).toBe(true);
+      expect(selectedTexts(p, marks)).toEqual(found.map(({ start, end }) => p.text.slice(start, end)));
+      expect(found.map(r => r.start)).toEqual(found.map(r => r.start).sort((a, b) => a - b));
+      for (const { from, to, start, end } of found) {
+        expect(start < end).toBe(true);
+        expect([p.choices[from].start, p.choices[to].end]).toEqual([start, end]);
+      }
+      const again = found.reduce<Marks>((all, { from, to, category }) =>
+        new Set([...all, ...setRange(p, NONE, from, to, category)]), NONE);
+      expect(again).toEqual(marks);
     }
   });
 });
@@ -185,7 +191,17 @@ describe('reading marks', () => {
 
   it('includes the punctuation of a stretch, in UTF-16 offsets', () => {
     const p = passageOf('🙂 “𝒳yz.” § ok', 'between-cuts', ['c']);
-    expect(selectedRanges(p, setRange(p, NONE, 0, 0, 'c'))).toEqual([{ offset: 3, length: 7, category: 'c' }]);
+    expect(selectedRanges(p, setRange(p, NONE, 0, 0, 'c'))).toEqual(
+      [{ from: 0, to: 0, start: 3, end: 10, text: '“𝒳yz.”', category: 'c' }]);
+  });
+
+  it('gives each selection as choices, for the list of selections', () => {
+    const p = passageOf('One two, three four', 'piece', ['claim', 'evidence']);
+    const marks = setRange(p, setRange(p, NONE, 0, 1, 'evidence'), 3, 3, 'claim');
+    expect(selectedRanges(p, marks)).toEqual([
+      { from: 0, to: 1, start: 0, end: 7, text: 'One two', category: 'evidence' },
+      { from: 3, to: 3, start: 15, end: 19, text: 'four', category: 'claim' },
+    ]);
   });
 
   it('gives the category of a choice: "" without categories, null if not selected', () => {

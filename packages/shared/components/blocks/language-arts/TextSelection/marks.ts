@@ -14,7 +14,7 @@
 // normalize() is idempotent, and decode(encode(marks)) gives the same marks.
 
 import { addressOf, resolveAddress } from './address';
-import { NO_CATEGORY, type Passage, type Run, type Selection } from './types';
+import { NO_CATEGORY, type Passage, type Run, type Selection, type TextRange } from './types';
 
 /** Opaque: read it with the functions below. */
 export type Marks = ReadonlySet<string>;
@@ -83,7 +83,7 @@ export function toMarks({ choices }: Passage, runs: CategorizedRun[]): Marks {
 
 /** 5. Grouping: pick="piece" merges neighbours on a line; otherwise one run per choice. */
 export function groupMarks(passage: Passage, marks: Marks): CategorizedRun[] {
-  return categoriesOf(passage).flatMap(category => {
+  return [NO_CATEGORY, ...passage.categories].flatMap(category => {
     const runs: CategorizedRun[] = [];
     passage.choices.forEach(({ first, last }, choiceIndex) => {
       if (!marks.has(markOf(choiceIndex, category))) return;
@@ -139,21 +139,29 @@ export function countSelected(marks: Marks): number {
   return new Set([...marks].map(choiceIndexOf)).size;
 }
 
-/**
- * One range of the display text per record of encode(), in the same order.
- * In the shape that the platform highlights with (lib/highlight).
- */
-export function selectedRanges(passage: Passage, marks: Marks): { offset: number; length: number; category?: string }[] {
+/** A selection as it is displayed: its range and text, its choices, and its category or NO_CATEGORY. */
+export interface SelectedRange extends TextRange {
+  from: number;
+  to: number;
+  text: string;
+  category: string;
+}
+
+/** One for each record of encode(), in the same order. */
+export function selectedRanges(passage: Passage, marks: Marks): SelectedRange[] {
+  const { choices, text } = passage;
   return inOrder(passage, groupMarks(passage, marks)).map(({ run, category }) => {
-    const { start } = passage.choices.find(choice => choice.first === run.first)!;
-    const { end } = passage.choices.find(choice => choice.last === run.last)!;
-    return { offset: start, length: end - start, ...(passage.categories.length && { category }) };
+    const from = choices.findIndex(choice => choice.first === run.first);
+    const to = choices.findIndex(choice => choice.last === run.last);
+    const { start } = choices[from];
+    const { end } = choices[to];
+    return { from, to, start, end, text: text.slice(start, end), category };
   });
 }
 
 /** The text of each of selectedRanges(). */
 export function selectedTexts(passage: Passage, marks: Marks): string[] {
-  return selectedRanges(passage, marks).map(({ offset, length }) => passage.text.slice(offset, offset + length));
+  return selectedRanges(passage, marks).map(({ text }) => text);
 }
 
 // --- Editing ---

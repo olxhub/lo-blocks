@@ -28,15 +28,16 @@
 //   first, last   indices into Passage.pieces, both inclusive.
 //   choiceIndex   index into Passage.choices. So are `from` and `to`: both
 //                 inclusive, in either order.
-//   offset, length  the platform's highlight shape (lib/highlight), only in
-//                 what marks.selectedRanges() returns.
 
 export interface TextRange {
   start: number;
   end: number;
 }
 
-/** The category of every mark in a passage that declares none. Never stored. */
+/**
+ * The category of every mark in a passage that declares none. Where some are
+ * declared, only grading.correctMarks() has it: any category would do. Never stored.
+ */
 export const NO_CATEGORY = '';
 
 export interface Diagnostic {

@@ -10,9 +10,9 @@
 //   - a selection that counts only if another one is right, as evidence for a claim;
 //   - credit by how near the selection is to a target range.
 
-import { countSelected, isSelected, type Marks } from './marks';
+import { countSelected, isSelected, toMarks, type Marks } from './marks';
 import { meet } from './passage';
-import type { Activity, Condition, KeyRun, Passage, Run } from './types';
+import { NO_CATEGORY, type Activity, type Condition, type KeyRun, type Passage, type Run } from './types';
 
 export const SCORING = ['rightMinusWrong', 'exact', 'weighted'] as const;
 export type Scoring = typeof SCORING[number];
@@ -40,8 +40,7 @@ export function computeStats(passage: Passage, marks: Marks): Stats {
   const isWrong = (choiceIndex: number) => {
     const choice = passage.choices[choiceIndex];
     if (choice.role !== 'required') return choice.role !== 'optional';
-    // passage.checkChoices() allows a choice only one required category.
-    const wanted = required.find(run => run.category && meet(run, choice))?.category;
+    const wanted = requiredCategoryOf(passage, choice);
     return wanted !== undefined && passage.categories.some(category =>
       category !== wanted && isSelected(marks, choiceIndex, category));
   };
@@ -53,6 +52,22 @@ export function computeStats(passage: Passage, marks: Marks): Stats {
     touchedIds: passage.key.flatMap(run =>
       (run.id && choicesOf(passage, run).some(choiceIndex => isSelected(marks, choiceIndex)) ? [run.id] : [])),
   };
+}
+
+/** Undefined if any would do. passage.checkChoices() allows a choice only one. */
+const requiredCategoryOf = ({ key }: Passage, choice: Run) =>
+  key.find(run => run.role === 'required' && run.category && meet(run, choice))?.category;
+
+/**
+ * The correct answer, to be shown: every required choice, in the category that
+ * the key requires. Where it requires none, that is NO_CATEGORY, also if the
+ * passage declares categories: giving it one would tell the learner that it
+ * matters, and would join it to a neighbour for which it does. Such marks count
+ * as fully right in computeStats(), but are not an answer to store.
+ */
+export function correctMarks(passage: Passage): Marks {
+  return toMarks(passage, passage.choices.filter(choice => choice.role === 'required').map(choice =>
+    ({ run: choice, category: requiredCategoryOf(passage, choice) ?? NO_CATEGORY })));
 }
 
 /** Indices of the choices that share a piece with `run`. */
