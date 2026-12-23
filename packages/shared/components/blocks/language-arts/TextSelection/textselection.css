@@ -192,10 +192,23 @@
   text-decoration: underline dotted 2px color-mix(in srgb, currentColor 50%, transparent);
 }
 
+/* With the answer shown: required, optional and decoy text differ in the
+ * line as well as its colour, and the last two are named in words. */
 .lo-text-selection__passage .lo-text-selection__answer-text {
   text-decoration: underline double 2px var(--lo-success);
   text-underline-offset: 0.2em;
 }
+
+.lo-text-selection__passage .lo-text-selection__answer-text[data-role="optional"] {
+  text-decoration: underline dashed 2px var(--lo-text-secondary);
+}
+
+.lo-text-selection__passage .lo-text-selection__answer-text[data-role="decoy"] {
+  text-decoration: underline wavy 2px var(--lo-error);
+}
+
+.lo-text-selection__category[data-role="optional"] { --tone: var(--lo-text-secondary); }
+.lo-text-selection__category[data-role="decoy"] { --tone: var(--lo-error); }
 
 .lo-text-selection__category {
   padding-inline: 0.3em;
@@ -229,6 +242,10 @@
     color: HighlightText;
     text-decoration: underline solid 2px HighlightText;
     text-underline-offset: 0.12em;
+  }
+
+  .lo-text-selection__passage .lo-text-selection__selected .lo-text-selection__answer-text {
+    text-decoration-color: HighlightText;
   }
 
   .lo-text-selection__choice:has(> input:focus-visible) > span {

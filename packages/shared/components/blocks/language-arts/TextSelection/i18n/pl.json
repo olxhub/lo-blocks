@@ -1,4 +1,6 @@
 {
+  "answerDecoy": "to nie",
+  "answerOptional": "też dobrze",
   "categoryOfText": "Kategoria: „{{text}}”",
   "correctAnswer": "Poprawna odpowiedź:",
   "foundOfRequired": "Znaleziono: {{found}} z {{required}}",

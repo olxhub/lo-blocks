@@ -1,4 +1,6 @@
 {
+  "answerDecoy": "not this",
+  "answerOptional": "also fine",
   "categoryOfText": "Category of “{{text}}”",
   "correctAnswer": "Correct answer:",
   "foundOfRequired": "{{found}} of {{required}} found",

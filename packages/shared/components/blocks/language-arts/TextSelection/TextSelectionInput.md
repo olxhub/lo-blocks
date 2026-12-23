@@ -69,8 +69,9 @@ of exactly that text.
   below it, lists what is selected, to change its category or remove it.
 
 *Read* shows the passage as plain text, for reading or copying, with the
-selections highlighted. A read-only passage, and one with its answer shown, looks the
-same.
+selections highlighted. A read-only passage looks the same. So does one with
+its answer shown, which also underlines the answer, and names what was
+optional ("also fine") and what was a decoy ("not this").
 
 This has not been tested with screen readers yet.
 

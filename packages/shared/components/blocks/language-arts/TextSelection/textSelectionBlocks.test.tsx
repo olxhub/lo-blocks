@@ -143,6 +143,24 @@ all: Yes.
     expect(container.querySelector('.lo-text-selection__answer-text')!.textContent).toBe('bark');
   });
 
+  it('with the answer, names optional and decoy text in words, and keeps the selection', async () => {
+    const { container, box, getByText } = await mount(`<SimpleTextSelection id="roles" mode="selfcheck">
+Pick.
+---
+{The} [dog|dog] chased ~~a cat~~ home.
+</SimpleTextSelection>`, 'roles_input');
+    fireEvent.click(box('cat'));
+    fireEvent.click(getByText('Show Answer'));
+    await waitFor(() => expect(container.querySelector('.lo-text-selection__answer')).toBeTruthy());
+    const marked = Array.from(container.querySelectorAll('.lo-text-selection__answer-text')).map(e => [e.textContent, e.getAttribute('data-role')]);
+    expect(marked).toEqual([['The', 'optional'], ['dog', 'required'], ['a ', 'decoy'], ['cat', 'decoy']]);
+    expect(Array.from(container.querySelectorAll('.lo-text-selection__passage .lo-text-selection__category')).map(e => [e.textContent, e.getAttribute('data-role')]))
+      .toEqual([['also fine', 'optional'], ['not this', 'decoy']]);
+    expect(container.querySelector('.lo-text-selection__passage')!.textContent).toBe('Thealso fine dog chased a catnot this home.');
+    expect(container.querySelector('mark.lo-text-selection__selected')!.textContent).toBe('cat');
+    expect(Array.from(container.querySelectorAll('.lo-text-selection__answer li')).map(e => e.textContent)).toEqual(['dog']);
+  });
+
   it('names the category in the answer where one is required', async () => {
     const { container, getByText } = await mount(`<SimpleTextSelection id="named" mode="selfcheck" categories="noun, verb">
 Pick.

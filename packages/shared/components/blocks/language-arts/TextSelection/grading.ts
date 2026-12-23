@@ -8,9 +8,9 @@
 //   - a selection that counts only if another one is right, as evidence for a claim;
 //   - credit by how near the selection is to a target range.
 
-import { countSelected, isSelected, toMarks, type Marks } from './marks';
+import { countSelected, isSelected, selectedRanges, toMarks, type Marks, type SelectedRange } from './marks';
 import { meet } from './passage';
-import { NO_CATEGORY, type Activity, type Condition, type KeyRun, type Passage, type Run } from './types';
+import { NO_CATEGORY, type Activity, type Choice, type Condition, type KeyRun, type Passage, type Run } from './types';
 
 export const SCORING = ['rightMinusWrong', 'exact', 'weighted'] as const;
 export type Scoring = typeof SCORING[number];
@@ -64,6 +64,26 @@ const requiredCategoryOf = ({ key }: Passage, choice: Run) =>
 export function correctMarks(passage: Passage): Marks {
   return toMarks(passage, passage.choices.filter(choice => choice.role === 'required').map(choice =>
     ({ run: choice, category: requiredCategoryOf(passage, choice) ?? NO_CATEGORY })));
+}
+
+export interface AnswerRange extends SelectedRange {
+  role: Exclude<Choice['role'], 'neutral'>;
+}
+
+/**
+ * What a shown answer marks, in passage order: the correct answer, then what
+ * the key forgives (optional) and what it tempts with (decoy). By choices, as
+ * the learner selects them; the ranges are disjoint.
+ */
+export function answerRanges(passage: Passage): AnswerRange[] {
+  const withRole = (role: AnswerRange['role'], marks: Marks) => selectedRanges(passage, marks).map(range => ({ ...range, role }));
+  const choicesOfRole = (role: Choice['role']) => toMarks(passage, passage.choices
+    .filter(choice => choice.role === role).map(run => ({ run, category: NO_CATEGORY })));
+  return [
+    ...withRole('required', correctMarks(passage)),
+    ...withRole('optional', choicesOfRole('optional')),
+    ...withRole('decoy', choicesOfRole('decoy')),
+  ].sort((a, b) => a.start - b.start);
 }
 
 /** Indices of the choices that share a piece with `run`. */

@@ -1,6 +1,6 @@
 // packages/shared/components/blocks/language-arts/TextSelection/grading.test.ts
 import { describe, expect, it } from 'vitest';
-import { computeStats, correctMarks, scoreOf, SCORING, type Stats } from './grading';
+import { answerRanges, computeStats, correctMarks, scoreOf, SCORING, type Stats } from './grading';
 import { decode, isSelected, selectedRanges, setRange, type Marks } from './marks';
 import { activityFrom, passageOf, PASSAGES, randomizer } from './testPassages';
 import { gradeCount } from './TextSelectionCountGrader';
@@ -31,6 +31,42 @@ describe('the correct answer', () => {
   ])('of %s', (body, expected) => {
     const passage = passageOf(body, 'piece', ['noun', 'verb']);
     expect(selectedRanges(passage, correctMarks(passage)).map(({ text, category }) => [text, category])).toEqual(expected);
+  });
+});
+
+describe('the answer by role', () => {
+  const roles = (passage: Passage) => answerRanges(passage).map(({ text, role, category }) => [text, role, category]);
+
+  it('names required, optional and decoy text in passage order, and nothing neutral', () => {
+    expect(roles(passageOf('{The patient} [tutor] waited\nwith ~~a hint~~ {here}.'))).toEqual([
+      ['The patient', 'optional', ''], ['tutor', 'required', ''], ['a hint', 'decoy', ''], ['here', 'optional', ''],
+    ]);
+  });
+
+  it('gives a category only to what requires one', () => {
+    expect(roles(passageOf('[Dogs|:noun] {really|:verb} ~~bark|:noun~~', 'piece', ['noun', 'verb']))).toEqual([
+      ['Dogs', 'required', 'noun'], ['really', 'optional', ''], ['bark', 'decoy', ''],
+    ]);
+  });
+
+  it('is by choices: a stretch has the role that grading gives it', () => {
+    expect(roles(passageOf('One ~~two~~ {three} § {four} § [five] § six', 'between-cuts'))).toEqual([
+      ['One two three', 'decoy', ''], ['four', 'optional', ''], ['five', 'required', ''],
+    ]);
+  });
+
+  it.each(PASSAGES)('covers every choice of the key once, and agrees with correctMarks: %s', (_, passage) => {
+    const ranges = answerRanges(passage);
+    ranges.slice(1).forEach(({ start }, i) => expect(start).toBeGreaterThanOrEqual(ranges[i].end));
+    passage.choices.forEach(({ role }, i) =>
+      expect(ranges.find(({ from, to }) => from <= i && i <= to)?.role).toBe(role === 'neutral' ? undefined : role));
+    expect(ranges.filter(({ role }) => role === 'required')).toEqual(
+      selectedRanges(passage, correctMarks(passage)).map(range => ({ ...range, role: 'required' })));
+  });
+
+  it.each(['ar', 'en', 'es', 'pl', 'zh'])('has a word for optional and for decoy in %s', async locale => {
+    const { answerOptional, answerDecoy } = (await import(`./i18n/${locale}.json`)).default;
+    expect(answerOptional && answerDecoy && answerOptional !== answerDecoy).toBe(true);
   });
 });
 

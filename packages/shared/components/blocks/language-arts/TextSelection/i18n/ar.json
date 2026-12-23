@@ -1,4 +1,6 @@
 {
+  "answerDecoy": "ليس هذا",
+  "answerOptional": "مقبول أيضًا",
   "categoryOfText": "فئة «{{text}}»",
   "correctAnswer": "الإجابة الصحيحة:",
   "foundOfRequired": "الصحيح: {{found}} من {{required}}",

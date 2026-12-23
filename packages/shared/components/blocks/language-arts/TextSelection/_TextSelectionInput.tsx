@@ -21,7 +21,7 @@ import type { RuntimeProps } from '@/lib/types';
 import { DisplayError } from '@/lib/util/debug';
 import { addressOf } from './address';
 import { activityOf } from './authoring';
-import { correctMarks } from './grading';
+import { answerRanges } from './grading';
 import { categoryOf, countSelected, decode, encode, isSelected, selectedRanges, setRange, type Marks, type SelectedRange } from './marks';
 import { ChoiceControl } from './_ChoiceControl';
 import { Radios, SelectionList } from './_Controls';
@@ -30,6 +30,8 @@ import { NO_CATEGORY, type Block, type Passage, type Selection, type TextRange }
 import { useGesture } from './useGesture';
 
 const NO_SELECTIONS: Selection[] = [];
+/** i18n keys of the words that name a role beside its text. */
+const ROLE_LABEL = { optional: 'answerOptional', decoy: 'answerDecoy' } as const;
 const covers = (outer: TextRange, inner: TextRange) => outer.start <= inner.start && inner.end <= outer.end;
 
 /** A range cut at every edge of the others, so that each part is styled once. */
@@ -131,7 +133,8 @@ export default function TextSelectionInput(props: RuntimeProps) {
   const shown = selectedRanges(passage, marks);
   const previewMarks = preview ? setRange(passage, marks, preview.from, preview.to, preview.category) : marks;
   const previewed = preview ? selectedRanges(passage, previewMarks) : shown;
-  const answer = showAnswer ? selectedRanges(passage, correctMarks(passage)) : [];
+  const answer = showAnswer ? answerRanges(passage) : [];
+  const correct = answer.filter(({ role }) => role === 'required');
   // The index of the category, and 0 when none are declared. textselection.css has four colours.
   const toneOf = (category: string) => Math.max(0, categories.indexOf(category));
 
@@ -139,12 +142,20 @@ export default function TextSelectionInput(props: RuntimeProps) {
   // From what is selected, not the preview: a label moves the text after it,
   // which must not happen under a dragging pointer.
   const categoryLabelId = ({ start, category }: SelectedRange) => `${id}-category-${start}-${toneOf(category)}`;
-  const categoryLabelsAfter = (range: TextRange): ReactNode => (!categories.length ? null
-    : shown.filter(({ end }) => range.start < end && end <= range.end).map(selected => (
-      <span key={categoryLabelId(selected)} id={categoryLabelId(selected)} className="lo-text-selection__category" data-tone={toneOf(selected.category)} dir="auto">
-        {selected.category}
-      </span>
-    )));
+  const endsIn = (range: TextRange) => ({ end }: TextRange) => range.start < end && end <= range.end;
+  // With the answer, optional and decoy text is named too: the correct answer is listed below the passage.
+  const labelsAfter = (range: TextRange): ReactNode => (
+    <>
+      {categories.length > 0 && shown.filter(endsIn(range)).map(selected => (
+        <span key={categoryLabelId(selected)} id={categoryLabelId(selected)} className="lo-text-selection__category" data-tone={toneOf(selected.category)} dir="auto">
+          {selected.category}
+        </span>
+      ))}
+      {answer.filter(endsIn(range)).map(({ start, role }) => role !== 'required' && (
+        <span key={start} className="lo-text-selection__category" data-role={role}>{t(ROLE_LABEL[role])}</span>
+      ))}
+    </>
+  );
 
   /**
    * The one place a highlight is drawn, in either view. `range` is a choice
@@ -162,8 +173,8 @@ export default function TextSelectionInput(props: RuntimeProps) {
     const tone = toneOf(next ?? now ?? NO_CATEGORY);
     const change = now === next ? undefined : next === null ? 'clear' : 'select';
     const Highlight = inMarkView ? 'span' : 'mark';
-    const inner = answer.some(selected => covers(selected, range))
-      ? <span className="lo-text-selection__answer-text">{content}</span> : content;
+    const role = answer.find(marked => covers(marked, range))?.role;
+    const inner = role ? <span className="lo-text-selection__answer-text" data-role={role}>{content}</span> : content;
     return (
       <Fragment key={`${range.start}-${choiceIndex}`}>
         {choiceIndex !== null ? (
@@ -184,7 +195,7 @@ export default function TextSelectionInput(props: RuntimeProps) {
         {links.map(({ href, display: { start, end } }) => (
           <a key={start} href={href} className="lo-text-selection__open" aria-label={t('openLink', { text: text.slice(start, end) || href })}>↗</a>
         ))}
-        {labels && categoryLabelsAfter(range)}
+        {labels && labelsAfter(range)}
       </Fragment>
     );
   };
@@ -198,7 +209,7 @@ export default function TextSelectionInput(props: RuntimeProps) {
       text: range => cutAt(range, [...shown, ...answer]).map(piece => annotated(piece, text.slice(piece.start, piece.end),
         // A category is not part of a link's name.
         { labels: !links.some(({ display }) => covers(display, piece)) })),
-      link: ({ href, display }, content) => <><a href={href}>{content}</a>{categoryLabelsAfter(display)}</>,
+      link: ({ href, display }, content) => <><a href={href}>{content}</a>{labelsAfter(display)}</>,
     });
   };
 
@@ -254,11 +265,11 @@ export default function TextSelectionInput(props: RuntimeProps) {
           onChange={edit}
         />
       )}
-      {answer.length > 0 && (
+      {correct.length > 0 && (
         <div className="lo-text-selection__answer">
           {t('correctAnswer')}
           <ul>
-            {answer.map(({ start, text: words, category }) => (
+            {correct.map(({ start, text: words, category }) => (
               <li key={start} dir="auto">
                 {words}
                 {category && <>{' '}<span className="lo-text-selection__category" data-tone={toneOf(category)} dir="auto">{category}</span></>}

@@ -1,4 +1,6 @@
 {
+  "answerDecoy": "esto no",
+  "answerOptional": "también vale",
   "categoryOfText": "Categoría de «{{text}}»",
   "correctAnswer": "Respuesta correcta:",
   "foundOfRequired": "Aciertos: {{found}} de {{required}}",

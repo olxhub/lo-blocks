@@ -1,4 +1,6 @@
 {
+  "answerDecoy": "不是这个",
+  "answerOptional": "也可以",
   "categoryOfText": "“{{text}}”的类别",
   "correctAnswer": "正确答案：",
   "foundOfRequired": "已找到：{{found}}/{{required}}",
