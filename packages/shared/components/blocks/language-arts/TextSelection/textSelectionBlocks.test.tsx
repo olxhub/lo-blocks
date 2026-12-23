@@ -178,11 +178,11 @@ Pick.
   });
 
   it('passes problem attributes on', async () => {
-    const olx = simple('opts', 'mode="graded" title="Verbs" maxAttempts="2" showanswer="never"');
+    const olx = simple('opts', 'mode="graded" title="Verbs" maxAttempts="2" showAnswer="never"');
     const { idMap } = await parseOLX(olx, [toMemoryRef(NAME)], undefined, TEST_NS);
     const entry = (id: string) => Object.values((idMap as any)[`${TEST_NS}/${id}`])[0] as any;
     expect(entry('opts_problem').attributes)
-      .toEqual({ id: 'opts_problem', grade: 'submit', title: 'Verbs', maxAttempts: '2', showanswer: 'never' });
+      .toEqual({ id: 'opts_problem', grade: 'submit', title: 'Verbs', maxAttempts: '2', showAnswer: 'never' });
     expect(entry('opts_grader').attributes).toMatchObject({ gradeMode: 'submit' });
   });
 

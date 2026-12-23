@@ -21,7 +21,7 @@ const INPUT = parseLeafId('input');
 const MODES = {
   immediate: { grade: 'immediate' },
   graded: { grade: 'submit' },
-  selfcheck: { grade: 'submit', showanswer: 'always' },
+  selfcheck: { grade: 'submit', showAnswer: 'always' },
 } as const;
 
 /**

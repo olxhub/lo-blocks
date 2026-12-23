@@ -91,7 +91,7 @@ qualifies.
   - `graded`: feedback on Check
   - `selfcheck`: as `graded`, with Show Answer always available
 - `pick`, `categories`, `src`, `target`, `readonly`: as in TextSelectionInput
-- `title`, `maxAttempts`, `showanswer`, `submitLabel`: as in CapaProblem
+- `title`, `maxAttempts`, `showAnswer`, `submitLabel`: as in CapaProblem
 
 The score is right minus wrong, as described in TextSelectionGrader. For another
 scoring, compose the problem with that block.
