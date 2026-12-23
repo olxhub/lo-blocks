@@ -1,11 +1,34 @@
 // packages/shared/components/blocks/language-arts/TextSelection/passage.ts
 //
-// Source -> tree (textSelection.pegjs) -> activity, the one model of the
-// renderer and the graders:
+// Builds the activity: the one model that the renderer, the graders and
+// validation all read. Nothing else in the block looks at the authored source.
 //
-//   blocks -> display text -> pieces -> choices, with roles from the key
+//   source  --parse()-->  tree  --buildActivity()-->  activity
 //
-// What is wrong with the result is validation.ts's to say.
+// parse() is the grammar (textSelection.pegjs). buildActivity() works in
+// three steps, each of which needs the one before:
+//
+//   1. Display text  The source without its markup: what the learner reads.
+//   2. Pieces        The words of the display text.
+//   3. Choices       What one click selects, which depends on pick=. Each
+//                    gets a role from the key, the author's brackets.
+//
+// Example. The authored passage
+//
+//   [Feedback helps.] § Praise *alone* does not.
+//
+//   display text   "Feedback helps. Praise alone does not."
+//   pieces         Feedback, helps, Praise, alone, does, not
+//   key            one required run: pieces 0-1
+//   choices, by pick=
+//     piece          six, one per piece; the first two are required
+//     between-cuts   "Feedback helps." (required), "Praise alone does not."
+//     bracketed      "Feedback helps", and nothing else can be selected
+//     block          the whole paragraph. That mixes required text with
+//                    other text, so validation refuses it.
+//
+// This file builds the model whether or not it makes sense. validation.ts
+// then says what is wrong with it.
 
 import { namesOf } from './address';
 import * as grammar from './_textSelectionParser';
@@ -18,7 +41,10 @@ import type {
 } from './types';
 import { error, validate } from './validation';
 
-/** Syntax only. Never throws: mistakes become diagnostics. */
+/**
+ * Source to tree: syntax only. Never throws; an author's mistakes come back
+ * as diagnostics, with as much of the tree as could be read.
+ */
 export function parse(source: string): { tree: Tree; diagnostics: Diagnostic[] } {
   try {
     return grammar.parse(source, { recover: true });
@@ -36,8 +62,11 @@ export function parse(source: string): { tree: Tree; diagnostics: Diagnostic[] }
 }
 
 /**
- * A string `source` is the text of another OLX block (target=): paragraphs, no
- * key. `activity` is null on any error. The parser's diagnostics are not included.
+ * Tree to activity. `source` is a parsed tree, or, for target=, the plain
+ * text of another OLX block: that becomes paragraphs with no key.
+ *
+ * `activity` is null if any diagnostic is an error. The diagnostics returned
+ * are validation's only; the caller already has the parser's.
  */
 export function buildActivity(source: Tree | string, options: PassageOptions):
   { activity: Activity | null; diagnostics: Diagnostic[] } {
@@ -65,11 +94,11 @@ export function buildActivity(source: Tree | string, options: PassageOptions):
   };
 }
 
-// --- Tree ---
+// --- Plain text as a tree (target=) ---
 
 /** Blank lines separate paragraphs. Everything else is literal, "§" included. */
 function treeOfText(text: string): Tree {
-  // Line ends as NewLine in the grammar.
+  // The same line endings as the grammar's NewLine rule accepts.
   const paragraphs = text.replace(/\r\n?/g, '\n').split(/\n(?:[ \t]*\n)+/);
   const blocks = paragraphs.map((paragraph): Unplaced<Block> => ({
     type: 'paragraph',
@@ -87,8 +116,12 @@ const isLeaf = (node: InlineNode | Unplaced<InlineNode>) => !('children' in node
 // --- Display text ---
 
 /**
- * The display text, and the blocks with their ranges in it. Runs of spaces
- * collapse, and go at line edges, so that "One. § Two." has a single space.
+ * Step 1. Builds the display text, and gives every node of the tree its range
+ * in it.
+ *
+ * Spaces are tidied on the way: a run of spaces becomes one, and spaces at
+ * the start or end of a line are dropped. So "One. § Two." has a single space
+ * between the sentences, though the source has one on each side of the cut.
  */
 function layOut(blocks: Unplaced<Block>[]): { text: string; blocks: Block[] } {
   let text = '';
@@ -112,8 +145,10 @@ function layOut(blocks: Unplaced<Block>[]): { text: string; blocks: Block[] } {
 /** What each leaf of a block adds to the display text. */
 function displayStrings(leaves: Unplaced<LeafNode>[]): string[] {
   const strings: string[] = [];
-  let spaceAllowed = false; // not at the start of a line, nor after a space
-  let lastText = -1; // on this line
+  // False at the start of a line and after a space: a space here would double up.
+  let spaceAllowed = false;
+  // Index of the last leaf that put text on the current line, or -1.
+  let lastText = -1;
   const endLine = () => {
     if (lastText >= 0) strings[lastText] = strings[lastText].replace(/ $/, '');
     spaceAllowed = false;
@@ -133,7 +168,11 @@ function displayStrings(leaves: Unplaced<LeafNode>[]): string[] {
   return strings;
 }
 
-/** A copy with display ranges. A container spans its children; an empty one sits at `at`. */
+/**
+ * A copy of the node with display ranges filled in. A leaf's range comes from
+ * `ranges`; a container spans its children; an empty container is an empty
+ * range at `at`.
+ */
 function place(
   node: Unplaced<Block> | Unplaced<InlineNode>, at: number, ranges: Map<unknown, TextRange>,
 ): Block | InlineNode {
@@ -147,12 +186,15 @@ function place(
   return { ...node, children, display: { start: at, end } } as Block | InlineNode;
 }
 
-// --- Pieces ---
+// --- Step 2. Pieces ---
 //
-// A piece is what a reader would point at as one thing; punctuation,
-// whitespace and emoji are not pieces. Stored addresses name words, so a
-// change here can orphan answers: hence explicit regexes, not Intl.Segmenter,
-// whose output varies by runtime.
+// A piece is what a reader would point at as one thing: a word, a number, a
+// URL. Punctuation, whitespace and emoji are not pieces.
+//
+// Stored answers name pieces by their text (address.ts), so if these rules
+// split a passage differently, existing answers stop resolving. That is why
+// the rules are explicit regexes and not Intl.Segmenter, whose output varies
+// between browsers and Node versions.
 //
 // TODO(later): Chinese, Japanese and Thai need another rule: here an unspaced
 // run of text is one piece.
@@ -188,8 +230,9 @@ const PIECE = new RegExp(
 );
 
 /**
- * Disjoint, non-empty, ascending. None contains whitespace, which address.ts
- * relies on, so none crosses a block.
+ * The pieces of the display text, in order. They do not overlap and none is
+ * empty. None contains whitespace, so none crosses a block, and address.ts
+ * can separate two names with a space.
  */
 function findPieces(text: string, blocks: Block[]): Piece[] {
   const words = Array.from(text.matchAll(PIECE));
@@ -202,8 +245,9 @@ function findPieces(text: string, blocks: Block[]): Piece[] {
   });
 }
 
-// --- Choices ---
+// --- Step 3. The key and the choices ---
 
+/** The pieces that a range of text touches, as a run. Null if it touches none. */
 function runTouching(range: TextRange, pieces: Piece[]): Run | null {
   const touched = pieceIndices(pieces).filter(i => intersect(pieces[i], range));
   return touched.length ? { first: touched[0], last: touched[touched.length - 1] } : null;
@@ -217,7 +261,8 @@ function keyRunOf({ role, id, category, display }: KeyNode, pieces: Piece[]): Ke
 function findChoices(
   { text, blocks, pieces, key }: Pick<Passage, 'text' | 'blocks' | 'pieces' | 'key'>, pick: PickRule,
 ): (Run & TextRange)[] {
-  // A run as displayed without the punctuation around it.
+  // A run with its text range: from its first piece through its last, with no
+  // punctuation around them.
   const bare = ({ first, last }: Run) =>
     ({ first, last, start: pieces[first].start, end: pieces[last].end });
   switch (pick) {
@@ -229,7 +274,10 @@ function findChoices(
   }
 }
 
-/** TODO(later): stretches found by a sentence splitter or an author's pattern. */
+/**
+ * The ranges of a block between its cuts: authored § marks and line breaks.
+ * TODO(later): stretches found by a sentence splitter or an author's pattern.
+ */
 function betweenCuts(block: Block): TextRange[] {
   const cuts = nodesIn([block]).filter(node => node.type === 'cut' || node.type === 'break');
   const starts = [block.display.start, ...cuts.map(cut => cut.display.end)];
@@ -237,7 +285,10 @@ function betweenCuts(block: Block): TextRange[] {
   return starts.map((start, i) => ({ start, end: ends[i] }));
 }
 
-/** A stretch without pieces, such as a line holding only "…", is not a choice. */
+/**
+ * One choice per range. A range with no pieces in it, such as a line holding
+ * only "…", is not a choice.
+ */
 function stretches(ranges: TextRange[], pieces: Piece[], text: string): (Run & TextRange)[] {
   return ranges.flatMap(range => {
     const run = runTouching(range, pieces);
@@ -245,7 +296,11 @@ function stretches(ranges: TextRange[], pieces: Piece[], text: string): (Run & T
   });
 }
 
-/** From the first piece to the last, and what is attached to them without a space. */
+/**
+ * The text of a stretch as displayed: from its first piece to its last, plus
+ * any punctuation attached to them without a space. `"Really?" she asked.`
+ * keeps both quotation marks and the full stop.
+ */
 function withPunctuation({ first, last }: Run, within: TextRange, pieces: Piece[], text: string): TextRange {
   let { start } = pieces[first];
   let { end } = pieces[last];
@@ -255,9 +310,14 @@ function withPunctuation({ first, last }: Run, within: TextRange, pieces: Piece[
 }
 
 /**
- * Required wins over decoy, which wins over optional; and optional runs must
- * cover every piece. Required text mixed with text outside the key is still
- * `required`: checkChoices() rejects it.
+ * A choice's role, from the key runs it touches. If any is required, the
+ * choice is required; otherwise if any is a decoy, it is a decoy. It is
+ * optional only if optional runs cover every one of its pieces. Otherwise it
+ * is neutral.
+ *
+ * A choice that mixes required text with text outside the key also comes out
+ * as `required` here. That is an authoring error, which
+ * validation.checkChoices() reports.
  */
 function roleOf(choice: Run, key: KeyRun[]): Choice['role'] {
   const touching = key.filter(run => meet(run, choice));

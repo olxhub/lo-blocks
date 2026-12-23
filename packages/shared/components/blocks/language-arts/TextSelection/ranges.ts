@@ -1,6 +1,6 @@
 // packages/shared/components/blocks/language-arts/TextSelection/ranges.ts
 //
-// Questions about two ranges of text, or two runs of pieces.
+// Yes-or-no questions about ranges of text and runs of pieces.
 
 import { integers } from '@/lib/util';
 import type { Run, TextRange } from './types';
