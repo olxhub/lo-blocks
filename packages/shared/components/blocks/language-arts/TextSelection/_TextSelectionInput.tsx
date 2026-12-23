@@ -1,13 +1,14 @@
 // packages/shared/components/blocks/language-arts/TextSelection/_TextSelectionInput.tsx
 //
-// A passage to select from, in two presentations. Mark: each choice is a native
+// A passage to select from, in two views. Mark: each choice is a native
 // checkbox inside ordinary headings, paragraphs and lists. Read: plain prose
 // with the selections shown; also used when read-only and with the answer.
 //
 // The change event of a checkbox is the path for a click, a tap, the keyboard and
-// assistive technology; useGesture.ts is the path for a drag.
+// assistive technology; useGesture.ts is the path for a drag. Both end in
+// marks.setRange, through useMarks.ts.
 //
-// Not yet tested with any screen reader.
+// TODO(later): test with screen readers. None has been tried.
 
 'use client';
 
@@ -21,26 +22,28 @@ import type { RuntimeProps } from '@/lib/types';
 import { DisplayError } from '@/lib/util/debug';
 import { addressOf } from './address';
 import { activityOf } from './authoring';
-import { categoryOf, count, isSelected, ranges, setRange, type Marks } from './marks';
-import { Choice } from './_Choice';
+import { categoryOf, countSelected, isSelected, selectedRanges, setRange, type Marks } from './marks';
+import { ChoiceControl } from './_ChoiceControl';
 import { Radios, SelectionList } from './_Controls';
-import { linksIn, overlaps, Passage, renderInline, type Link, type Part } from './_Passage';
-import type { Block, Passage as PassageModel, Span } from './types';
+import { linksIn, overlaps, PassageView, renderInline, type Link, type Part } from './_PassageView';
+import { NO_CATEGORY, type Block, type Passage, type TextRange } from './types';
 import { useGesture } from './useGesture';
 import { useMarks } from './useMarks';
 
-/** A selection as displayed. `category` is "" when none are declared. */
-interface Shown extends Span {
+/** A range of the display text to show as selected, or as the answer. */
+interface Shown extends TextRange {
   category: string;
 }
 
-const shownIn = (passage: PassageModel, marks: Marks): Shown[] =>
-  ranges(passage, marks).map(({ offset, length, category = '' }) => ({ start: offset, end: offset + length, category }));
+/** One for each selection that marks.encode() would store. Each starts where a choice starts and ends where one ends. */
+const shownIn = (passage: Passage, marks: Marks): Shown[] =>
+  selectedRanges(passage, marks).map(({ offset, length, category = NO_CATEGORY }) =>
+    ({ start: offset, end: offset + length, category }));
 
-const covers = (outer: Span, inner: Span) => outer.start <= inner.start && inner.end <= outer.end;
+const covers = (outer: TextRange, inner: TextRange) => outer.start <= inner.start && inner.end <= outer.end;
 
-/** A span cut at every edge of the others, so that each part is styled once. */
-function cutAt({ start, end }: Span, others: Span[]): Span[] {
+/** A range cut at every edge of the others, so that each part is styled once. */
+function cutAt({ start, end }: TextRange, others: TextRange[]): TextRange[] {
   const inside = others.flatMap(other => [other.start, other.end]).filter(edge => start < edge && edge < end);
   const edges = [...new Set([start, ...inside, end])].sort((a, b) => a - b);
   return edges.slice(1).map((edge, i) => ({ start: edges[i], end: edge }));
@@ -52,46 +55,52 @@ interface MarkPart extends Part {
   links: Link[];
 }
 
-/** The choices in a block, and the gaps around them, which may hold only an image. */
-function partsOf({ text, choices }: PassageModel, { display, children }: Block): MarkPart[] {
+/** For the Mark view: the choices in a block, and the gaps around them, which may hold only an image. */
+function partsOf({ text, choices }: Passage, { display, children }: Block): MarkPart[] {
   const links = linksIn(children);
   const parts: MarkPart[] = [];
-  const add = (start: number, end: number, index: number | null) => {
-    const part = { start, end, index };
+  const add = (start: number, end: number, choiceIndex: number | null) => {
+    const part = { start, end, choiceIndex };
     const content = renderInline(children, part, {
-      text: span => text.slice(span.start, span.end),
+      text: range => text.slice(range.start, range.end),
       link: (_, linked) => <span className="lo-text-selection__linked">{linked}</span>,
     });
     const endsHere = ({ display: { start, end } }: Link) => overlaps(part, { start: Math.max(start, end - 1), end });
     if (content) parts.push({ ...part, content, links: links.filter(endsHere) });
   };
   let at = display.start;
-  choices.forEach(({ start, end }, index) => {
+  choices.forEach(({ start, end }, choiceIndex) => {
     if (start < display.start || end > display.end) return;
     add(at, start, null);
-    add(start, end, index);
+    add(start, end, choiceIndex);
     at = end;
   });
   add(at, display.end, null);
   return parts;
 }
 
-/** What the author requires; `category` is "" where any would do. */
-function answerOf(passage: PassageModel): Shown[] {
+/**
+ * What the author requires; `category` is NO_CATEGORY where any would do.
+ *
+ * Grouped as a learner's selections are: every required choice is marked, in
+ * its category or, where it has none, in any declared one as a placeholder;
+ * then each range gets the category that the key requires.
+ */
+function answerOf(passage: Passage): Shown[] {
   const { key, pieces, choices, categories } = passage;
-  const categoryFor = ({ start, end }: Span) => key.find(({ role, category, first, last }) =>
-    role === 'required' && category && pieces[first].start < end && start < pieces[last].end)?.category ?? '';
-  const marks = choices.reduce<Marks>((all, choice, i) => (choice.role === 'required'
-    ? setRange(passage, all, i, i, categoryFor(choice) || (categories[0] ?? ''))
+  const categoryFor = ({ start, end }: TextRange) => key.find(({ role, category, first, last }) =>
+    role === 'required' && category && pieces[first].start < end && start < pieces[last].end)?.category ?? NO_CATEGORY;
+  const marks = choices.reduce<Marks>((all, choice, choiceIndex) => (choice.role === 'required'
+    ? setRange(passage, all, choiceIndex, choiceIndex, categoryFor(choice) || (categories[0] ?? NO_CATEGORY))
     : all), new Set());
-  return shownIn(passage, marks).map(span => ({ ...span, category: categoryFor(span) }));
+  return shownIn(passage, marks).map(range => ({ ...range, category: categoryFor(range) }));
 }
 
 /** The sides on which the highlight `whole` goes on beyond `part`: there the two are drawn as one shape. */
-const joinsOf = (whole: Span | undefined, part: Span) =>
+const joinsOf = (whole: TextRange | undefined, part: TextRange) =>
   [whole && whole.start < part.start && 'before', whole && part.end < whole.end && 'after'].filter(Boolean).join(' ') || undefined;
 
-/** During a drag: what release would do to text that is in `now` and would be in `next`. */
+/** During a drag: what release would do to text whose category is `now` and would be `next`; null is unselected. */
 const previewOf = (now: string | null, next: string | null) =>
   (now === next ? undefined : next === null ? 'clear' : 'select');
 
@@ -105,62 +114,74 @@ export default function TextSelectionInput(props: RuntimeProps) {
 
   const { marks, edit } = useMarks(props, passage);
   const [storedCategory, setActiveCategory] = useFieldState(props, fields.activeCategory, null);
-  const active = categories.includes(storedCategory) ? storedCategory : categories[0] ?? '';
-  const [mode, setMode] = useFieldState(props, fields.mode, 'mark');
+  const activeCategory = categories.includes(storedCategory) ? storedCategory : categories[0] ?? NO_CATEGORY;
+  const [view, setView] = useFieldState(props, fields.view, 'mark');
 
   const readOnly = useInputReadOnly(props) || props.readonly;
-  // The platform takes an input's target= to be its grader. Here it is the passage.
+  // HACK: the platform takes an input's target= to be its grader. Here it is
+  // the passage, so it is hidden from the lookup.
   const { showAnswer } = useGraderAnswer({ ...props, target: undefined });
-  const canMark = !readOnly && !showAnswer;
-  const marking = canMark && mode !== 'read';
+  // END HACK
+  // Can the answer be changed at all, and is it being changed now?
+  const canEdit = !readOnly && !showAnswer;
+  const inMarkView = canEdit && view !== 'read';
 
-  const valueFor = (choice: number) => (isSelected(marks, choice) ? null : active);
+  // A press toggles: it clears a choice that is selected in any category, and
+  // otherwise selects it in the active one.
+  const categoryOnPress = (choiceIndex: number) => (isSelected(marks, choiceIndex) ? null : activeCategory);
   const { gesture: preview, containerProps } = useGesture({
     passage,
-    enabled: marking,
-    valueFor,
-    setAnchor: choice => updateField(props, fields.gestureAnchor,
-      choice === null ? null : addressOf(passage, passage.choices[choice])),
+    enabled: inMarkView,
+    categoryOnPress,
+    setAnchor: choiceIndex => updateField(props, fields.gestureAnchor,
+      choiceIndex === null ? null : addressOf(passage, passage.choices[choiceIndex])),
     commit: edit,
   });
 
   // The same function at every render, or every choice would render again.
-  const toggle = useRef<(choice: number) => void>(null!);
-  toggle.current = choice => edit(choice, choice, valueFor(choice));
-  const onToggle = useCallback((choice: number) => toggle.current(choice), []);
+  const toggle = useRef<(choiceIndex: number) => void>(null!);
+  toggle.current = choiceIndex => edit(choiceIndex, choiceIndex, categoryOnPress(choiceIndex));
+  const onToggle = useCallback((choiceIndex: number) => toggle.current(choiceIndex), []);
 
   // Kept, so that a memoized choice gets the same content at each render.
   const parts = useMemo(() => new Map(passage.blocks.map(block => [block, partsOf(passage, block)])), [passage]);
 
   if (error) return <DisplayError props={props} title="TextSelectionInput" message={error} />;
 
-  const selections = shownIn(passage, marks);
+  const shown = shownIn(passage, marks);
+  // The index of the category, and 0 when none are declared. textselection.css has four colours.
   const toneOf = (category: string) => Math.max(0, categories.indexOf(category));
 
   // Categories in words. Outside the label, as they are not the choice's name.
-  // From what is selected, not the preview: a tag moves the text after it,
+  // From what is selected, not the preview: a label moves the text after it,
   // which must not happen under a dragging pointer.
-  const tagId = ({ start, category }: Shown) => `${id}-tag-${start}-${toneOf(category)}`;
-  const tagsAfter = (span: Span): ReactNode => (!categories.length ? null
-    : selections.filter(({ end }) => span.start < end && end <= span.end).map(selection => (
-      <span key={tagId(selection)} id={tagId(selection)} className="lo-text-selection__tag" data-tone={toneOf(selection.category)} dir="auto">
-        {selection.category}
+  const categoryLabelId = ({ start, category }: Shown) => `${id}-category-${start}-${toneOf(category)}`;
+  const categoryLabelsAfter = (range: TextRange): ReactNode => (!categories.length ? null
+    : shown.filter(({ end }) => range.start < end && end <= range.end).map(selected => (
+      <span
+        key={categoryLabelId(selected)}
+        id={categoryLabelId(selected)}
+        className="lo-text-selection__category"
+        data-tone={toneOf(selected.category)}
+        dir="auto"
+      >
+        {selected.category}
       </span>
     )));
 
-  const previewed = preview ? setRange(passage, marks, preview.from, preview.to, preview.value) : marks;
-  const highlights = preview ? shownIn(passage, previewed) : selections;
+  const previewed = preview ? setRange(passage, marks, preview.from, preview.to, preview.category) : marks;
+  const highlights = preview ? shownIn(passage, previewed) : shown;
 
   const renderPart = (part: MarkPart) => {
-    const { index, content } = part;
-    if (index === null) {
+    const { choiceIndex, content } = part;
+    if (choiceIndex === null) {
       // Between neighbouring words that are one selection.
-      const now = selections.find(span => covers(span, part))?.category ?? null;
-      const next = highlights.find(span => covers(span, part))?.category ?? null;
+      const now = shown.find(range => covers(range, part))?.category ?? null;
+      const next = highlights.find(range => covers(range, part))?.category ?? null;
       if (now === null && next === null) return content;
       return (
         <span
-          className={`lo-text-selection__between${next === null ? '' : ' lo-text-selection--selected'}`}
+          className={`lo-text-selection__between${next === null ? '' : ' lo-text-selection__selected'}`}
           data-tone={toneOf(next ?? now!)}
           data-preview={previewOf(now, next)}
           data-joins={next === null ? undefined : 'before after'}
@@ -169,55 +190,56 @@ export default function TextSelectionInput(props: RuntimeProps) {
         </span>
       );
     }
-    const now = categoryOf(passage, marks, index);
-    const next = categoryOf(passage, previewed, index);
+    const now = categoryOf(passage, marks, choiceIndex);
+    const next = categoryOf(passage, previewed, choiceIndex);
     return (
-      <Choice
-        index={index}
+      <ChoiceControl
+        choiceIndex={choiceIndex}
         selected={next !== null}
-        tone={toneOf(next ?? now ?? '')}
+        tone={toneOf(next ?? now ?? NO_CATEGORY)}
         preview={previewOf(now, next)}
-        joins={joinsOf(highlights.find(span => covers(span, part)), part)}
-        describedBy={(categories.length && selections.filter(span => covers(span, part)).map(tagId).join(' ')) || undefined}
+        joins={joinsOf(highlights.find(range => covers(range, part)), part)}
+        describedBy={(categories.length && shown.filter(range => covers(range, part)).map(categoryLabelId).join(' ')) || undefined}
         onToggle={onToggle}
       >
         {content}
-      </Choice>
+      </ChoiceControl>
     );
   };
 
   // Linked text is there to be selected, so what opens a link is beside it.
-  const markContent = (block: Block) => parts.get(block)!.map(part => (
-    <Fragment key={`${part.start}-${part.index}`}>
+  const markViewContent = (block: Block) => parts.get(block)!.map(part => (
+    <Fragment key={`${part.start}-${part.choiceIndex}`}>
       {renderPart(part)}
       {part.links.map(({ href, display: { start, end } }) => (
         <a key={start} href={href} className="lo-text-selection__open" aria-label={t('openLink', { text: text.slice(start, end) || href })}>↗</a>
       ))}
-      {part.index !== null && tagsAfter(part)}
+      {part.choiceIndex !== null && categoryLabelsAfter(part)}
     </Fragment>
   ));
 
   const answer = showAnswer ? answerOf(passage) : [];
-  const readContent = (block: Block) => {
+  const readViewContent = (block: Block) => {
     const links = linksIn(block.children);
-    const renderText = (part: Span) => {
-      const selection = selections.find(span => covers(span, part));
+    const renderText = (part: TextRange) => {
+      const selected = shown.find(range => covers(range, part));
       const plain = text.slice(part.start, part.end);
-      const content = answer.some(span => covers(span, part))
-        ? <span className="lo-text-selection--answer">{plain}</span> : plain;
+      const content = answer.some(range => covers(range, part))
+        ? <span className="lo-text-selection__answer-text">{plain}</span> : plain;
       return (
         <Fragment key={part.start}>
-          {selection
-            ? <mark className="lo-text-selection--selected" data-tone={toneOf(selection.category)} data-joins={joinsOf(selection, part)}>{content}</mark>
+          {selected
+            ? <mark className="lo-text-selection__selected" data-tone={toneOf(selected.category)} data-joins={joinsOf(selected, part)}>{content}</mark>
             : content}
           {/* A category is not part of a link's name. */}
-          {!links.some(({ display }) => covers(display, part)) && tagsAfter(part)}
+          {!links.some(({ display }) => covers(display, part)) && categoryLabelsAfter(part)}
         </Fragment>
       );
     };
-    return renderInline(block.children, { ...block.display, index: null }, {
-      text: span => cutAt(span, [...selections, ...answer]).map(renderText),
-      link: ({ href, display }, content) => <><a href={href}>{content}</a>{tagsAfter(display)}</>,
+    // The whole block is one part that is not a choice.
+    return renderInline(block.children, { ...block.display, choiceIndex: null }, {
+      text: range => cutAt(range, [...shown, ...answer]).map(renderText),
+      link: ({ href, display }, content) => <><a href={href}>{content}</a>{categoryLabelsAfter(display)}</>,
     });
   };
 
@@ -234,42 +256,43 @@ export default function TextSelectionInput(props: RuntimeProps) {
           <RenderMarkdown ns={props.runtime.ns}>{prompt}</RenderMarkdown>
         </div>
       )}
-      {canMark && (
+      {canEdit && (
         <div className="lo-text-selection__controls">
           <Radios
-            legend={t('mode')}
+            legend={t('view')}
             options={[{ value: 'read', label: t('read') }, { value: 'mark', label: t('mark') }]}
-            value={marking ? 'mark' : 'read'}
-            onChange={setMode}
+            value={inMarkView ? 'mark' : 'read'}
+            onChange={setView}
           />
-          {marking && categories.length > 0 && (
+          {inMarkView && categories.length > 0 && (
             <Radios
               legend={t('markAs')}
               options={categories.map((name, tone) => ({ value: name, label: name, tone }))}
-              value={active}
+              value={activeCategory}
               onChange={setActiveCategory}
             />
           )}
         </div>
       )}
-      {marking && <a href={`#${id}-end`} onClick={skip} className="lo-text-selection__skip">{t('skipPassage')}</a>}
+      {inMarkView && <a href={`#${id}-end`} onClick={skip} className="lo-text-selection__skip">{t('skipPassage')}</a>}
       <div
         {...containerProps}
         role="group"
         aria-labelledby={prompt ? `${id}-prompt` : undefined}
         aria-label={prompt ? undefined : t('passage')}
-        className={`lo-text-selection__passage rendered-markdown${marking ? ' lo-text-selection__passage--marking' : ''}`}
+        className={`lo-text-selection__passage rendered-markdown${inMarkView ? ' lo-text-selection__passage--mark-view' : ''}`}
       >
-        {marking
+        {inMarkView
           // By text: a word that is replaced under the pointer must take the click with it.
-          ? <Passage key={text} passage={passage} contentOf={markContent} />
-          : <Passage passage={passage} contentOf={readContent} />}
+          ? <PassageView key={text} passage={passage} contentOf={markViewContent} />
+          : <PassageView passage={passage} contentOf={readViewContent} />}
       </div>
-      {marking && <div id={`${id}-end`} tabIndex={-1} />}
-      {canMark && <div role="status" className="lo-text-selection__status">{t('numberSelected', { number: count(marks) })}</div>}
-      {marking && categories.length > 0 && (
+      {inMarkView && <div id={`${id}-end`} tabIndex={-1} />}
+      {canEdit && <div role="status" className="lo-text-selection__status">{t('numberSelected', { number: countSelected(marks) })}</div>}
+      {inMarkView && categories.length > 0 && (
         <SelectionList
-          items={selections.map(({ start, end, category }) => ({
+          // Back from display ranges to choice indices: see shownIn.
+          items={shown.map(({ start, end, category }) => ({
             first: passage.choices.findIndex(choice => choice.start === start),
             last: passage.choices.findIndex(choice => choice.end === end),
             text: text.slice(start, end),
@@ -287,7 +310,7 @@ export default function TextSelectionInput(props: RuntimeProps) {
             {answer.map(({ start, end, category }) => (
               <li key={start} dir="auto">
                 {text.slice(start, end)}
-                {category && <>{' '}<span className="lo-text-selection__tag" data-tone={toneOf(category)} dir="auto">{category}</span></>}
+                {category && <>{' '}<span className="lo-text-selection__category" data-tone={toneOf(category)} dir="auto">{category}</span></>}
               </li>
             ))}
           </ul>

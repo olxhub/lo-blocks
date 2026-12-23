@@ -3,12 +3,12 @@ import { describe, expect, it } from 'vitest';
 import { getParserForExtension, pegTemplates } from '@/generated/parserRegistry';
 import { buildActivity, parse } from './passage';
 import { build, choiceTexts, passageOf, PASSAGES, pieceTexts, randomizer } from './testPassages';
-import type { Block, InlineNode, Pick } from './types';
+import type { Block, InlineNode, PickRule } from './types';
 
 const CATEGORIES = ['claim', 'evidence'];
 
 /** [severity, code, source text] of every diagnostic. */
-function problems(body: string, pick?: Pick) {
+function problems(body: string, pick?: PickRule) {
   const source = `Prompt\n---\n${body}`;
   return build(body, pick, CATEGORIES).diagnostics.map(d =>
     [d.severity, d.code, source.slice(d.source.start, d.source.end)]);
@@ -197,7 +197,7 @@ describe.each(PASSAGES)('invariants of the passage: %s', (_, { text, blocks, pie
 });
 
 describe('another block\'s text', () => {
-  const activityOfText = (text: string, pick: Pick = 'piece') =>
+  const activityOfText = (text: string, pick: PickRule = 'piece') =>
     buildActivity(text, { piece: 'word', pick, categories: [] }).activity;
 
   it('becomes paragraphs without a key, and nothing in it is markup', () => {
@@ -269,7 +269,7 @@ describe('where notations meet', () => {
 });
 
 describe('authoring diagnostics', () => {
-  it.each<[string, Pick, unknown[]]>([
+  it.each<[string, PickRule, unknown[]]>([
     ['the [dog ran', 'piece', [['error', 'unclosed-bracket', '[']]],
     ['the ~~dog ran', 'piece', [['error', 'unclosed-bracket', '~~']]],
     ['the [dog\n\nran] off', 'piece', [['error', 'unclosed-bracket', '['], ['error', 'unmatched-bracket', ']']]],

@@ -2,15 +2,15 @@
 //
 // Selecting with a mouse or pen: press on a choice, perhaps drag, release.
 //
-// One owner per change. A release on the choice of the press is a click, which
-// the browser gives to the checkbox. Any other release commits here; its click
-// goes to an element around both choices, so to no label. Touch, the keyboard
-// and assistive technology only ever reach the checkbox.
+// Each change is made in one place. A release on the choice of the press is a
+// click, which the browser gives to the checkbox. Any other release commits
+// here; its click goes to an element around both choices, so to no label.
+// Touch, the keyboard and assistive technology only ever reach the checkbox.
 //
 // On a touch screen a pen is like a finger: it taps, and its drag scrolls.
 //
-// Events: gestureAnchor = address; then, on release, selections if they
-// changed; then gestureAnchor = null.
+// Writes to fields: gestureAnchor = address; then, on release, selections if
+// they changed; then gestureAnchor = null.
 
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
 import type { Passage } from './types';
@@ -18,10 +18,11 @@ import type { Passage } from './types';
 interface Gesture {
   passage: Passage;
   pointerId: number;
+  /** Choice indices: where the press was, and the last choice the pointer reached. */
   from: number;
   to: number;
   /** What the choices become: a category, or null to clear. Fixed at the press. */
-  value: string | null;
+  category: string | null;
   /**
    * It ends in the next task: after the click, if one comes, and after a commit
    * is rendered, which would otherwise show the old marks in between.
@@ -29,62 +30,72 @@ interface Gesture {
   released: boolean;
 }
 
-interface Options {
+interface GestureOptions {
   passage: Passage;
   enabled: boolean;
-  valueFor: (choice: number) => string | null;
-  setAnchor: (choice: number | null) => void;
-  commit: (from: number, to: number, value: string | null) => void;
+  /** What a press on this choice makes it: see Gesture.category. */
+  categoryOnPress: (choiceIndex: number) => string | null;
+  /** Called with the choice of a press, and with null when the gesture is over. */
+  setAnchor: (choiceIndex: number | null) => void;
+  /** The arguments of marks.setRange. Called at most once, on release. */
+  commit: (from: number, to: number, category: string | null) => void;
 }
 
-function choiceAt(container: Element, element: Element | null): number | null {
-  const choice = element?.closest<HTMLElement>('[data-choice]');
-  return choice && container.contains(choice) ? Number(choice.dataset.choice) : null;
+/** The index of the choice that `element` is in, or null. */
+function choiceIndexAt(container: Element, element: Element | null): number | null {
+  const label = element?.closest<HTMLElement>('[data-choice]');
+  return label && container.contains(label) ? Number(label.dataset.choice) : null;
 }
 
-export function useGesture({ passage, enabled, valueFor, setAnchor, commit }: Options) {
+export function useGesture({ passage, enabled, categoryOnPress, setAnchor, commit }: GestureOptions) {
   const container = useRef<HTMLDivElement>(null);
 
   // const [gesturePath, setGesturePath] = useFieldState(props, fields.gesturePath, []);
-  // HACK/TODO: local until gesturePath is a batched field. The gestureAnchor
-  // field is only a record: one left in the store has no effect.
+  // HACK: the gesture is local state, so a drag in progress is neither logged
+  // nor restored. The gestureAnchor field only records that there was one:
+  // nothing reads it. (`useState-ok` is for blocks-lint, which forbids local
+  // state in blocks.)
+  // TODO(later): keep the choices that the pointer has passed in a field,
+  // gesturePath. A write for every move is too many events; it waits for
+  // fields that batch samples into one event, which the platform does not
+  // have yet.
   const [gesture, setGesture] = useState<Gesture | null>(null); // useState-ok: see HACK above
   // END HACK
 
   const onPointerDown = ({ target, pointerId, pointerType, isPrimary, button, ctrlKey }: ReactPointerEvent) => {
     // Control-click opens the context menu on a Mac, and may have no release.
     if (!enabled || pointerType === 'touch' || !isPrimary || button !== 0 || ctrlKey) return;
-    const from = choiceAt(container.current!, target as Element);
+    const from = choiceIndexAt(container.current!, target as Element);
     if (from === null) return;
-    setGesture({ passage, pointerId, from, to: from, value: valueFor(from), released: false });
+    setGesture({ passage, pointerId, from, to: from, category: categoryOnPress(from), released: false });
     setAnchor(from);
   };
 
-  // At every render, so that the listeners see the current props.
+  // No dependency list: at every render, so that the listeners see the current props.
   useEffect(() => {
     if (!gesture) return;
-    const end = () => {
+    const endGesture = () => {
       setGesture(null);
       setAnchor(null);
     };
     // A gesture belongs to the passage it started on.
     if (!enabled || gesture.passage !== passage) {
-      end();
+      endGesture();
       return;
     }
     if (gesture.released) {
-      const timer = setTimeout(end);
+      const timer = setTimeout(endGesture);
       return () => clearTimeout(timer);
     }
 
     // Kept here too, as a release can come before the last move is rendered.
     let { to } = gesture;
     const under = ({ clientX, clientY }: PointerEvent) =>
-      choiceAt(container.current!, document.elementFromPoint(clientX, clientY));
+      choiceIndexAt(container.current!, document.elementFromPoint(clientX, clientY));
     const onMove = (event: PointerEvent) => {
       // Released where the page was not told, as under a system dialog.
       if (event.buttons === 0) {
-        end();
+        endGesture();
         return;
       }
       const reached = under(event);
@@ -95,7 +106,7 @@ export function useGesture({ passage, enabled, valueFor, setAnchor, commit }: Op
     };
     const onUp = (event: PointerEvent) => {
       const isClick = under(event) === gesture.from;
-      if (!isClick) commit(gesture.from, to, gesture.value);
+      if (!isClick) commit(gesture.from, to, gesture.category);
       setGesture({ ...gesture, to: isClick ? gesture.from : to, released: true });
     };
 
@@ -106,7 +117,7 @@ export function useGesture({ passage, enabled, valueFor, setAnchor, commit }: Op
         { signal: listeners.signal });
     listen('pointermove', onMove);
     listen('pointerup', onUp);
-    listen('pointercancel', end);
+    listen('pointercancel', endGesture);
     return () => listeners.abort();
   });
 

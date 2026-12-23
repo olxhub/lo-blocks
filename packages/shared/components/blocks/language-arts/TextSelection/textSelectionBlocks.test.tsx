@@ -12,7 +12,7 @@ import { replayToEvent } from '@/lib/replay';
 import { InMemoryStorageProvider } from '@/lib/storage/lofs/providers/memory';
 import { TEST_NS } from '@/lib/test-utils';
 import { toMemoryRef } from '@/lib/types/storage';
-import { mount, passage, SOURCE_NAME as NAME } from './testMount';
+import { mount, inputOlx, SOURCE_NAME as NAME } from './testMount';
 
 beforeAll(async () => {
   await preloadBlockComponents(Object.values(BLOCK_REGISTRY));
@@ -21,7 +21,7 @@ afterEach(() => { cleanup(); });
 
 describe('structure', () => {
   it('renders the document tree, with each choice one checkbox', async () => {
-    const { container, getByRole } = await mount(passage('doc', [
+    const { container, getByRole } = await mount(inputOlx('doc', [
       '# Tides', 'The *sea rises. § It* falls![moon](moon.png).', '- Spring', '  1. Neap', '> Quoted'].join('\n'),
     'pick="between-cuts"'), 'doc');
 
@@ -41,7 +41,7 @@ describe('structure', () => {
 
 describe('selecting', () => {
   it('toggles by click, stores canonical values and derives text', async () => {
-    const olx = `<Vertical id="clicks_page">${passage('clicks', 'The big dog, asleep.')}
+    const olx = `<Vertical id="clicks_page">${inputOlx('clicks', 'The big dog, asleep.')}
       <Markdown>Chosen: {{@clicks.selectedSegments.join(' / ')}}.</Markdown></Vertical>`;
     const { container, box, stored, checked, getByRole } = await mount(olx, 'clicks');
 
@@ -59,7 +59,7 @@ describe('selecting', () => {
   });
 
   it('writes one full value per change, and replays', async () => {
-    const { box, stored, events, key } = await mount(passage('replayed', 'One two three.'), 'replayed');
+    const { box, stored, events, key } = await mount(inputOlx('replayed', 'One two three.'), 'replayed');
     for (const [word, span] of [['One', 'One'], ['three', 'three'], ['two', 'One three'], ['One', 'two three']]) {
       fireEvent.click(box(word));
       await waitFor(() => expect(stored().at(-1)).toEqual({ span }));
@@ -76,7 +76,7 @@ describe('selecting', () => {
 describe('whatever is stored', () => {
   // Written by another version of the content, or by the old block.
   it('is shown and shared as what the passage supports, and left in place until the learner acts', async () => {
-    const olx = `<Vertical id="junk_page">${passage('junk', 'One two three.')}
+    const olx = `<Vertical id="junk_page">${inputOlx('junk', 'One two three.')}
       <Markdown>Chosen: {{@junk.selectedSegments.join(' / ')}}; {{@junk.selections.length}}, {{@junk.value.length}}.</Markdown></Vertical>`;
     const { container, writes, writeElsewhere, checked, stored, box } = await mount(olx, 'junk');
     const junk = [{ span: 'two' }, { span: 'gone' }, 7, { span: 'two' }];
@@ -90,7 +90,7 @@ describe('whatever is stored', () => {
   });
 
   it('reads word positions as nothing selected', async () => {
-    const { writeElsewhere, checked, stored } = await mount(passage('positions', 'One two three.'), 'positions');
+    const { writeElsewhere, checked, stored } = await mount(inputOlx('positions', 'One two three.'), 'positions');
     writeElsewhere('selections', [0, 2]);
     await waitFor(() => expect(stored()).toEqual([0, 2]));
     expect(checked()).toEqual([]);
@@ -147,7 +147,7 @@ all: Yes.
     const { container, getByText } = await mount(simple('self', 'mode="selfcheck" title="Verbs"'), 'self_input');
     fireEvent.click(getByText('Show Answer'));
     await waitFor(() => expect(container.querySelector('.lo-text-selection__answer')?.textContent).toContain('bark'));
-    expect(container.querySelector('.lo-text-selection--answer')!.textContent).toBe('bark');
+    expect(container.querySelector('.lo-text-selection__answer-text')!.textContent).toBe('bark');
   });
 
   it('names the category in the answer where one is required', async () => {
@@ -238,13 +238,13 @@ describe('authoring errors', () => {
   });
 
   it('reports warnings but keeps the block', async () => {
-    const { container } = await mount(passage('warned', 'One § two.'), 'warned');
+    const { container } = await mount(inputOlx('warned', 'One § two.'), 'warned');
     expect(container.querySelectorAll('[data-choice]')).toHaveLength(2);
-    expect(await errorsIn(passage('warned', 'One § two.'))).toContain('pick="between-cuts"');
+    expect(await errorsIn(inputOlx('warned', 'One § two.'))).toContain('pick="between-cuts"');
   });
 
   it('explains removed attributes', async () => {
-    expect(await errorsIn(passage('old', 'One.', 'separatorRegexp="§" separatorHidden="true"')))
+    expect(await errorsIn(inputOlx('old', 'One.', 'separatorRegexp="§" separatorHidden="true"')))
       .toContain('pick="between-cuts"');
   });
 
@@ -261,7 +261,7 @@ describe('authoring errors', () => {
   });
 
   it('shows the error in place of the block', async () => {
-    const { container } = await mount(passage('broken', 'The [dog sat.'), 'broken');
+    const { container } = await mount(inputOlx('broken', 'The [dog sat.'), 'broken');
     expect(container.querySelector('.lo-display-error')?.textContent).toContain('The [dog sat.');
   });
 });

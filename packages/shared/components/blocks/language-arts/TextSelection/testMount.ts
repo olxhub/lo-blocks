@@ -10,7 +10,8 @@ import { TEST_NS } from '@/lib/test-utils';
 
 export const SOURCE_NAME = 'text-selection';
 
-export const passage = (id: string, body: string, attributes = '') =>
+/** OLX for a TextSelectionInput with the prompt "Pick some." */
+export const inputOlx = (id: string, body: string, attributes = '') =>
   `<TextSelectionInput id="${id}" ${attributes}><![CDATA[Pick some.\n---\n${body}]]></TextSelectionInput>`;
 
 // The store outlives each test, so every test uses its own id.
@@ -48,7 +49,8 @@ export async function mount(olx: string, inputId: string) {
   };
 }
 
-// jsdom has no layout, nor what a PointerEvent adds to a MouseEvent.
+// jsdom has no layout, nor what a PointerEvent adds to a MouseEvent. The
+// helpers find choices by [data-choice], as useGesture.ts does.
 let pressed: Element | null = null;
 let under: Element = document.body;
 export function installPointer() {

@@ -1,6 +1,6 @@
 // packages/shared/components/blocks/language-arts/TextSelection/address.test.ts
 import { describe, expect, it } from 'vitest';
-import { addressOf, resolve } from './address';
+import { addressOf, resolveAddress } from './address';
 import { passageOf, PASSAGES } from './testPassages';
 import type { Passage, Run } from './types';
 
@@ -12,7 +12,7 @@ const singles = (p: Passage) => p.pieces.map((_, i) => addressOf(p, { first: i, 
 
 describe.each(PASSAGES)('every run of: %s', (_, p) => {
   it('resolves from its address', () => {
-    for (const run of allRuns(p)) expect(resolve(p, addressOf(p, run))).toEqual(run);
+    for (const run of allRuns(p)) expect(resolveAddress(p, addressOf(p, run))).toEqual(run);
   });
 
   it('has an address of its own', () => {
@@ -49,10 +49,10 @@ describe('strict resolution', () => {
   it.each([
     'went.0', 'went.01', 'went.3', 'went.x', 'Went', '3.5', '3.5.1', '', ' ', 'I  home', ' I', 'I ', 'I home out', 'I\thome',
     'home I', 'went went', 'home And', '#nope', '#', '#verb out', 'verb', '#went',
-  ])('%j does not resolve', address => expect(resolve(p, address)).toBeNull());
+  ])('%j does not resolve', address => expect(resolveAddress(p, address)).toBeNull());
 
-  it('accepts the piece-ID form of a run that has an ID', () => {
-    expect(resolve(passageOf('The child [asks|verb].'), 'asks')).toEqual({ first: 2, last: 2 });
-    expect(resolve(p, 'went.2')).toEqual(resolve(p, '#verb'));
+  it('accepts the address by pieces of a run that has an ID', () => {
+    expect(resolveAddress(passageOf('The child [asks|verb].'), 'asks')).toEqual({ first: 2, last: 2 });
+    expect(resolveAddress(p, 'went.2')).toEqual(resolveAddress(p, '#verb'));
   });
 });

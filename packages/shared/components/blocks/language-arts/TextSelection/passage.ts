@@ -1,7 +1,7 @@
 // packages/shared/components/blocks/language-arts/TextSelection/passage.ts
 //
 // Source -> tree -> activity. The activity is the one model used by the
-// renderer, the graders and the validators:
+// renderer, the graders and the check*() functions below:
 //
 //   blocks -> display text -> pieces -> choices, with roles from the key
 //
@@ -11,7 +11,7 @@
 import * as grammar from './_textSelectionParser';
 import type {
   Activity, Block, Choice, ChoiceRole, ContainerNode, Diagnostic, InlineNode, KeyRun, LeafNode, Passage,
-  PassageOptions, Pick, Piece, Run, Span, Tree, Unplaced,
+  PassageOptions, PickRule, Piece, Run, TextRange, Tree, Unplaced,
 } from './types';
 
 /** Syntax only. Never throws: mistakes become diagnostics. */
@@ -19,7 +19,8 @@ export function parse(source: string): { tree: Tree; diagnostics: Diagnostic[] }
   try {
     return grammar.parse(source, { recover: true });
   } catch (e) {
-    // The parser is recursive. Anything else is a bug in the grammar.
+    // Deep nesting overflows the stack of the recursive parser. Any other
+    // exception is a bug in the grammar, so it is not caught.
     if (!(e instanceof RangeError)) throw e;
     return {
       tree: { prompt: '', passage: null, rules: [], feedback: [] },
@@ -28,14 +29,18 @@ export function parse(source: string): { tree: Tree; diagnostics: Diagnostic[] }
   }
 }
 
-/** Null on any error. A string is another block's text: paragraphs, no key. */
+/**
+ * `source` as a string is the text of another OLX block (target=): paragraphs,
+ * no key. `activity` is null on any error. The diagnostics are those of the
+ * model only; a caller that parsed adds the parser's.
+ */
 export function buildActivity(source: Tree | string, options: PassageOptions):
   { activity: Activity | null; diagnostics: Diagnostic[] } {
   const tree = typeof source === 'string' ? treeOfText(source) : source;
   const { text, blocks } = layOut(tree.passage?.blocks ?? []);
   const pieces = findPieces(text, blocks);
   const keyNodes = nodesIn(blocks).filter(isKey);
-  const key = keyNodes.flatMap(node => keyRun(node, pieces) ?? []);
+  const key = keyNodes.flatMap(node => keyRunOf(node, pieces) ?? []);
   const choices = findChoices({ text, blocks, pieces, key }, options.pick)
     .map(choice => ({ ...choice, role: roleOf(choice, key) }));
   const passage: Passage = { text, blocks, pick: options.pick, pieces, choices, key, categories: options.categories };
@@ -61,7 +66,9 @@ export function buildActivity(source: Tree | string, options: PassageOptions):
 
 // --- Tree ---
 
-const NOWHERE: Span = { start: 0, end: 0 };
+// Plain text has no authored source. No diagnostic about a node can carry
+// this: such text has no key and no cuts.
+const NOWHERE: TextRange = { start: 0, end: 0 };
 
 /** Blank lines separate paragraphs. Everything else is literal, "§" included. */
 function treeOfText(text: string): Tree {
@@ -103,7 +110,7 @@ function layOut(blocks: Unplaced<Block>[]): { text: string; blocks: Block[] } {
     const visible = leaves.some(leaf => leaf.type === 'text' && leaf.value.trim());
     if (visible && text) text += '\n\n';
     const start = text.length;
-    const ranges = new Map<unknown, Span>();
+    const ranges = new Map<unknown, TextRange>();
     const strings = visible ? displayStrings(leaves) : leaves.map(() => '');
     leaves.forEach((leaf, i) => {
       ranges.set(leaf, { start: text.length, end: text.length + strings[i].length });
@@ -139,7 +146,7 @@ function displayStrings(leaves: Unplaced<LeafNode>[]): string[] {
 }
 
 /** A copy with display ranges. A container spans its children; an empty one sits at `at`. */
-function place(node: Unplaced<Block> | Unplaced<InlineNode>, at: number, ranges: Map<unknown, Span>): Block | InlineNode {
+function place(node: Unplaced<Block> | Unplaced<InlineNode>, at: number, ranges: Map<unknown, TextRange>): Block | InlineNode {
   if (!('children' in node)) return { ...node, display: ranges.get(node)! } as InlineNode;
   let end = at;
   const children = node.children.map(child => {
@@ -158,36 +165,43 @@ function place(node: Unplaced<Block> | Unplaced<InlineNode>, at: number, ranges:
 // Stored addresses name words, so a change here can orphan answers. Explicit
 // regexes, not Intl.Segmenter, whose output varies by runtime.
 //
-// Later: letters, syllables or punctuation as pieces. Chinese, Japanese and
-// Thai also need another rule: here an unspaced run of text is one piece.
+// TODO(later): letters, syllables or punctuation as pieces (piece=). Chinese,
+// Japanese and Thai also need another rule: here an unspaced run of text is
+// one piece.
+//
+// Each *_PATTERN is the source of a regular expression.
 
-// One reference, not a dozen fragments. Must end in a letter, digit or slash,
-// which leaves out the sentence's own punctuation.
-const URL = String.raw`https?:\/\/[^\s<>"“”—]*[\p{L}\p{N}\/]`;
-const DOI = String.raw`10\.\p{Nd}{4,9}\/[^\s<>"“”—]*[\p{L}\p{N}]`;
+// A URL or DOI is one piece; the word rule would cut it at every slash and dot.
+// It must end in a letter, digit or slash, which leaves out the sentence's own
+// punctuation.
+const URL_PATTERN = String.raw`https?:\/\/[^\s<>"“”—]*[\p{L}\p{N}\/]`;
+const DOI_PATTERN = String.raw`10\.\p{Nd}{4,9}\/[^\s<>"“”—]*[\p{L}\p{N}]`;
 
 // U.S., e.g., a.m. -- with the final period, even when it also ends a sentence.
-const INITIALISM = String.raw`(?:\p{L}\p{M}*\.){2,}(?![\p{L}\p{N}])`;
+const INITIALISM_PATTERN = String.raw`(?:\p{L}\p{M}*\.){2,}(?![\p{L}\p{N}])`;
 
 // Zero-width (non-)joiners occur inside words in Persian and Indic scripts;
 // a soft hyphen is invisible.
-const CHARACTERS = String.raw`[\p{L}\p{N}][\p{L}\p{M}\p{N}\u200C\u200D\u00AD]*`;
+const LETTERS_PATTERN = String.raw`[\p{L}\p{N}][\p{L}\p{M}\p{N}\u200C\u200D\u00AD]*`;
 
 // Apostrophes (straight or curly) and hyphens join: don't, climate-related.
 // They must be internal, since a final one may be a closing quote: workers'.
 // Between digits, so do . , and en dash: 48,414  v1.2  5695–5709
 // Other dashes and slashes separate: risks—including, majority–Black, and/or.
-const JOINER = String.raw`(?:['’\-\u2010\u2011]|(?<=\p{N})[.,–](?=\p{N}))`;
+const JOINER_PATTERN = String.raw`(?:['’\-\u2010\u2011]|(?<=\p{N})[.,–](?=\p{N}))`;
 
 // $20 and 67%: without the sign, selected text reused later misleads.
-const WORD = String.raw`(?:\p{Sc}(?=\p{N}))?${CHARACTERS}(?:${JOINER}${CHARACTERS})*(?:(?<=\p{N})%)?`;
+const WORD_PATTERN = String.raw`(?:\p{Sc}(?=\p{N}))?${LETTERS_PATTERN}(?:${JOINER_PATTERN}${LETTERS_PATTERN})*(?:(?<=\p{N})%)?`;
 
-const WORDS = new RegExp([URL, DOI, INITIALISM, WORD].join('|'), 'gu');
+const PIECE = new RegExp([URL_PATTERN, DOI_PATTERN, INITIALISM_PATTERN, WORD_PATTERN].join('|'), 'gu');
 
-/** Non-overlapping, non-empty, ascending; none contains whitespace. */
+/**
+ * Non-overlapping, non-empty, ascending. None contains whitespace: an address
+ * joins two pieces with a space, and so no piece crosses a block boundary.
+ */
 function findPieces(text: string, blocks: Block[]): Piece[] {
   let block = 0;
-  return Array.from(text.matchAll(WORDS), ({ index, 0: word }) => {
+  return Array.from(text.matchAll(PIECE), ({ index, 0: word }) => {
     const end = index + word.length;
     while (blocks[block].display.end < end) block++;
     return { start: index, end, block };
@@ -196,34 +210,39 @@ function findPieces(text: string, blocks: Block[]): Piece[] {
 
 // --- Choices ---
 
-const overlaps = (a: Span, b: Span) => a.start < b.end && b.start < a.end;
+const overlaps = (a: TextRange, b: TextRange) => a.start < b.end && b.start < a.end;
 
 /** The run of pieces that a range touches, or null. */
-function runWithin(span: Span, pieces: Piece[]): Run | null {
-  const touched = pieces.flatMap((piece, i) => (overlaps(piece, span) ? [i] : []));
+function runTouching(range: TextRange, pieces: Piece[]): Run | null {
+  const touched = pieces.flatMap((piece, i) => (overlaps(piece, range) ? [i] : []));
   return touched.length ? { first: touched[0], last: touched[touched.length - 1] } : null;
 }
 
-function keyRun({ role, id, category, display }: KeyNode, pieces: Piece[]): KeyRun | null {
-  const run = runWithin(display, pieces);
+function keyRunOf({ role, id, category, display }: KeyNode, pieces: Piece[]): KeyRun | null {
+  const run = runTouching(display, pieces);
   return run && { ...run, role, ...(id && { id }), ...(category && { category }) };
 }
 
-type Parts = Omit<Passage, 'choices' | 'pick' | 'categories'>;
-
 /** The runs that one click takes, with what is displayed as each. */
-function findChoices({ text, blocks, pieces, key }: Parts, pick: Pick): (Run & Span)[] {
+function findChoices(
+  { text, blocks, pieces, key }: Pick<Passage, 'text' | 'blocks' | 'pieces' | 'key'>, pick: PickRule,
+): (Run & TextRange)[] {
+  // A run as displayed without the punctuation around it.
   const bare = ({ first, last }: Run) => ({ first, last, start: pieces[first].start, end: pieces[last].end });
   switch (pick) {
     case 'piece': return pieces.map((_, i) => bare({ first: i, last: i }));
+    // Disjoint and ascending, as choices must be: the grammar reports nested brackets.
     case 'bracketed': return key.map(bare);
     case 'block': return stretches(blocks.map(block => block.display), pieces, text);
     case 'between-cuts': return stretches(blocks.flatMap(betweenCuts), pieces, text);
   }
 }
 
-/** Later: stretches found by a sentence splitter or an author's pattern. */
-function betweenCuts(block: Block): Span[] {
+/**
+ * The stretches of a block. A line break is a cut too.
+ * TODO(later): stretches found by a sentence splitter or an author's pattern.
+ */
+function betweenCuts(block: Block): TextRange[] {
   const cuts = nodesIn([block]).filter(node => node.type === 'cut' || node.type === 'break');
   const starts = [block.display.start, ...cuts.map(cut => cut.display.end)];
   const ends = [...cuts.map(cut => cut.display.start), block.display.end];
@@ -231,15 +250,15 @@ function betweenCuts(block: Block): Span[] {
 }
 
 /** A stretch without pieces, such as a line holding only "…", is not a choice. */
-function stretches(spans: Span[], pieces: Piece[], text: string): (Run & Span)[] {
-  return spans.flatMap(span => {
-    const run = runWithin(span, pieces);
-    return run ? [{ ...run, ...withPunctuation(run, span, pieces, text) }] : [];
+function stretches(ranges: TextRange[], pieces: Piece[], text: string): (Run & TextRange)[] {
+  return ranges.flatMap(range => {
+    const run = runTouching(range, pieces);
+    return run ? [{ ...run, ...withPunctuation(run, range, pieces, text) }] : [];
   });
 }
 
 /** From the first piece to the last, and what is attached to them without a space. */
-function withPunctuation({ first, last }: Run, within: Span, pieces: Piece[], text: string): Span {
+function withPunctuation({ first, last }: Run, within: TextRange, pieces: Piece[], text: string): TextRange {
   let { start } = pieces[first];
   let { end } = pieces[last];
   while (start > within.start && text[start - 1].trim()) start--;
@@ -247,13 +266,19 @@ function withPunctuation({ first, last }: Run, within: Span, pieces: Piece[], te
   return { start, end };
 }
 
-const meet = (a: Run, b: Run) => a.first <= b.last && b.first <= a.last;
+/** As overlaps(), for runs: do they share a piece? */
+export const meet = (a: Run, b: Run) => a.first <= b.last && b.first <= a.last;
 
+/**
+ * Required wins over decoy, which wins over optional. A choice is optional
+ * only if optional runs cover every piece of it. One that mixes required text
+ * with text outside the key is still `required`; checkChoices() rejects it.
+ */
 function roleOf(choice: Run, key: KeyRun[]): ChoiceRole {
-  const inside = key.filter(run => meet(run, choice));
-  if (inside.some(run => run.role === 'required')) return 'required';
-  if (inside.some(run => run.role === 'decoy')) return 'decoy';
-  return isCovered(choice, inside) ? 'optional' : 'neutral';
+  const touching = key.filter(run => meet(run, choice));
+  if (touching.some(run => run.role === 'required')) return 'required';
+  if (touching.some(run => run.role === 'decoy')) return 'decoy';
+  return isCovered(choice, touching) ? 'optional' : 'neutral';
 }
 
 /** Is every piece of `run` in one of `runs`? */
@@ -267,14 +292,14 @@ function isCovered({ first, last }: Run, runs: Run[]): boolean {
 // --- Validation ---
 
 const problem = (severity: Diagnostic['severity']) =>
-  (code: string, message: string, source: Span): Diagnostic => ({ severity, code, message, source });
+  (code: string, message: string, source: TextRange): Diagnostic => ({ severity, code, message, source });
 const error = problem('error');
 const warning = problem('warning');
 
 function checkPieces({ text, blocks, pieces }: Passage, keyNodes: KeyNode[]): Diagnostic[] {
-  const splits = (offset: number) => pieces.find(({ start, end }) => start < offset && offset < end);
+  const pieceSplitAt = (offset: number) => pieces.find(({ start, end }) => start < offset && offset < end);
   const check = (node: InlineNode, offsets: number[]) => {
-    const [piece] = offsets.flatMap(offset => splits(offset) ?? []);
+    const [piece] = offsets.flatMap(offset => pieceSplitAt(offset) ?? []);
     return piece
       ? [error('split-piece', `This falls inside "${text.slice(piece.start, piece.end)}", which can only be selected whole.`, node.source)]
       : [];
@@ -295,7 +320,7 @@ function checkKey({ pieces, categories }: Passage, keyNodes: KeyNode[]): Diagnos
     if (category && !categories.includes(category)) {
       found.push(error('undeclared-category', `"${category}" is not one of the categories in categories="${categories.join(', ')}".`, source));
     }
-    if (!keyRun(node, pieces)) {
+    if (!keyRunOf(node, pieces)) {
       // A required run without words could never be found. The others are inert.
       const report = role === 'required' ? error : warning;
       found.push(report('empty-run', 'There are no words in these brackets, so this cannot be selected. Punctuation needs no brackets.', source));
@@ -306,14 +331,14 @@ function checkKey({ pieces, categories }: Passage, keyNodes: KeyNode[]): Diagnos
 
 /** Each problem once per choice, however many runs are in it. */
 function checkChoices({ pieces, choices, key }: Passage, keyNodes: KeyNode[]): Diagnostic[] {
-  const nodes = keyNodes.filter(node => keyRun(node, pieces)); // one for each of `key`
+  const nodes = keyNodes.filter(node => keyRunOf(node, pieces)); // one for each of `key`
   return choices.filter(choice => choice.role === 'required').flatMap(choice => {
-    const inside = key.flatMap((run, i) => (meet(run, choice) ? [{ ...run, source: nodes[i].source }] : []));
-    const required = inside.filter(run => run.role === 'required');
+    const touching = key.flatMap((run, i) => (meet(run, choice) ? [{ ...run, source: nodes[i].source }] : []));
+    const required = touching.filter(run => run.role === 'required');
     const [first, ...others] = required.filter(run => run.category);
     const conflict = others.find(run => run.category !== first.category);
     return [
-      ...(isCovered(choice, inside.filter(run => run.role !== 'decoy')) ? [] : [
+      ...(isCovered(choice, touching.filter(run => run.role !== 'decoy')) ? [] : [
         error('unanswerable', 'One click selects this required text together with text that counts against the learner, so no answer could be fully right. Bracket all of it, or cut around it with "§".', required[0].source),
       ]),
       ...(conflict ? [
@@ -323,18 +348,18 @@ function checkChoices({ pieces, choices, key }: Passage, keyNodes: KeyNode[]): D
   });
 }
 
-/** `authored` is null for another block's text, which may well be empty. */
+/** `authored` is null for the text of another OLX block, which may well be empty. */
 function checkPick({ blocks, pick, pieces, key }: Passage, authored: Tree['passage']): Diagnostic[] {
   const [cut] = nodesIn(blocks).filter(node => node.type === 'cut');
-  const nothing = pick === 'bracketed' && !key.length;
+  const noBrackets = pick === 'bracketed' && !key.length;
   return [
     ...(cut && pick !== 'between-cuts'
       ? [warning('ignored-cut', `"§" has no effect when pick="${pick}". Use pick="between-cuts", or write "\\§" to show it.`, cut.source)]
       : []),
-    ...(nothing
+    ...(noBrackets
       ? [error('no-brackets', 'pick="bracketed" needs something in brackets: [required], {optional} or ~~decoy~~.', authored?.source ?? NOWHERE)]
       : []),
-    ...(authored && !pieces.length && !nothing
+    ...(authored && !pieces.length && !noBrackets
       ? [error('empty-passage', 'The passage has nothing to select.', authored.source)]
       : []),
   ];

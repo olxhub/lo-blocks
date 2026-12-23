@@ -13,58 +13,65 @@
 // Two runs never share an address, and one whose words are gone does not
 // resolve; it is never guessed.
 //
-// Later: pieces within a word, as "weed/e" and "weed.2/e.1"; stable IDs from
-// the text CRDT for learners' text.
+// TODO(later): pieces within a word, as "weed/e" and "weed.2/e.1". Text that
+// a learner is still editing needs stable IDs for its words instead.
 
 import type { Passage, Run } from './types';
 
-interface PieceIds {
+interface PieceNames {
   /** By piece index. */
-  ids: string[];
-  byId: Map<string, number>;
+  names: string[];
+  indexByName: Map<string, number>;
 }
 
-const memo = new WeakMap<Passage, PieceIds>();
+// A Passage is never mutated, so its identity is a key.
+const namesByPassage = new WeakMap<Passage, PieceNames>();
 
 /**
- * The text of a piece, and for the second and later pieces with that text, a
- * count: "went", "went.1". A text that itself ends like a count always gets
- * one ("3.5.0"), so that an ID ending in ".digits" always ends in a count.
+ * The name of a piece is its text; the second and later pieces with one text
+ * also get their occurrence, from 0: "went", "went.1". A text that itself ends
+ * in ".digits" always gets one ("3.5.0"), so that a final ".digits" is always
+ * an occurrence.
  */
-function pieceIds(passage: Passage): PieceIds {
-  const known = memo.get(passage);
+function pieceNames(passage: Passage): PieceNames {
+  const known = namesByPassage.get(passage);
   if (known) return known;
   const seen = new Map<string, number>();
-  const ids = passage.pieces.map(({ start, end }) => {
+  const names = passage.pieces.map(({ start, end }) => {
+    // Composed and decomposed forms of one word are one name.
     const text = passage.text.slice(start, end).normalize('NFC');
-    const count = seen.get(text) ?? 0;
-    seen.set(text, count + 1);
-    return count > 0 || /\.[0-9]+$/.test(text) ? `${text}.${count}` : text;
+    const occurrence = seen.get(text) ?? 0;
+    seen.set(text, occurrence + 1);
+    return occurrence > 0 || /\.[0-9]+$/.test(text) ? `${text}.${occurrence}` : text;
   });
-  const result = { ids, byId: new Map(ids.map((id, i) => [id, i])) };
-  memo.set(passage, result);
+  const result = { names, indexByName: new Map(names.map((name, i) => [name, i])) };
+  namesByPassage.set(passage, result);
   return result;
 }
 
+/**
+ * The address of a run: "#id" if it is exactly a key run with an ID, otherwise
+ * the names of its first and last pieces. The pieces between are not written.
+ */
 export function addressOf(passage: Passage, { first, last }: Run): string {
   const named = passage.key.find(run => run.id && run.first === first && run.last === last);
   if (named) return `#${named.id}`;
-  const { ids } = pieceIds(passage);
-  return first === last ? ids[first] : `${ids[first]} ${ids[last]}`;
+  const { names } = pieceNames(passage);
+  return first === last ? names[first] : `${names[first]} ${names[last]}`;
 }
 
 /**
- * Strict: only what addressOf writes resolves. The one alias is the piece-ID
- * form of a run that has an author ID, so that adding an ID keeps old answers.
+ * Strict: only what addressOf writes resolves. The one alias is the address by
+ * pieces of a run that has an ID, so that adding an ID keeps old answers.
  */
-export function resolve(passage: Passage, address: string): Run | null {
+export function resolveAddress(passage: Passage, address: string): Run | null {
   // No piece begins with "#".
   if (address.startsWith('#')) {
     const named = passage.key.find(run => run.id === address.slice(1));
     return named ? { first: named.first, last: named.last } : null;
   }
-  const { byId } = pieceIds(passage);
-  const [first, last, ...rest] = address.split(' ').map(id => byId.get(id));
+  const { indexByName } = pieceNames(passage);
+  const [first, last, ...rest] = address.split(' ').map(name => indexByName.get(name));
   if (first === undefined || rest.length) return null;
   if (!address.includes(' ')) return { first, last: first };
   if (last === undefined || last <= first) return null;

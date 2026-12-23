@@ -48,7 +48,8 @@ description: A passage in which learners select words, phrases, sentences or par
 //   [a [b] c]  {a [b]}   error: key brackets do not nest
 //   [a|b|c]              error: one bar. Write \| for a literal one
 //   ~~text~~             always a decoy; there is no strikethrough
-//   <<text>>             error: decoys used to be written so. Write \<< to show it
+//   <<text>>             error: the notation of an earlier format for a decoy.
+//                        Write \<< to show it
 //   [a                   error: brackets close in the block they open in
 //   *a    [a *b] c*      emphasis left open in its block, bracket or link is
 //                        shown literally, with a warning
@@ -58,7 +59,7 @@ description: A passage in which learners select words, phrases, sentences or par
 // of `found` and `errors` ("found>=2, errors=0"), or nothing (the fallback).
 //
 // Properties by ID: "id: feedback". "a & b: feedback" applies when the learner
-// touches either. Later: more properties than feedback.
+// touches either. TODO(later): more properties than feedback, hence the name.
 //
 // Differences from CommonMark, all because our passages are transcripts and
 // article summaries typed one line per turn, field or finding:
@@ -131,19 +132,20 @@ description: A passage in which learners select words, phrases, sentences or par
     return open;
   }
 
-  function keyRun(role, open, content, suffix, closed) {
+  /** A key node, or what was typed if the bracket is not closed. */
+  function keyNode(role, open, content, suffix, closed) {
     closer = open.outer;
     if (!closed) return unclosedBracket(open, content);
     const children = inline(content);
-    for (const { source } of keyRunsIn(children)) {
+    for (const { source } of keyNodesIn(children)) {
       report('error', 'nested-brackets', 'Key brackets cannot be nested. Mark adjacent parts separately: {the} [dog].', source);
     }
     return { type: 'key', role, ...suffix, children, source: here() };
   }
 
   /** The outermost ones only: each reports what is directly inside it. */
-  function keyRunsIn(nodes) {
-    return nodes.flatMap(node => (node.type === 'key' ? [node] : keyRunsIn(node.children ?? [])));
+  function keyNodesIn(nodes) {
+    return nodes.flatMap(node => (node.type === 'key' ? [node] : keyNodesIn(node.children ?? [])));
   }
 
   function unclosedBracket({ text: opener, source }, content) {
@@ -174,6 +176,7 @@ TextSelection
       const failure = diagnostics.find(d => d.severity === 'error');
       if (failure && !options.recover) {
         const { source: { start, end }, message } = failure;
+        // In a Peggy location, `source` names the file. It is not known here.
         error(message, { source: undefined, start: position(start), end: position(end) });
       }
       return { tree: { prompt, passage, rules: rules ?? [], feedback: feedback ?? [] }, diagnostics };
@@ -209,12 +212,13 @@ Passage "passage"
       return { blocks, source: { start: blocks[0]?.source.start ?? start, end } };
     }
 
-// Blocks are a flat list; nesting shows only as the `indent` of a list item.
+// Blocks are a flat list; nesting shows only as the `indent` of a list item,
+// the only kind that keeps it. The predicate sets `block` for Continuation.
 Block
-  = indent:Indent start:Here
+  = indent:Indent start:Offset
     kind:(Heading / Blockquote / ListItem / Paragraph)
     &{ block = { ...kind, indent: indent.length }; return true; }
-    content:Inline+ end:Here LineEnd {
+    content:Inline+ end:Offset LineEnd {
       return {
         ...(kind.type === 'listItem' ? block : kind),
         children: inline(content),
@@ -223,10 +227,10 @@ Block
     }
 
 Heading "heading (# to ######)"
-  = marks:$"#"|1..6| Blank+ !LineEnd { return { type: 'heading', level: marks.length }; }
+  = hashes:$"#"|1..6| Blank+ !LineEnd { return { type: 'heading', level: hashes.length }; }
 
 Blockquote "quote (>)"
-  = QuoteMark !LineEnd { return { type: 'blockquote' }; }
+  = QuoteMarker !LineEnd { return { type: 'blockquote' }; }
 
 ListItem "list item (-, *, +, • or 1.)"
   = ordinal:ListMarker Blank+ !LineEnd { return { type: 'listItem', ordinal }; }
@@ -238,32 +242,32 @@ ListMarker
   = [-*+•] { return null; }
   / digits:$[0-9]|1..3| [.)] { return Number(digits); }
 
-QuoteMark
+QuoteMarker
   = ">" Blank*
 
 // A bare ">" separates paragraphs of a quote.
 EmptyLine
   = BlankLine
-  / Indent QuoteMark LineEnd
+  / Indent QuoteMarker LineEnd
 
 // A line break inside a block. The next line belongs to the same block if it
 // looks like it, which depends on the kind of block.
 LineBreak "line break"
-  = mark:LineBreakMark next:Inline? { return [mark, next]; }
+  = br:BreakNode next:Inline? { return [br, next]; }
 
-LineBreakMark
+BreakNode
   = Space* NewLine Continuation {
       const { start } = here();
       return { type: 'break', source: { start, end: start + 1 } };
     }
 
 Continuation
-  = &{ return block.type === 'blockquote'; } Indent QuoteMark !LineEnd
+  = &{ return block.type === 'blockquote'; } Indent QuoteMarker !LineEnd
   / &{ return block.type === 'paragraph'; } Indent !BlockStart
   / indent:Indent &{ return block.type === 'listItem' && indent.length > block.indent; } !BlockStart
 
 BlockStart
-  = LineEnd / Separator / Heading / QuoteMark / ListItem
+  = LineEnd / Separator / Heading / QuoteMarker / ListItem
 
 // ─── Passage: text inside a block ───────────────────────────────────────────
 
@@ -287,8 +291,9 @@ Inline
 PlainText "text"
   = [^\r\n\t\v\f\uFEFF\p{Z}\\§\[\]{}~|*!<]u+ { return literal(text()); }
 
-// Whatever follows a space or line break is matched here, before an enclosing
-// emphasis can look for its end: "*" after a space opens and never closes.
+// A space or line break takes what follows it into its own match. So a "*"
+// after a space can open emphasis, but is never taken as the end of emphasis
+// that is open around it.
 Spaces
   = space:SpaceText next:Inline? { return [space, next]; }
 
@@ -315,7 +320,7 @@ Image "image: ![alt](url)"
 // other end, and by then the text between has been parsed.
 RequiredOrLink "[required] or [link](url)"
   = open:OpenSquare content:Inline* suffix:Suffix? close:CloseSquare? {
-      if (!close?.link) return keyRun('required', open, content, suffix, close);
+      if (!close?.link) return keyNode('required', open, content, suffix, close);
       closer = open.outer;
       const { href, end } = close.link;
       if (!href || suffix) {
@@ -331,8 +336,8 @@ CloseSquare
   = "]" link:LinkTarget? { return { link }; }
 
 LinkTarget
-  = start:Here "(" href:Url ")" { return { href, end: start + 1 }; }
-  / start:Here &"(" { return { href: '', end: start + 1 }; }
+  = start:Offset "(" href:Url ")" { return { href, end: start + 1 }; }
+  / start:Offset &"(" { return { href: '', end: start + 1 }; }
 
 // No spaces or parentheses in URLs (percent-encode them), so that a required
 // phrase followed by a parenthetical is reported instead of becoming a link.
@@ -342,7 +347,7 @@ Url "URL without spaces or parentheses"
 // {optional}
 Optional "{optional}"
   = open:OpenCurly content:Inline* suffix:Suffix? close:"}"? {
-      return keyRun('optional', open, content, suffix, close);
+      return keyNode('optional', open, content, suffix, close);
     }
 
 OpenCurly
@@ -351,7 +356,7 @@ OpenCurly
 // ~~decoy~~
 Decoy "~~decoy~~"
   = open:OpenTildes content:Inline* suffix:Suffix? close:"~~"? {
-      return keyRun('decoy', open, content, suffix, close);
+      return keyNode('decoy', open, content, suffix, close);
     }
 
 // The one delimiter that opens and closes alike.
@@ -386,7 +391,8 @@ Emphasis "*emphasis*"
       return emphasis('emphasis', marker, content, close);
     }
 
-// Recovery: the old notation within a block, which would otherwise silently lose its role.
+// Recovery: the notation of an earlier format, which would otherwise silently
+// lose its role. Delete once course content has been migrated.
 OldDecoy
   = marker:"<<" &((NewLine !LineEnd / [^<>\r\n])+ ">>") {
       report('error', 'old-decoy', 'Decoys are no longer written <<decoy>>. Write ~~decoy~~, or "\\<<" to show the text as it is.');
@@ -494,6 +500,9 @@ LineEnd
 Indent
   = $Blank*
 
+// Blank: what an author indents with. Space: any horizontal whitespace, also
+// what text pasted from elsewhere brings (no-break and other Unicode spaces,
+// a byte order mark). Whitespace: a Space, or the end of a line or of the file.
 Blank
   = [ \t]
 
@@ -509,5 +518,5 @@ EndOfFile "end of file"
 Whitespace
   = Space / NewLine / EndOfFile
 
-Here
+Offset
   = "" { return offset(); }

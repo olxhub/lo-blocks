@@ -7,8 +7,8 @@ import { act, cleanup, fireEvent, waitFor, within } from '@testing-library/react
 import { BLOCK_REGISTRY } from '@/components/blockRegistry';
 import { preloadBlockComponents } from '@/lib/blocks/loader/componentLoader';
 import { correctness } from '@/lib/grading/correctness';
-import { Choice } from './_Choice';
-import { clickWithMouse, installPointer, mount, passage, pointer } from './testMount';
+import { ChoiceControl } from './_ChoiceControl';
+import { clickWithMouse, installPointer, mount, inputOlx, pointer } from './testMount';
 
 beforeAll(async () => {
   installPointer();
@@ -23,7 +23,7 @@ const settle = () => act(() => new Promise(resolve => { setTimeout(resolve, 20);
 describe('checkbox', () => {
   // Space on a focused checkbox reaches the page as a click on it.
   it('toggles with one write, and no gesture', async () => {
-    const { box, stored, writes } = await mount(passage('space', 'One two three.'), 'space');
+    const { box, stored, writes } = await mount(inputOlx('space', 'One two three.'), 'space');
     fireEvent.click(box('two'));
     await waitFor(() => expect(box('two').checked).toBe(true));
     fireEvent.click(box('two'));
@@ -32,7 +32,7 @@ describe('checkbox', () => {
   });
 
   it('toggles by its label, as with a tap', async () => {
-    const { choice, stored, writes } = await mount(passage('tap', 'One two.'), 'tap');
+    const { choice, stored, writes } = await mount(inputOlx('tap', 'One two.'), 'tap');
     pointer.down(choice('two'), { pointerType: 'touch' });
     fireEvent.click(choice('two').querySelector('span')!);
     await waitFor(() => expect(stored()).toEqual([{ span: 'two' }]));
@@ -40,7 +40,7 @@ describe('checkbox', () => {
   });
 
   it('starts each change from the one before', async () => {
-    const { box, stored, writes } = await mount(passage('quick', 'One two three four.'), 'quick');
+    const { box, stored, writes } = await mount(inputOlx('quick', 'One two three four.'), 'quick');
     for (const word of ['One', 'two', 'two', 'three', 'four']) {
       fireEvent.click(box(word));
       await nextTask();
@@ -50,7 +50,7 @@ describe('checkbox', () => {
   });
 
   it('changes what is displayed, also when that came from another tab', async () => {
-    const { box, checked, stored, writeElsewhere } = await mount(passage('tabs', 'One two three.'), 'tabs');
+    const { box, checked, stored, writeElsewhere } = await mount(inputOlx('tabs', 'One two three.'), 'tabs');
     fireEvent.click(box('One'));
     act(() => writeElsewhere('selections', [{ span: 'three' }]));
     await nextTask();
@@ -62,7 +62,7 @@ describe('checkbox', () => {
   });
 
   it('is a tab stop for every choice, with a way past them', async () => {
-    const { container, getByText } = await mount(passage('stops', 'One two.'), 'stops');
+    const { container, getByText } = await mount(inputOlx('stops', 'One two.'), 'stops');
     const boxes = Array.from(container.querySelectorAll('input[type="checkbox"]'));
     expect(boxes.map(box => (box as HTMLElement).tabIndex)).toEqual([0, 0]);
     fireEvent.click(getByText('Skip the passage'));
@@ -72,7 +72,7 @@ describe('checkbox', () => {
 
 describe('mouse', () => {
   it('click: anchor, selections, anchor; toggled once', async () => {
-    const { choice, checked, writes } = await mount(passage('click', 'One two.'), 'click');
+    const { choice, checked, writes } = await mount(inputOlx('click', 'One two.'), 'click');
     clickWithMouse(choice('two').querySelector('span')!);
     await settle();
     expect(checked()).toEqual(['two']);
@@ -86,7 +86,7 @@ describe('mouse', () => {
   });
 
   it('drag: previews, writes once on release, also outside', async () => {
-    const { container, choice, checked, writes } = await mount(passage('drag', 'One two three four.'), 'drag');
+    const { container, choice, checked, writes } = await mount(inputOlx('drag', 'One two three four.'), 'drag');
     pointer.down(choice('three'));
     pointer.move(choice('One'));
     pointer.move(choice('two'));
@@ -103,7 +103,7 @@ describe('mouse', () => {
   });
 
   it('drag from a selected choice clears', async () => {
-    const { container, choice, stored, writes } = await mount(passage('clear', 'One two three.'), 'clear');
+    const { container, choice, stored, writes } = await mount(inputOlx('clear', 'One two three.'), 'clear');
     pointer.down(choice('One'));
     pointer.move(choice('three'));
     pointer.up();
@@ -117,7 +117,7 @@ describe('mouse', () => {
   });
 
   it('release without a change writes only the anchor', async () => {
-    const { choice, checked, writes, writeElsewhere } = await mount(passage('same', 'One two.'), 'same');
+    const { choice, checked, writes, writeElsewhere } = await mount(inputOlx('same', 'One two.'), 'same');
     pointer.down(choice('One'));
     pointer.move(choice('two'));
     // The same selection arrives from another tab.
@@ -134,7 +134,7 @@ describe('mouse', () => {
     ['off the choice', [null], [{ span: 'One' }]],
     ['moves that are not rendered in between', ['two', 'three', null], [{ span: 'One three' }]],
   ])('drag %s', async (name, path, expected) => {
-    const { choice, stored, writes } = await mount(passage(name.slice(0, 3), 'One two three.'), name.slice(0, 3));
+    const { choice, stored, writes } = await mount(inputOlx(name.slice(0, 3), 'One two three.'), name.slice(0, 3));
     pointer.down(choice('One'));
     act(() => { for (const word of path) pointer.move(word ? choice(word) : document.body); });
     pointer.up();
@@ -144,7 +144,7 @@ describe('mouse', () => {
   });
 
   it('two quick clicks are two gestures, and both end', async () => {
-    const { choice, writes } = await mount(passage('double', 'One two.'), 'double');
+    const { choice, writes } = await mount(inputOlx('double', 'One two.'), 'double');
     clickWithMouse(choice('One'));
     clickWithMouse(choice('two'));
     await settle();
@@ -157,7 +157,7 @@ describe('mouse', () => {
     ['pointercancel', () => pointer.cancel()],
     ['a move without a button', () => pointer.move(document.body, { buttons: 0 })],
   ])('%s undoes the preview, and the next click counts', async (name, cancel) => {
-    const { choice, box, checked, writes } = await mount(passage(name.slice(0, 1), 'One two.'), name.slice(0, 1));
+    const { choice, box, checked, writes } = await mount(inputOlx(name.slice(0, 1), 'One two.'), name.slice(0, 1));
     pointer.down(choice('One'));
     pointer.move(choice('two'));
     cancel();
@@ -171,7 +171,7 @@ describe('mouse', () => {
   });
 
   it('leaves alone a click that follows a drag at once', async () => {
-    const { choice, box, checked } = await mount(passage('after', 'One two three.'), 'after');
+    const { choice, box, checked } = await mount(inputOlx('after', 'One two three.'), 'after');
     pointer.down(choice('One'));
     pointer.move(choice('two'));
     pointer.up();
@@ -182,14 +182,14 @@ describe('mouse', () => {
   });
 
   it('ignores the other buttons', async () => {
-    const { choice, writes } = await mount(passage('right', 'One two.'), 'right');
+    const { choice, writes } = await mount(inputOlx('right', 'One two.'), 'right');
     pointer.down(choice('One'), { button: 2 });
     pointer.up();
     expect(writes()).toEqual([]);
   });
 
   it('covers no inert text between bracketed choices', async () => {
-    const { choice, stored } = await mount(passage('inert', 'I [went] to the ~~right~~ {home}.', 'pick="bracketed"'), 'inert');
+    const { choice, stored } = await mount(inputOlx('inert', 'I [went] to the ~~right~~ {home}.', 'pick="bracketed"'), 'inert');
     pointer.down(choice('home'));
     pointer.move(choice('went'));
     pointer.up();
@@ -216,18 +216,18 @@ describe('a gesture ends with what it started on', () => {
     expect(writes()).toEqual([['gestureAnchor', 'two'], ['gestureAnchor', null]]);
   });
 
-  it('when marking ends', async () => {
-    const { choice, writes, writeElsewhere } = await mount(passage('ending', 'One two.'), 'ending');
+  it('when the Mark view is left', async () => {
+    const { choice, writes, writeElsewhere } = await mount(inputOlx('ending', 'One two.'), 'ending');
     const word = choice('One');
     pointer.down(word);
-    act(() => writeElsewhere('mode', 'read'));
+    act(() => writeElsewhere('view', 'read'));
     await waitFor(() => expect(choice('One')).toBeUndefined());
     expect(writes()).toEqual([['gestureAnchor', 'One'], ['gestureAnchor', null]]);
   });
 
   it('when an answer being graded locks it, and then writes nothing', async () => {
     const olx = `<CapaProblem id="lock_problem"><TextSelectionGrader id="lock_grader">
-      ${passage('lock', '[One] two three.')}</TextSelectionGrader></CapaProblem>`;
+      ${inputOlx('lock', '[One] two three.')}</TextSelectionGrader></CapaProblem>`;
     const { container, choice, writes, writeElsewhere } = await mount(olx, 'lock');
     pointer.down(choice('One'));
     pointer.move(choice('two'));
@@ -242,7 +242,7 @@ describe('a gesture ends with what it started on', () => {
 });
 
 it('takes no notice of an anchor left in the store', async () => {
-  const { choice, checked, stored, writeElsewhere, writes } = await mount(passage('stale', 'One two three.'), 'stale');
+  const { choice, checked, stored, writeElsewhere, writes } = await mount(inputOlx('stale', 'One two three.'), 'stale');
   act(() => writeElsewhere('gestureAnchor', 'One'));
   await settle();
   pointer.move(choice('three'));
@@ -262,7 +262,7 @@ describe('links', () => {
   };
 
   it('are text to select, with one anchor after it to open them', async () => {
-    const mounted = await mount(passage('words', 'See [the “old” guide](guide.html) now.'), 'words');
+    const mounted = await mount(inputOlx('words', 'See [the “old” guide](guide.html) now.'), 'words');
     const { container, choice, box, stored, checked } = mounted;
     expect(links(container)).toEqual([['Open link: the “old” guide', 'guide.html']]);
     const link = container.querySelector('[role="group"] a')!;
@@ -279,14 +279,14 @@ describe('links', () => {
 
   it('are after a longer choice that contains them, whose text toggles it', async () => {
     const { container, choice, stored } = await mount(
-      passage('within', 'See [the guide](guide.html) now. § Then go.', 'pick="between-cuts"'), 'within');
+      inputOlx('within', 'See [the guide](guide.html) now. § Then go.', 'pick="between-cuts"'), 'within');
     expect(container.querySelector('[role="group"] a')!.previousElementSibling).toBe(choice('See the guide now.'));
     clickWithMouse(choice('See the guide now.').querySelector('.lo-text-selection__linked')!);
     await waitFor(() => expect(stored()).toEqual([{ span: 'See now' }]));
   });
 
   it('are whole in Read, whatever is selected', async () => {
-    const mounted = await mount(passage('whole', 'See [the *old* guide](guide.html) now.', 'categories="claim"'), 'whole');
+    const mounted = await mount(inputOlx('whole', 'See [the *old* guide](guide.html) now.', 'categories="claim"'), 'whole');
     const { container, choice, stored } = mounted;
     pointer.down(choice('old'));
     pointer.move(choice('guide'));
@@ -300,7 +300,7 @@ describe('links', () => {
   });
 
   it('can be a symbol or an image', async () => {
-    const mounted = await mount(passage('symbols', 'Go [→](next.html) or [![map](map.png)](map.html).'), 'symbols');
+    const mounted = await mount(inputOlx('symbols', 'Go [→](next.html) or [![map](map.png)](map.html).'), 'symbols');
     expect(links(mounted.container)).toEqual([['Open link: →', 'next.html'], ['Open link: map.html', 'map.html']]);
     await read(mounted);
     expect(links(mounted.container)).toEqual([['→', 'next.html'], ['', 'map.html']]);
@@ -308,7 +308,7 @@ describe('links', () => {
   });
 
   it('are text if they could run a script', async () => {
-    const mounted = await mount(passage('unsafe', 'Or [this](JavaScript:alert).'), 'unsafe');
+    const mounted = await mount(inputOlx('unsafe', 'Or [this](JavaScript:alert).'), 'unsafe');
     expect(links(mounted.container)).toEqual([]);
     expect(mounted.container.querySelector('.lo-text-selection__linked')).toBeNull();
     await read(mounted);
@@ -317,7 +317,7 @@ describe('links', () => {
 });
 
 describe('categories', () => {
-  const olx = (id: string) => passage(id, 'One two three four.', 'categories="claim, evidence"');
+  const olx = (id: string) => inputOlx(id, 'One two three four.', 'categories="claim, evidence"');
   const described = (box: HTMLElement) =>
     box.getAttribute('aria-describedby')?.split(' ').map(ref => document.getElementById(ref)!.textContent);
 
@@ -390,7 +390,7 @@ describe('categories', () => {
 
 describe('Read', () => {
   it('is prose with the selections shown', async () => {
-    const { container, box, getByRole, writes } = await mount(passage('reading', 'One two, three.', 'categories="claim"'), 'reading');
+    const { container, box, getByRole, writes } = await mount(inputOlx('reading', 'One two, three.', 'categories="claim"'), 'reading');
     fireEvent.click(box('One'));
     await nextTask();
     fireEvent.click(box('two'));
@@ -398,17 +398,17 @@ describe('Read', () => {
     fireEvent.click(getByRole('radio', { name: 'Read' }));
     await waitFor(() => expect(container.querySelector('input[type="checkbox"]')).toBeNull());
     expect(container.querySelector('p mark')!.textContent).toBe('One two');
-    expect(container.querySelector('mark + .lo-text-selection__tag')!.textContent).toBe('claim');
+    expect(container.querySelector('mark + .lo-text-selection__category')!.textContent).toBe('claim');
     // Not a space, which would be copied.
     expect(container.querySelector('mark')!.parentElement!.textContent).toBe('One twoclaim, three.');
     clickWithMouse(container.querySelector('mark')!);
-    expect(writes().at(-1)).toEqual(['mode', 'read']);
+    expect(writes().at(-1)).toEqual(['view', 'read']);
     fireEvent.click(getByRole('radio', { name: 'Mark' }));
     await waitFor(() => expect(box('two').checked).toBe(true));
   });
 
   it('is all there is when read-only', async () => {
-    const olx = `<Vertical id="ro_page">${passage('ro', 'One two.')}<Use ref="ro" readonly="true"/></Vertical>`;
+    const olx = `<Vertical id="ro_page">${inputOlx('ro', 'One two.')}<Use ref="ro" readonly="true"/></Vertical>`;
     const { container, box, writes } = await mount(olx, 'ro');
     fireEvent.click(box('two'));
     await waitFor(() => expect(container.querySelector('mark')?.textContent).toBe('two'));
@@ -422,7 +422,7 @@ describe('Read', () => {
 
 it('leaves direction to each block, in right-to-left text too', async () => {
   const { container, choice, stored } = await mount(
-    passage('rtl', '# פועל\nהילדה קוראת book אחד.\n\n- אחת'), 'rtl');
+    inputOlx('rtl', '# פועל\nהילדה קוראת book אחד.\n\n- אחת'), 'rtl');
   expect(container.querySelector('[role="group"]')!.innerHTML.match(/<(h3|p|ul|ol)[^>]*>/g))
     .toEqual(['<h3 dir="auto">', '<p dir="auto">', '<ul dir="auto">']);
   pointer.down(choice('book'));
@@ -433,8 +433,8 @@ it('leaves direction to each block, in right-to-left text too', async () => {
 
 it('renders only the choices that change, among 700', async () => {
   const words = Array.from({ length: 700 }, (_, i) => `word${i}`);
-  const renders = vi.spyOn(Choice as unknown as { type: (props: unknown) => unknown }, 'type');
-  const { choice, checked } = await mount(passage('long', words.join(' ')), 'long');
+  const renders = vi.spyOn(ChoiceControl as unknown as { type: (props: unknown) => unknown }, 'type');
+  const { choice, checked } = await mount(inputOlx('long', words.join(' ')), 'long');
   const during = async (action: () => void) => {
     await settle();
     renders.mockClear();

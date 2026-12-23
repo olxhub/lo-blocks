@@ -39,7 +39,7 @@ These are prototypes, to be revisited once we see how they are used.
 - Each wrong choice selected is one error: neutral text, a decoy, or required
   text in the wrong category. With `pick="piece"`, a wrong phrase is one error
   per word.
-- Whether selections are continuous is not graded.
+- Whether the selected choices are next to each other is not graded.
 
 If nothing is required, there is nothing to grade: the problem stays
 unanswered, though its feedback is shown.

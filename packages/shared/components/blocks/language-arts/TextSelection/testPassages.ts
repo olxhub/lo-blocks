@@ -4,21 +4,21 @@
 
 import { expect } from 'vitest';
 import { buildActivity, parse } from './passage';
-import type { Activity, Passage, PassageOptions, Pick } from './types';
+import type { Activity, Passage, PassageOptions, PickRule } from './types';
 
-export function build(body: string, pick: Pick = 'piece', categories: string[] = []) {
+export function build(body: string, pick: PickRule = 'piece', categories: string[] = []) {
   const { tree, diagnostics: syntax } = parse(`Prompt\n---\n${body}`);
   const { activity, diagnostics } = buildActivity(tree, { piece: 'word', pick, categories });
   return { activity, diagnostics: [...syntax, ...diagnostics] };
 }
 
-export function activityOf(body: string, pick?: Pick, categories?: string[]): Activity {
+export function activityFrom(body: string, pick?: PickRule, categories?: string[]): Activity {
   const { activity, diagnostics } = build(body, pick, categories);
   expect(diagnostics).toEqual([]);
   return activity!;
 }
 
-export const passageOf = (...args: Parameters<typeof activityOf>): Passage => activityOf(...args).passage;
+export const passageOf = (...args: Parameters<typeof activityFrom>): Passage => activityFrom(...args).passage;
 
 export const pieceTexts = ({ text, pieces }: Passage) => pieces.map(({ start, end }) => text.slice(start, end));
 export const choiceTexts = ({ text, choices }: Passage) => choices.map(({ start, end }) => text.slice(start, end));
@@ -28,7 +28,7 @@ const LEARNER_TEXT = 'I tried § it.\nThen I tried 3.5 more [times].\r\n\r\n \nI
 const plain = (text: string, options: Omit<PassageOptions, 'piece'>) =>
   buildActivity(text, { piece: 'word', ...options }).activity!.passage;
 
-/** Repeated words, counts in the text, IDs, line breaks, blocks, categories: everything that addresses and marks depend on. */
+/** Repeated words, words that end like an occurrence ("3.5"), IDs, line breaks, blocks, categories: everything that addresses and marks depend on. */
 export const PASSAGES: [string, Passage][] = [
   ['repeats', passageOf('I went home, then went out. went\nwent went.\n\nThen [went|went] Went 3.5 to 3.5 and v1.2, 3.5.')],
   ['normalization', passageOf('\u00e9 e\u0301 \u00e9t\u00e9 [e\u0301te\u0301|e] \u00e9')],

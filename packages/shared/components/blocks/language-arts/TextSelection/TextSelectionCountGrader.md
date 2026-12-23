@@ -1,6 +1,6 @@
 # TextSelectionCountGrader
 
-Checks how many selections the learner made in a TextSelectionInput, whatever
+Checks how many choices the learner selected in a TextSelectionInput, whatever
 they are. Use it where there is no right answer, but the task has a shape:
 "choose exactly two", "find at least five".
 

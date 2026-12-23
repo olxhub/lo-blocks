@@ -10,7 +10,7 @@ import { correctness } from '@/lib/grading/correctness';
 import type { RawGraderResult } from '@/lib/grading/model';
 import * as state from '@/lib/state';
 import type { RuntimeProps } from '@/lib/types';
-import { feedback, score, SCORING, stats, type Scoring } from './grading';
+import { computeStats, feedbackFor, scoreOf, SCORING, type Scoring } from './grading';
 import { decode } from './marks';
 import { selectionsSchema } from './TextSelectionInput';
 import type { Activity } from './types';
@@ -20,25 +20,33 @@ export const fields = state.fields(state.graderFields());
 export function gradeSelections(
   activity: Activity, selections: unknown, scoring: Scoring, penalty: number,
 ): RawGraderResult {
-  const s = stats(activity.passage, decode(activity.passage, selections));
-  if (s.selected === 0) return { correct: correctness.unsubmitted, message: '' };
+  const stats = computeStats(activity.passage, decode(activity.passage, selections));
+  if (stats.selected === 0) return { correct: correctness.unsubmitted, message: '' };
 
-  const message = feedback(activity, s);
-  const points = score(s, scoring, penalty);
-  // Nothing to grade. The enum has no value for that: `submitted` would lock
-  // the input until a grade arrives, and `correct` would claim a judgement.
-  if (points === null) return { correct: correctness.unsubmitted, message };
+  const message = feedbackFor(activity, stats);
+  const fraction = scoreOf(stats, scoring, penalty);
+  // HACK: nothing is required, so there is nothing to grade, and the
+  // correctness enum has no value for that. `submitted` would lock the input
+  // until a grade arrives, and `correct` would claim a judgement.
+  if (fraction === null) return { correct: correctness.unsubmitted, message };
+  // END HACK
 
-  const correct = points === 1 ? correctness.correct
-    : points > 0 ? correctness.partiallyCorrect
+  const correct = fraction === 1 ? correctness.correct
+    : fraction > 0 ? correctness.partiallyCorrect
     : correctness.incorrect;
-  return { correct, score: points, message };
+  return { correct, score: fraction, message };
 }
 
-// Defaults are here, not in the schema, as SimpleTextSelection generates graders without them.
-function gradeTextSelection(props: RuntimeProps, { input, inputApi }): RawGraderResult {
+/**
+ * `input` is the input's value: its selections, normalized. `inputApi` is its
+ * locals.
+ *
+ * Defaults are here, not in the schema, as SimpleTextSelection generates graders without them.
+ */
+function gradeFromInput(props: RuntimeProps, { input, inputApi }): RawGraderResult {
   const { scoring = 'rightMinusWrong', penalty = 1 } = props;
   if (!inputApi.getActivity) {
+    // TODO(later): translate the graders' messages.
     return { correct: correctness.invalid, message: 'TextSelectionGrader can only grade a TextSelectionInput.' };
   }
   return gradeSelections(inputApi.getActivity(), input, scoring, penalty);
@@ -46,7 +54,7 @@ function gradeTextSelection(props: RuntimeProps, { input, inputApi }): RawGrader
 
 const TextSelectionGrader = blocks.core({
   ...parsers.blocks.allowHTML(),
-  ...blocks.grader({ grader: gradeTextSelection }),
+  ...blocks.grader({ grader: gradeFromInput }),
   name: 'TextSelectionGrader',
   description: 'Grades a text selection against the answer key marked in the passage',
   category: 'grading',

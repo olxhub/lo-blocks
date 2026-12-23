@@ -11,33 +11,34 @@ import { correctness } from '@/lib/grading/correctness';
 import type { RawGraderResult } from '@/lib/grading/model';
 import * as state from '@/lib/state';
 import type { RuntimeProps } from '@/lib/types';
-import { count, decode } from './marks';
+import { countSelected, decode } from './marks';
 import { selectionsSchema } from './TextSelectionInput';
 
 export const fields = state.fields(state.graderFields());
 
 export function gradeCount(selected: number, min = 0, max = Infinity): RawGraderResult {
-  // As everywhere, a blank answer is not yet an answer.
+  // As in TextSelectionGrader, a blank answer is not yet an answer.
   if (selected === 0) return { correct: correctness.unsubmitted, message: '' };
   if (min <= selected && selected <= max) return { correct: correctness.correct, message: '' };
   const wanted = min === max ? `exactly ${min}` : selected < min ? `at least ${min}` : `at most ${max}`;
   return { correct: correctness.invalid, message: `Select ${wanted}. You have selected ${selected}.` };
 }
 
-function gradeSelectionCount({ min, max }: RuntimeProps, { input, inputApi }): RawGraderResult {
+/** `input` is the input's value: its selections, normalized. `inputApi` is its locals. */
+function gradeFromInput({ min, max }: RuntimeProps, { input, inputApi }): RawGraderResult {
   if (!inputApi.getActivity) {
     return { correct: correctness.invalid, message: 'TextSelectionCountGrader can only grade a TextSelectionInput.' };
   }
-  return gradeCount(count(decode(inputApi.getActivity().passage, input)), min, max);
+  return gradeCount(countSelected(decode(inputApi.getActivity().passage, input)), min, max);
 }
 
 const limit = z.coerce.number().int().min(0).optional();
 
 const TextSelectionCountGrader = blocks.core({
   ...parsers.blocks.allowHTML(),
-  ...blocks.grader({ grader: gradeSelectionCount }),
+  ...blocks.grader({ grader: gradeFromInput }),
   name: 'TextSelectionCountGrader',
-  description: 'Checks how many selections the learner made, whatever they are',
+  description: 'Checks how many choices the learner selected, whatever they are',
   category: 'grading',
   componentLoader: () => import('@/components/blocks/grading/_GraderShell').then(m => m.default),
   fields,

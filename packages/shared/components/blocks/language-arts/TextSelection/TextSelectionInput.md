@@ -29,8 +29,8 @@ Dialogue is more than taking turns. § Each person has to be willing to change t
     selected
 - `piece`: the smallest thing that can be selected. Only `word` for now.
 - `categories`: names, separated by commas, that the learner can assign to a
-  selection. The first is active at the start. A piece of text has one category
-  at a time: selecting it in another replaces the first.
+  selection. The first is active at the start. A choice has one category at a
+  time: selecting it in another replaces the first.
 - `src`: a file with the source, in place of inline text
 - `target`: ID of another block, such as a TextArea, whose text is the passage.
   It has no prompt and no answer key, and nothing in it is markup.
@@ -45,7 +45,7 @@ Dialogue is more than taking turns. § Each person has to be willing to change t
   `[{ "span": "sky blue", "category": "claim" }]`. `category` is present only if
   there are `categories`.
 
-A `span` is an address, not a quotation. `went` is the first "went" and
+A `span` is an address, not a quotation or a range. `went` is the first "went" and
 `went.1` the second; `sky blue` runs from the first "sky" to the first "blue";
 `#verb` is what the author marked as `[…|verb]`.
 
@@ -69,7 +69,7 @@ of exactly that text.
   below it, lists what is selected, to change its category or remove it.
 
 *Read* shows the passage as plain text, for reading or copying, with the
-selections marked. A read-only passage, and one with its answer shown, looks the
+selections highlighted. A read-only passage, and one with its answer shown, looks the
 same.
 
 This has not been tested with screen readers yet.

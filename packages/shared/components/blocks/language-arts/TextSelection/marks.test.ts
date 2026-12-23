@@ -1,8 +1,8 @@
 // packages/shared/components/blocks/language-arts/TextSelection/marks.test.ts
 import { describe, expect, it } from 'vitest';
 import {
-  categoryOf, checkCategories, count, decode, encode, groupMarks, isSelected, normalize, ranges, readRecords,
-  resolveRecords, setRange, texts, toMarks, writeRecords, type Marks,
+  categoryOf, checkCategories, countSelected, decode, encode, groupMarks, isSelected, normalize, readRecords,
+  resolveRecords, selectedRanges, selectedTexts, setRange, toMarks, writeRecords, type Marks,
 } from './marks';
 import { passageOf, PASSAGES, randomizer } from './testPassages';
 import type { Passage } from './types';
@@ -51,7 +51,7 @@ describe.each(PASSAGES)('with the passage: %s', (_, p) => {
     for (const stored of [...JUNK, ...records]) {
       const once = normalize(p, stored);
       expect(normalize(p, once)).toEqual(once);
-      expect(count(decode(p, stored))).toBeLessThanOrEqual(p.choices.length);
+      expect(countSelected(decode(p, stored))).toBeLessThanOrEqual(p.choices.length);
     }
   });
 
@@ -83,9 +83,9 @@ describe.each(PASSAGES)('with the passage: %s', (_, p) => {
 
   it('ranges and texts have one entry per record, and stay in the text', () => {
     for (const marks of samples) {
-      const found = ranges(p, marks);
+      const found = selectedRanges(p, marks);
       expect(found).toHaveLength(encode(p, marks).length);
-      expect(texts(p, marks)).toEqual(found.map(({ offset, length }) => p.text.slice(offset, offset + length)));
+      expect(selectedTexts(p, marks)).toEqual(found.map(({ offset, length }) => p.text.slice(offset, offset + length)));
       expect(found.map(r => r.offset)).toEqual(found.map(r => r.offset).sort((a, b) => a - b));
       for (const { offset, length } of found) expect(length > 0 && offset + length <= p.text.length).toBe(true);
     }
@@ -116,8 +116,8 @@ describe('the stages of normalize', () => {
 
   it('4. toMarks takes whole choices only, and collapses overlaps', () => {
     const marks = (first: number, last: number) => toMarks(cut, [{ run: { first, last }, category: 'claim' }]);
-    expect(count(marks(0, 1))).toBe(1);
-    expect(count(marks(0, 3))).toBe(2);
+    expect(countSelected(marks(0, 1))).toBe(1);
+    expect(countSelected(marks(0, 3))).toBe(2);
     expect(marks(1, 3)).toEqual(NONE); // begins inside "x a"
     expect(marks(2, 2)).toEqual(NONE); // ends inside "b c"
     const overlapping = [{ run: { first: 0, last: 1 }, category: '' }, { run: { first: 1, last: 2 }, category: '' }];
@@ -141,7 +141,7 @@ describe('the stages of normalize', () => {
   });
 });
 
-describe('normalize: cases from the design reviews', () => {
+describe('normalize: edge cases', () => {
   it('unites overlapping records', () => {
     expect(normalize(passageOf('a b c'), [{ span: 'b c' }, { span: 'a b' }, { span: 'b' }])).toEqual([{ span: 'a c' }]);
   });
@@ -179,13 +179,13 @@ describe('normalize: cases from the design reviews', () => {
 describe('reading marks', () => {
   it('joins neighbours across punctuation but not across lines', () => {
     const p = passageOf('rain, hail. Snow\nfell again');
-    expect(texts(p, setRange(p, NONE, 0, 3, ''))).toEqual(['rain, hail. Snow', 'fell']);
+    expect(selectedTexts(p, setRange(p, NONE, 0, 3, ''))).toEqual(['rain, hail. Snow', 'fell']);
     expect(encode(p, setRange(p, NONE, 0, 3, ''))).toEqual([{ span: 'rain Snow' }, { span: 'fell' }]);
   });
 
   it('includes the punctuation of a stretch, in UTF-16 offsets', () => {
     const p = passageOf('🙂 “𝒳yz.” § ok', 'between-cuts', ['c']);
-    expect(ranges(p, setRange(p, NONE, 0, 0, 'c'))).toEqual([{ offset: 3, length: 7, category: 'c' }]);
+    expect(selectedRanges(p, setRange(p, NONE, 0, 0, 'c'))).toEqual([{ offset: 3, length: 7, category: 'c' }]);
   });
 
   it('gives the category of a choice: "" without categories, null if not selected', () => {
@@ -193,7 +193,7 @@ describe('reading marks', () => {
     const both = decode(p, [{ span: 'a', category: 'evidence' }, { span: 'a', category: 'claim' }]);
     expect(categoryOf(p, both, 0)).toBe('claim');
     expect(categoryOf(p, both, 1)).toBeNull();
-    expect(count(both)).toBe(1);
+    expect(countSelected(both)).toBe(1);
     const q = passageOf('a b');
     expect(categoryOf(q, setRange(q, NONE, 0, 0, ''), 0)).toBe('');
   });
@@ -210,7 +210,7 @@ describe('setRange', () => {
     const p = passageOf('a b', 'piece', ['claim']);
     expect(setRange(p, NONE, 0, 0, 'other')).toEqual(NONE);
     expect(setRange(p, NONE, 0, 0, '')).toEqual(NONE);
-    expect(count(setRange(p, NONE, -3, 9, 'claim'))).toBe(2);
+    expect(countSelected(setRange(p, NONE, -3, 9, 'claim'))).toBe(2);
     expect(setRange(p, NONE, 2, 9, 'claim')).toEqual(NONE);
     expect(setRange(p, NONE, -3, -1, 'claim')).toEqual(NONE);
   });

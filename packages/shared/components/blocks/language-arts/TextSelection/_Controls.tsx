@@ -19,7 +19,7 @@ export function Radios({ legend, options, value, onChange }: RadiosProps) {
       {options.map(option => (
         <label key={option.value}>
           <input type="radio" name={name} checked={option.value === value} onChange={() => onChange(option.value)} />
-          <span className={option.tone === undefined ? undefined : 'lo-text-selection__tag'} data-tone={option.tone} dir="auto">
+          <span className={option.tone === undefined ? undefined : 'lo-text-selection__category'} data-tone={option.tone} dir="auto">
             {option.label}
           </span>
         </label>
@@ -29,18 +29,18 @@ export function Radios({ legend, options, value, onChange }: RadiosProps) {
 }
 
 interface SelectionListProps {
-  /** `first` and `last`: its choices. */
+  /** `first` and `last` are choice indices: the choices of the selection. */
   items: { first: number; last: number; text: string; category: string }[];
   categories: string[];
   t: (key: string, values?: Record<string, unknown>) => string;
-  /** `category` null: remove. */
+  /** The arguments of marks.setRange. `category` null: remove. */
   onChange: (first: number, last: number, category: string | null) => void;
 }
 
 export function SelectionList({ items, categories, t, onChange }: SelectionListProps) {
   const heading = useId();
   const group = useRef<HTMLDivElement>(null);
-  // The choice whose category was just changed. Its row may have merged with
+  // Index of the first choice of the row whose category was just changed. Its row may have merged with
   // the one before, and its control, which had the focus, gone.
   const changed = useRef<number | null>(null);
   useEffect(() => {
@@ -50,7 +50,7 @@ export function SelectionList({ items, categories, t, onChange }: SelectionListP
     changed.current = null;
   }, [items]);
   return (
-    <div ref={group} role="group" aria-labelledby={heading} tabIndex={-1} className="lo-text-selection__list">
+    <div ref={group} role="group" aria-labelledby={heading} tabIndex={-1} className="lo-text-selection__selections">
       <div id={heading}>{t('yourSelections')}</div>
       {items.length === 0 ? <p>{t('nothingSelected')}</p> : (
         <ul>
@@ -61,7 +61,7 @@ export function SelectionList({ items, categories, t, onChange }: SelectionListP
               <select
                 value={category}
                 onChange={event => { changed.current = first; onChange(first, last, event.target.value); }}
-                aria-label={t('categoryOf', { text })}
+                aria-label={t('categoryOfText', { text })}
               >
                 {categories.map(name => <option key={name}>{name}</option>)}
               </select>

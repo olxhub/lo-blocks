@@ -1,9 +1,8 @@
 {
-  "categoryOf": "فئة «{{text}}»",
+  "categoryOfText": "فئة «{{text}}»",
   "correctAnswer": "الإجابة الصحيحة:",
   "mark": "تحديد",
   "markAs": "تحديد كـ",
-  "mode": "العرض",
   "nothingSelected": "لم يتم تحديد أي شيء بعد.",
   "numberSelected": "المحدد: {{number}}",
   "openLink": "فتح الرابط: {{text}}",
@@ -12,5 +11,6 @@
   "remove": "إزالة",
   "removeText": "إزالة «{{text}}»",
   "skipPassage": "تخطي النص",
+  "view": "العرض",
   "yourSelections": "تحديداتك"
 }

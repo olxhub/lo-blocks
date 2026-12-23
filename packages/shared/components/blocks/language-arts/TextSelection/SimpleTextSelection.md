@@ -55,8 +55,8 @@ Where notations meet:
 - `<<text>>`, the old notation for a decoy, is an error. Write `~~text~~`, or
   `\<<` to show it.
 
-The text of a link is selected like any other. While marking, the arrow after it
-opens the link; in *Read*, the link itself does. Only web, mail and relative addresses become links.
+The text of a link is selected like any other. In the *Mark* view, the arrow
+after it opens the link; in *Read*, the link itself does. Only web, mail and relative addresses become links.
 
 ### Scoring rules
 
@@ -86,8 +86,8 @@ scoring, compose the problem with that block.
 
 ## Choosing what one click selects
 
-Use words when the boundary is part of the question, and mark the words you
-would forgive as optional. Use `pick="between-cuts"` or `pick="block"` when the
+Use words when the boundary is part of the question, and put the words you
+would forgive in `{}`, as optional. Use `pick="between-cuts"` or `pick="block"` when the
 question is about meaning, so that learners do not lose credit for a missed
 word. Use `pick="bracketed"` to offer a few candidates.
 

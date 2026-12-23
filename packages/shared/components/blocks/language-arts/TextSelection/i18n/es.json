@@ -1,9 +1,8 @@
 {
-  "categoryOf": "Categoría de «{{text}}»",
+  "categoryOfText": "Categoría de «{{text}}»",
   "correctAnswer": "Respuesta correcta:",
   "mark": "Marcar",
   "markAs": "Marcar como",
-  "mode": "Vista",
   "nothingSelected": "Aún no has seleccionado nada.",
   "numberSelected": "Seleccionado: {{number}}",
   "openLink": "Abrir enlace: {{text}}",
@@ -12,5 +11,6 @@
   "remove": "Quitar",
   "removeText": "Quitar «{{text}}»",
   "skipPassage": "Saltar el texto",
+  "view": "Vista",
   "yourSelections": "Tus selecciones"
 }

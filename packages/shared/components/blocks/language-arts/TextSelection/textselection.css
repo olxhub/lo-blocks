@@ -18,7 +18,8 @@
   gap: var(--lo-space-xs) var(--lo-space-md);
 }
 
-/* In the row with its radios. */
+/* In the row with its radios. 24px, here and below: the least that WCAG 2.2
+ * asks of a target. */
 .lo-text-selection__radios legend {
   float: inline-start;
   line-height: 24px;
@@ -65,8 +66,8 @@
   max-inline-size: 100%;
 }
 
-/* A drag marks. To copy text, there is Read. */
-.lo-text-selection__passage--marking {
+/* A drag selects choices. To copy text, there is the Read view. */
+.lo-text-selection__passage--mark-view {
   -webkit-user-select: none;
   user-select: none;
 }
@@ -114,7 +115,7 @@
 
 .lo-text-selection__choice > span,
 .lo-text-selection__between,
-.lo-text-selection--selected {
+.lo-text-selection__selected {
   /* The fill is taller and wider than the text without moving it: padding
    * above and below, and a shadow at each end. */
   --fill: transparent;
@@ -168,7 +169,7 @@
 }
 
 @media (pointer: coarse) {
-  .lo-text-selection__passage--marking {
+  .lo-text-selection__passage--mark-view {
     line-height: 2.25;
   }
 
@@ -179,20 +180,21 @@
 
 /* --- Selections and categories --- */
 
-/* Four tones. A fifth category has the colour of the first, and its own name. */
+/* data-tone is the index of the category. Four colours: a fifth category has
+ * that of the first, and its own name beside it. */
 .lo-text-selection [data-tone] { --tone: var(--lo-primary); }
 .lo-text-selection [data-tone="1"] { --tone: var(--lo-info); }
 .lo-text-selection [data-tone="2"] { --tone: var(--lo-warning); }
 .lo-text-selection [data-tone="3"] { --tone: var(--lo-secondary); }
 
-.lo-text-selection__passage .lo-text-selection--selected {
+.lo-text-selection__passage .lo-text-selection__selected {
   --fill: color-mix(in srgb, var(--tone) 16%, transparent);
   color: var(--lo-text);
   text-decoration: underline solid 2px var(--tone);
 }
 
 @media (hover: hover) {
-  .lo-text-selection__choice:hover > .lo-text-selection--selected {
+  .lo-text-selection__choice:hover > .lo-text-selection__selected {
     --fill: color-mix(in srgb, var(--tone) 26%, transparent);
   }
 }
@@ -221,12 +223,12 @@
   text-decoration: underline dotted 2px color-mix(in srgb, currentColor 50%, transparent);
 }
 
-.lo-text-selection__passage .lo-text-selection--answer {
+.lo-text-selection__passage .lo-text-selection__answer-text {
   text-decoration: underline double 2px var(--lo-success);
   text-underline-offset: 0.2em;
 }
 
-.lo-text-selection__tag {
+.lo-text-selection__category {
   padding-inline: 0.3em;
   border: 1px solid var(--tone);
   border-radius: var(--lo-radius-sm);
@@ -239,19 +241,19 @@
   user-select: none;
 }
 
-.lo-text-selection__passage .lo-text-selection__tag {
+.lo-text-selection__passage .lo-text-selection__category {
   margin-inline-start: 0.3em;
 }
 
 @media (forced-colors: none) {
-  .lo-text-selection__passage a .lo-text-selection--selected {
+  .lo-text-selection__passage a .lo-text-selection__selected {
     color: inherit;
   }
 }
 
 @media (forced-colors: active) {
-  .lo-text-selection__passage .lo-text-selection--selected:not([data-preview]),
-  .lo-text-selection--selected:not([data-preview]) .lo-text-selection__linked {
+  .lo-text-selection__passage .lo-text-selection__selected:not([data-preview]),
+  .lo-text-selection__selected:not([data-preview]) .lo-text-selection__linked {
     forced-color-adjust: none;
     --fill: Highlight;
     color: HighlightText;
@@ -271,16 +273,16 @@
   color: var(--lo-text-secondary);
 }
 
-.lo-text-selection__list {
+.lo-text-selection__selections {
   margin-block-start: var(--lo-space-sm);
   font-size: var(--lo-font-size-sm);
 }
 
-.lo-text-selection__list > div {
+.lo-text-selection__selections > div {
   font-weight: 600;
 }
 
-.lo-text-selection__list li {
+.lo-text-selection__selections li {
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
@@ -288,11 +290,11 @@
   padding-block: var(--lo-space-xs);
 }
 
-.lo-text-selection__list li > span {
+.lo-text-selection__selections li > span {
   flex: 1 1 12rem;
 }
 
-.lo-text-selection__list :is(select, button) {
+.lo-text-selection__selections :is(select, button) {
   min-block-size: 24px;
   padding-inline: var(--lo-space-sm);
   border: 1px solid var(--lo-border);

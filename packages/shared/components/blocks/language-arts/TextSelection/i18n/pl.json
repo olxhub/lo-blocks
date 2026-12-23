@@ -1,9 +1,8 @@
 {
-  "categoryOf": "Kategoria: „{{text}}”",
+  "categoryOfText": "Kategoria: „{{text}}”",
   "correctAnswer": "Poprawna odpowiedź:",
   "mark": "Zaznaczanie",
   "markAs": "Zaznacz jako",
-  "mode": "Widok",
   "nothingSelected": "Nic jeszcze nie zaznaczono.",
   "numberSelected": "Zaznaczono: {{number}}",
   "openLink": "Otwórz link: {{text}}",
@@ -12,5 +11,6 @@
   "remove": "Usuń",
   "removeText": "Usuń „{{text}}”",
   "skipPassage": "Pomiń tekst",
+  "view": "Widok",
   "yourSelections": "Twoje zaznaczenia"
 }

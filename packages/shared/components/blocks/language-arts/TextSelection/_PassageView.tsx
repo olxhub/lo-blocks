@@ -1,28 +1,30 @@
-// packages/shared/components/blocks/language-arts/TextSelection/_Passage.tsx
+// packages/shared/components/blocks/language-arts/TextSelection/_PassageView.tsx
 //
-// Passage tree -> HTML elements. Knows nothing of selection: the caller
-// supplies what goes in each block.
+// The blocks of a passage -> HTML elements. Knows nothing of selection: the
+// caller supplies what goes in each block.
 
 import React, { Fragment, type ReactNode } from 'react';
 import { resolveContentPath } from '@/lib/content/contentPaths';
-import type { Block, InlineNode, Passage as PassageModel, Span } from './types';
+import type { Block, InlineNode, Passage, TextRange } from './types';
 
 export type Link = Extract<InlineNode, { type: 'link' }>;
 
-interface PassageProps {
-  passage: PassageModel;
+interface PassageViewProps {
+  passage: Passage;
   contentOf: (block: Block) => ReactNode;
 }
 
-// "#" is <h3>: a passage is embedded in a page (h1) with activity titles (h2).
+// "#" is <h3>: a passage is embedded in a page (h1) under a title (h2). Levels
+// below "####" are all <h6>.
 const HEADINGS = ['h3', 'h4', 'h5', 'h6'] as const;
 
-export function Passage({ passage, contentOf }: PassageProps) {
+export function PassageView({ passage, contentOf }: PassageViewProps) {
   const elements: ReactNode[] = [];
   for (let i = 0; i < passage.blocks.length; i++) {
     const block = passage.blocks[i];
     // dir="auto" on each block: a passage may mix scripts.
     if (block.type === 'listItem') {
+      // With the list items that follow; `i` is left on the last of them.
       const items: ListItem[] = [];
       for (let next: Block = block; next?.type === 'listItem'; next = passage.blocks[++i]) items.push(next);
       i--;
@@ -75,19 +77,22 @@ function isSafe(href: string): boolean {
 export const linksIn = (nodes: InlineNode[]): Link[] => nodes.flatMap(node =>
   (!('children' in node) ? [] : node.type === 'link' && isSafe(node.href) ? [node] : linksIn(node.children)));
 
-/** What is rendered: a choice, or the text between two (`index: null`). */
-export interface Part extends Span {
-  index: number | null;
+/**
+ * A range to render: a choice, or text that is not one (`choiceIndex: null`),
+ * which is a gap between choices or, in the Read view, a whole block.
+ */
+export interface Part extends TextRange {
+  choiceIndex: number | null;
 }
 
 /** Something with no text, such as an image, belongs to the gap if it is at the edge of a choice. */
-export function overlaps(part: Part, { start, end }: Span): boolean {
+export function overlaps(part: Part, { start, end }: TextRange): boolean {
   if (start < end) return part.start < end && start < part.end;
-  return part.index === null ? part.start <= start && start <= part.end : part.start < start && start < part.end;
+  return part.choiceIndex === null ? part.start <= start && start <= part.end : part.start < start && start < part.end;
 }
 
 interface InlineRenderers {
-  text: (span: Span) => ReactNode;
+  text: (range: TextRange) => ReactNode;
   link: (link: Link, content: ReactNode) => ReactNode;
 }
 
@@ -108,8 +113,9 @@ function renderNode(node: InlineNode, part: Part, render: InlineRenderers): Reac
     case 'text': return start < end ? render.text({ start: Math.max(start, part.start), end: Math.min(end, part.end) }) : null;
     case 'break': return <br />;
     case 'cut': return null;
-    // OPEN: paths resolve as in <Image>, except that they are not yet made
-    // relative to the authoring file. An image is never selectable itself.
+    // An image is never selectable itself.
+    // TODO(later): resolve a relative path against the file it was authored
+    // in, as the Image block does.
     case 'image': return <img src={resolveContentPath(node.src)!} alt={node.alt} draggable={false} />;
     case 'emphasis': return content && <em>{content}</em>;
     case 'strong': return content && <strong>{content}</strong>;
