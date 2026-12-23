@@ -12,7 +12,7 @@
 
 'use client';
 
-import React, { Fragment, useCallback, useId, useMemo, useRef, type MouseEvent, type ReactNode } from 'react';
+import React, { Fragment, useCallback, useId, useLayoutEffect, useMemo, useRef, type MouseEvent, type ReactNode } from 'react';
 import RenderMarkdown from '@/components/common/RenderMarkdown';
 import { useBlockTranslation } from '@/lib/i18n/blockI18n';
 import { useInputReadOnly } from '@/lib/player/inputInteraction';
@@ -140,7 +140,10 @@ export default function TextSelectionInput(props: RuntimeProps) {
 
   // The same function at every render, or every choice would render again.
   const toggle = useRef<(choiceIndex: number) => void>(null!);
-  toggle.current = choiceIndex => edit(choiceIndex, choiceIndex, categoryOnPress(choiceIndex));
+  // Not during render, which React may abandon.
+  useLayoutEffect(() => {
+    toggle.current = choiceIndex => edit(choiceIndex, choiceIndex, categoryOnPress(choiceIndex));
+  });
   const onToggle = useCallback((choiceIndex: number) => toggle.current(choiceIndex), []);
 
   // Kept, so that a memoized choice gets the same content at each render.
