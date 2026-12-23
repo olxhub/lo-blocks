@@ -9,7 +9,7 @@
 
 import * as grammar from './_textSelectionParser';
 import type {
-  Activity, Block, Choice, ChoiceRole, ContainerNode, Diagnostic, InlineNode, KeyRun, LeafNode, Passage,
+  Activity, Block, Choice, ContainerNode, Diagnostic, InlineNode, KeyRun, LeafNode, Passage,
   PassageOptions, PickRule, Piece, Run, TextRange, Tree, Unplaced,
 } from './types';
 
@@ -254,7 +254,7 @@ export const meet = (a: Run, b: Run) => a.first <= b.last && b.first <= a.last;
  * cover every piece. Required text mixed with text outside the key is still
  * `required`: checkChoices() rejects it.
  */
-function roleOf(choice: Run, key: KeyRun[]): ChoiceRole {
+function roleOf(choice: Run, key: KeyRun[]): Choice['role'] {
   const touching = key.filter(run => meet(run, choice));
   if (touching.some(run => run.role === 'required')) return 'required';
   if (touching.some(run => run.role === 'decoy')) return 'decoy';

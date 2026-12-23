@@ -117,11 +117,6 @@ export interface Tree {
 /** The pick= attribute: one click selects a piece, a stretch, a block, or a run of the key (nothing else can be selected). */
 export type PickRule = 'piece' | 'between-cuts' | 'block' | 'bracketed';
 
-export interface PassageOptions {
-  pick: PickRule;
-  categories: string[];
-}
-
 export interface Piece extends TextRange {
   /** Index into Passage.blocks. */
   block: number;
@@ -132,11 +127,9 @@ export interface Run {
   last: number;
 }
 
-export type ChoiceRole = KeyRole | 'neutral';
-
 /** The range is what is displayed as the choice: a stretch or block with the punctuation attached to its ends. */
 export interface Choice extends Run, TextRange {
-  role: ChoiceRole;
+  role: KeyRole | 'neutral';
 }
 
 export interface KeyRun extends Run {
@@ -159,6 +152,9 @@ export interface Passage {
   /** Empty when none are declared. */
   categories: string[];
 }
+
+/** The attributes that shape a passage. */
+export type PassageOptions = Pick<Passage, 'pick' | 'categories'>;
 
 export interface Activity {
   /** Markdown. */
