@@ -250,6 +250,69 @@ it('takes no notice of an anchor left in the store', async () => {
   await waitFor(() => expect(stored()).toEqual([{ span: 'three' }]));
 });
 
+describe('links', () => {
+  const links = (root: Element) => Array.from(root.querySelectorAll('[role="group"] a'))
+    .map(link => [link.getAttribute('aria-label') ?? link.textContent, link.getAttribute('href')]);
+  const read = async ({ container, getByRole }: Awaited<ReturnType<typeof mount>>) => {
+    fireEvent.click(getByRole('radio', { name: 'Read' }));
+    await waitFor(() => expect(container.querySelector('input[type="checkbox"]')).toBeNull());
+  };
+
+  it('are text to select, with one anchor after it to open them', async () => {
+    const mounted = await mount(passage('words', 'See [the “old” guide](guide.html) now.'), 'words');
+    const { container, choice, box, stored, checked } = mounted;
+    expect(links(container)).toEqual([['Open link: the “old” guide', 'guide.html']]);
+    const link = container.querySelector('[role="group"] a')!;
+    expect(link.closest('label')).toBeNull();
+    expect(link.previousElementSibling).toBe(choice('guide'));
+    expect(box('old').labels![0].textContent).toBe('old');
+    clickWithMouse(choice('old'));
+    await waitFor(() => expect(checked()).toEqual(['old']));
+    link.addEventListener('click', event => event.preventDefault());
+    clickWithMouse(link);
+    await settle();
+    expect(stored()).toEqual([{ span: 'old' }]);
+  });
+
+  it('are after a longer choice that contains them, whose text toggles it', async () => {
+    const { container, choice, stored } = await mount(
+      passage('within', 'See [the guide](guide.html) now. § Then go.', 'pick="between-cuts"'), 'within');
+    expect(container.querySelector('[role="group"] a')!.previousElementSibling).toBe(choice('See the guide now.'));
+    clickWithMouse(choice('See the guide now.').querySelector('.lo-text-selection__linked')!);
+    await waitFor(() => expect(stored()).toEqual([{ span: 'See now' }]));
+  });
+
+  it('are whole in Read, whatever is selected', async () => {
+    const mounted = await mount(passage('whole', 'See [the *old* guide](guide.html) now.', 'categories="claim"'), 'whole');
+    const { container, choice, stored } = mounted;
+    pointer.down(choice('old'));
+    pointer.move(choice('guide'));
+    pointer.up();
+    await waitFor(() => expect(stored()).toHaveLength(1));
+    await read(mounted);
+    expect(links(container)).toEqual([['the old guide', 'guide.html']]);
+    const link = container.querySelector('[role="group"] a')!;
+    expect(Array.from(link.querySelectorAll('mark')).map(mark => mark.textContent).join('')).toBe('old guide');
+    expect(link.nextElementSibling!.textContent).toBe('claim');
+  });
+
+  it('can be a symbol or an image', async () => {
+    const mounted = await mount(passage('symbols', 'Go [→](next.html) or [![map](map.png)](map.html).'), 'symbols');
+    expect(links(mounted.container)).toEqual([['Open link: →', 'next.html'], ['Open link: map.html', 'map.html']]);
+    await read(mounted);
+    expect(links(mounted.container)).toEqual([['→', 'next.html'], ['', 'map.html']]);
+    expect(mounted.getByRole('link', { name: 'map' })).toBeTruthy();
+  });
+
+  it('are text if they could run a script', async () => {
+    const mounted = await mount(passage('unsafe', 'Or [this](JavaScript:alert).'), 'unsafe');
+    expect(links(mounted.container)).toEqual([]);
+    expect(mounted.container.querySelector('.lo-text-selection__linked')).toBeNull();
+    await read(mounted);
+    expect(links(mounted.container)).toEqual([]);
+  });
+});
+
 describe('categories', () => {
   const olx = (id: string) => passage(id, 'One two three four.', 'categories="claim, evidence"');
   const described = (box: HTMLElement) =>
@@ -317,6 +380,8 @@ describe('Read', () => {
     await waitFor(() => expect(container.querySelector('input[type="checkbox"]')).toBeNull());
     expect(container.querySelector('p mark')!.textContent).toBe('One two');
     expect(container.querySelector('mark + .lo-text-selection__tag')!.textContent).toBe('claim');
+    // Not a space, which would be copied.
+    expect(container.querySelector('mark')!.parentElement!.textContent).toBe('One twoclaim, three.');
     clickWithMouse(container.querySelector('mark')!);
     expect(writes().at(-1)).toEqual(['mode', 'read']);
     fireEvent.click(getByRole('radio', { name: 'Mark' }));

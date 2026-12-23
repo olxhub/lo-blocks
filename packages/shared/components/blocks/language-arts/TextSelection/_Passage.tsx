@@ -1,36 +1,23 @@
 // packages/shared/components/blocks/language-arts/TextSelection/_Passage.tsx
 //
 // Passage tree -> HTML elements. Knows nothing of selection: the caller
-// supplies the element for each part of the text.
+// supplies what goes in each block.
 
-import React, { Fragment, useMemo, type ReactNode } from 'react';
+import React, { Fragment, type ReactNode } from 'react';
 import { resolveContentPath } from '@/lib/content/contentPaths';
 import type { Block, InlineNode, Passage as PassageModel, Span } from './types';
 
-/** One of the spans asked for, or the text between two (`index: null`). */
-export interface Part extends Span {
-  index: number | null;
-  content: ReactNode;
-  hasLink: boolean;
-}
+export type Link = Extract<InlineNode, { type: 'link' }>;
 
 interface PassageProps {
   passage: PassageModel;
-  /** Disjoint, ascending, each within a block. */
-  spans: Span[];
-  renderPart: (part: Part) => ReactNode;
+  contentOf: (block: Block) => ReactNode;
 }
 
 // "#" is <h3>: a passage is embedded in a page (h1) with activity titles (h2).
 const HEADINGS = ['h3', 'h4', 'h5', 'h6'] as const;
 
-export function Passage({ passage, spans, renderPart }: PassageProps) {
-  // Kept, so that a memoized part gets the same content at each render.
-  const parts = useMemo(
-    () => new Map(passage.blocks.map(block => [block, partsOf(passage.text, block, spans)])),
-    [passage, spans]);
-  const contentOf = (block: Block) => parts.get(block)!.map((part, i) => <Fragment key={i}>{renderPart(part)}</Fragment>);
-
+export function Passage({ passage, contentOf }: PassageProps) {
   const elements: ReactNode[] = [];
   for (let i = 0; i < passage.blocks.length; i++) {
     const block = passage.blocks[i];
@@ -75,30 +62,6 @@ function renderLists(items: ListItem[], contentOf: (block: Block) => ReactNode):
   return lists;
 }
 
-/** The spans in a block and the gaps around them. A gap may be empty of text but hold an image. */
-function partsOf(text: string, { display, children }: Block, spans: Span[]): Part[] {
-  const parts: Part[] = [];
-  const add = (start: number, end: number, index: number | null) => {
-    const content = clip(children, { start, end, index }, text);
-    if (content) parts.push({ start, end, index, content, hasLink: hasLink(children, { start, end }) });
-  };
-  let at = display.start;
-  spans.forEach(({ start, end }, index) => {
-    if (start < display.start || end > display.end) return;
-    add(at, start, null);
-    add(start, end, index);
-    at = end;
-  });
-  add(at, display.end, null);
-  return parts;
-}
-
-const overlaps = (a: Span, b: Span) => a.start < b.end && b.start < a.end;
-
-const hasLink = (nodes: InlineNode[], span: Span): boolean => nodes.some(node =>
-  'children' in node && overlaps(node.display, span)
-    && ((node.type === 'link' && isSafe(node.href)) || hasLink(node.children, span)));
-
 /** Relative links are safe. Parsed as a browser does, which ignores tabs in "java\tscript:". */
 function isSafe(href: string): boolean {
   try {
@@ -108,50 +71,49 @@ function isSafe(href: string): boolean {
   }
 }
 
-/**
- * What of `nodes` is within `part`, or null if there is none. Emphasis or a
- * link that crosses an edge becomes two elements, so that a part is always one.
- */
-function clip(nodes: InlineNode[], part: Span & { index: number | null }, text: string): ReactNode[] | null {
-  const clipped = nodes.map((node, i) => {
-    if ('children' in node) {
-      const content = clip(node.children, part, text);
-      if (!content) return null;
-      switch (node.type) {
-        case 'emphasis': return <em key={i}>{content}</em>;
-        case 'strong': return <strong key={i}>{content}</strong>;
-        case 'link': return <Fragment key={i}>{linkTo(node, part, text, content)}</Fragment>;
-        case 'key': return <Fragment key={i}>{content}</Fragment>;
-      }
-    }
-    const { start, end } = node.display;
-    const within = start < end
-      ? overlaps(node.display, part)
-      // Something with no text, at the edge of a span, belongs to the gap.
-      : part.index === null
-        ? part.start <= start && start <= part.end
-        : part.start < start && start < part.end;
-    if (!within) return null;
-    switch (node.type) {
-      case 'text': return text.slice(Math.max(start, part.start), Math.min(end, part.end)) || null;
-      case 'break': return <br key={i} />;
-      case 'cut': return null;
-      // OPEN: paths resolve as in <Image>, except that they are not yet made
-      // relative to the authoring file. An image is never selectable itself.
-      case 'image': return <img key={i} src={resolveContentPath(node.src)!} alt={node.alt} draggable={false} />;
-    }
-  });
-  return clipped.some(content => content !== null) ? clipped : null;
+/** The links that can be opened. */
+export const linksIn = (nodes: InlineNode[]): Link[] => nodes.flatMap(node =>
+  (!('children' in node) ? [] : node.type === 'link' && isSafe(node.href) ? [node] : linksIn(node.children)));
+
+/** What is rendered: a choice, or the text between two (`index: null`). */
+export interface Part extends Span {
+  index: number | null;
 }
 
-/** The part of a link within `part`. A link over several words is several elements, but one tab stop. */
-function linkTo({ href, display }: Extract<InlineNode, { type: 'link' }>, part: Span, text: string, content: ReactNode) {
-  if (!isSafe(href)) return content;
-  const start = Math.max(display.start, part.start);
-  const visible = text.slice(start, Math.min(display.end, part.end));
-  const hasWords = /[\p{L}\p{N}]/u;
-  // The space between two words of a link would be a link without a name.
-  if (visible && !hasWords.test(visible)) return content;
-  const isFirst = !hasWords.test(text.slice(display.start, start));
-  return <a href={href} tabIndex={isFirst ? undefined : -1}>{content}</a>;
+/** Something with no text, such as an image, belongs to the gap if it is at the edge of a choice. */
+export function overlaps(part: Part, { start, end }: Span): boolean {
+  if (start < end) return part.start < end && start < part.end;
+  return part.index === null ? part.start <= start && start <= part.end : part.start < start && start < part.end;
+}
+
+interface InlineRenderers {
+  text: (span: Span) => ReactNode;
+  link: (link: Link, content: ReactNode) => ReactNode;
+}
+
+/** What of `nodes` is within `part`, or null if there is none. Emphasis that crosses its edge is cut. */
+export function renderInline(nodes: InlineNode[], part: Part, render: InlineRenderers): ReactNode[] | null {
+  const rendered = nodes.map((node, i) => {
+    const content = renderNode(node, part, render);
+    return content === null ? null : <Fragment key={i}>{content}</Fragment>;
+  });
+  return rendered.some(content => content !== null) ? rendered : null;
+}
+
+function renderNode(node: InlineNode, part: Part, render: InlineRenderers): ReactNode {
+  if (!('children' in node) && !overlaps(part, node.display)) return null;
+  const content = 'children' in node ? renderInline(node.children, part, render) : null;
+  const { start, end } = node.display;
+  switch (node.type) {
+    case 'text': return start < end ? render.text({ start: Math.max(start, part.start), end: Math.min(end, part.end) }) : null;
+    case 'break': return <br />;
+    case 'cut': return null;
+    // OPEN: paths resolve as in <Image>, except that they are not yet made
+    // relative to the authoring file. An image is never selectable itself.
+    case 'image': return <img src={resolveContentPath(node.src)!} alt={node.alt} draggable={false} />;
+    case 'emphasis': return content && <em>{content}</em>;
+    case 'strong': return content && <strong>{content}</strong>;
+    case 'link': return content && isSafe(node.href) ? render.link(node, content) : content;
+    case 'key': return content;
+  }
 }

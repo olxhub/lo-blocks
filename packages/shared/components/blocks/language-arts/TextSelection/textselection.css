@@ -103,7 +103,7 @@
   cursor: pointer;
 }
 
-.lo-text-selection__choice:not(.lo-text-selection__choice--word) > input {
+.lo-text-selection__choice--wrapping > input {
   inline-size: 1em;
   block-size: 1em;
   margin-inline-end: 0.3em;
@@ -122,15 +122,23 @@
   outline-offset: var(--lo-focus-ring-offset);
 }
 
+/* --- Links --- */
+
+.lo-text-selection__linked {
+  color: var(--lo-primary);
+}
+
+.lo-text-selection__open {
+  padding-inline: 0.3em;
+}
+
 @media (pointer: coarse) {
   .lo-text-selection__passage--marking {
     line-height: 2.25;
   }
 
-  /* Without a label, the box is the whole target. */
-  .lo-text-selection__choice--linked > input {
-    inline-size: 24px;
-    block-size: 24px;
+  .lo-text-selection__open {
+    padding: 0.3em 0.5em;
   }
 }
 
@@ -161,13 +169,24 @@
   font-weight: 400;
   font-style: normal;
   white-space: nowrap;
-  /* Not part of the text that is copied. */
+  /* Not part of the text that is copied; hence also a margin and not a space. */
   -webkit-user-select: none;
   user-select: none;
 }
 
+.lo-text-selection__passage .lo-text-selection__tag {
+  margin-inline-start: 0.3em;
+}
+
+@media (forced-colors: none) {
+  .lo-text-selection__passage a .lo-text-selection--selected {
+    color: inherit;
+  }
+}
+
 @media (forced-colors: active) {
-  .lo-text-selection__passage .lo-text-selection--selected {
+  .lo-text-selection__passage .lo-text-selection--selected,
+  .lo-text-selection--selected .lo-text-selection__linked {
     forced-color-adjust: none;
     background-color: Highlight;
     color: HighlightText;

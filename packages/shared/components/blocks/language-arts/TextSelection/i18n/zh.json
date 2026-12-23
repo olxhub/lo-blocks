@@ -6,6 +6,7 @@
   "mode": "视图",
   "nothingSelected": "尚未选择任何内容。",
   "numberSelected": "已选：{{number}}",
+  "openLink": "打开链接：{{text}}",
   "passage": "文本",
   "read": "阅读",
   "remove": "移除",

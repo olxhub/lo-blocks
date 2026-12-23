@@ -6,6 +6,7 @@
   "mode": "العرض",
   "nothingSelected": "لم يتم تحديد أي شيء بعد.",
   "numberSelected": "المحدد: {{number}}",
+  "openLink": "فتح الرابط: {{text}}",
   "passage": "النص",
   "read": "قراءة",
   "remove": "إزالة",

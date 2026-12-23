@@ -11,7 +11,7 @@
 
 'use client';
 
-import React, { Fragment, useCallback, useId, useRef, type MouseEvent, type ReactNode } from 'react';
+import React, { Fragment, useCallback, useId, useMemo, useRef, type MouseEvent, type ReactNode } from 'react';
 import RenderMarkdown from '@/components/common/RenderMarkdown';
 import { useBlockTranslation } from '@/lib/i18n/blockI18n';
 import { useInputReadOnly } from '@/lib/player/inputInteraction';
@@ -22,10 +22,10 @@ import { DisplayError } from '@/lib/util/debug';
 import { addressOf } from './address';
 import { activityOf } from './authoring';
 import { categoryOf, count, isSelected, ranges, setRange, type Marks } from './marks';
-import { Choice, type ChoiceLayout } from './_Choice';
+import { Choice } from './_Choice';
 import { Radios, SelectionList } from './_Controls';
-import { Passage, type Part } from './_Passage';
-import type { Passage as PassageModel, Span } from './types';
+import { linksIn, overlaps, Passage, renderInline, type Link, type Part } from './_Passage';
+import type { Block, Passage as PassageModel, Span } from './types';
 import { useGesture } from './useGesture';
 import { useMarks } from './useMarks';
 
@@ -39,12 +39,41 @@ const shownIn = (passage: PassageModel, marks: Marks): Shown[] =>
 
 const covers = (outer: Span, inner: Span) => outer.start <= inner.start && inner.end <= outer.end;
 
-/** The spans cut where they overlap, so that each part is styled once. */
-function disjoint(spans: Span[]): Span[] {
-  const edges = [...new Set(spans.flatMap(({ start, end }) => [start, end]))].sort((a, b) => a - b);
-  return edges.slice(1)
-    .map((end, i) => ({ start: edges[i], end }))
-    .filter(part => spans.some(span => covers(span, part)));
+/** A span cut at every edge of the others, so that each part is styled once. */
+function cutAt({ start, end }: Span, others: Span[]): Span[] {
+  const inside = others.flatMap(other => [other.start, other.end]).filter(edge => start < edge && edge < end);
+  const edges = [...new Set([start, ...inside, end])].sort((a, b) => a - b);
+  return edges.slice(1).map((edge, i) => ({ start: edges[i], end: edge }));
+}
+
+interface MarkPart extends Part {
+  content: ReactNode;
+  /** Those that end here. */
+  links: Link[];
+}
+
+/** The choices in a block, and the gaps around them, which may hold only an image. */
+function partsOf({ text, choices }: PassageModel, { display, children }: Block): MarkPart[] {
+  const links = linksIn(children);
+  const parts: MarkPart[] = [];
+  const add = (start: number, end: number, index: number | null) => {
+    const part = { start, end, index };
+    const content = renderInline(children, part, {
+      text: span => text.slice(span.start, span.end),
+      link: (_, linked) => <span className="lo-text-selection__linked">{linked}</span>,
+    });
+    const endsHere = ({ display: { start, end } }: Link) => overlaps(part, { start: Math.max(start, end - 1), end });
+    if (content) parts.push({ ...part, content, links: links.filter(endsHere) });
+  };
+  let at = display.start;
+  choices.forEach(({ start, end }, index) => {
+    if (start < display.start || end > display.end) return;
+    add(at, start, null);
+    add(start, end, index);
+    at = end;
+  });
+  add(at, display.end, null);
+  return parts;
 }
 
 /** What the author requires; `category` is "" where any would do. */
@@ -61,10 +90,7 @@ function answerOf(passage: PassageModel): Shown[] {
 // A long URL is one word, but has to wrap.
 const LONGEST_UNWRAPPED = 30;
 
-function layoutOf({ start, end, hasLink }: Part, text: string): ChoiceLayout {
-  if (hasLink) return 'linked';
-  return /\s/.test(text.slice(start, end)) || end - start > LONGEST_UNWRAPPED ? 'wrapping' : 'word';
-}
+const canWrap = (text: string) => /\s/.test(text) || text.length > LONGEST_UNWRAPPED;
 
 export default function TextSelectionInput(props: RuntimeProps) {
   const { fields, target } = props;
@@ -100,6 +126,9 @@ export default function TextSelectionInput(props: RuntimeProps) {
   toggle.current = choice => edit(choice, choice, valueFor(choice));
   const onToggle = useCallback((choice: number) => toggle.current(choice), []);
 
+  // Kept, so that a memoized choice gets the same content at each render.
+  const parts = useMemo(() => new Map(passage.blocks.map(block => [block, partsOf(passage, block)])), [passage]);
+
   if (error) return <DisplayError props={props} title="TextSelectionInput" message={error} />;
 
   const selections = shownIn(passage, marks);
@@ -109,21 +138,18 @@ export default function TextSelectionInput(props: RuntimeProps) {
   // From what is selected, not the preview: a tag moves the text after it,
   // which must not happen under a dragging pointer.
   const tagId = ({ start, category }: Shown) => `${id}-tag-${start}-${toneOf(category)}`;
-  const tagsAfter = ({ end, index }: Part): ReactNode => (index === null || !categories.length ? null
-    : selections.filter(selection => selection.end === end).map(selection => (
-      <Fragment key={selection.category}>
-        {' '}
-        <span id={tagId(selection)} className="lo-text-selection__tag" data-tone={toneOf(selection.category)} dir="auto">
-          {selection.category}
-        </span>
-      </Fragment>
+  const tagsAfter = (span: Span): ReactNode => (!categories.length ? null
+    : selections.filter(({ end }) => span.start < end && end <= span.end).map(selection => (
+      <span key={tagId(selection)} id={tagId(selection)} className="lo-text-selection__tag" data-tone={toneOf(selection.category)} dir="auto">
+        {selection.category}
+      </span>
     )));
 
   const previewed = preview ? setRange(passage, marks, preview.from, preview.to, preview.value) : marks;
   const highlights = preview ? shownIn(passage, previewed) : selections;
 
-  const renderChoice = (part: Part) => {
-    const { index, content } = part;
+  const renderPart = (part: MarkPart) => {
+    const { index, start, end, content } = part;
     if (index === null) {
       // Between neighbouring words that are one selection.
       const highlight = highlights.find(span => covers(span, part));
@@ -133,36 +159,52 @@ export default function TextSelectionInput(props: RuntimeProps) {
     }
     const category = categoryOf(passage, previewed, index);
     return (
-      <>
-        <Choice
-          index={index}
-          id={`${id}-${index}`}
-          layout={layoutOf(part, text)}
-          selected={category !== null}
-          tone={toneOf(category ?? '')}
-          describedBy={(categories.length && selections.filter(span => covers(span, part)).map(tagId).join(' ')) || undefined}
-          onToggle={onToggle}
-        >
-          {content}
-        </Choice>
-        {tagsAfter(part)}
-      </>
+      <Choice
+        index={index}
+        wraps={canWrap(text.slice(start, end))}
+        selected={category !== null}
+        tone={toneOf(category ?? '')}
+        describedBy={(categories.length && selections.filter(span => covers(span, part)).map(tagId).join(' ')) || undefined}
+        onToggle={onToggle}
+      >
+        {content}
+      </Choice>
     );
   };
 
+  // Linked text is there to be selected, so what opens a link is beside it.
+  const markContent = (block: Block) => parts.get(block)!.map(part => (
+    <Fragment key={`${part.start}-${part.index}`}>
+      {renderPart(part)}
+      {part.links.map(({ href, display: { start, end } }) => (
+        <a key={start} href={href} className="lo-text-selection__open" aria-label={t('openLink', { text: text.slice(start, end) || href })}>↗</a>
+      ))}
+      {part.index !== null && tagsAfter(part)}
+    </Fragment>
+  ));
+
   const answer = showAnswer ? answerOf(passage) : [];
-  const renderProse = (part: Part) => {
-    const selection = part.index === null ? undefined : selections.find(span => covers(span, part));
-    const isAnswer = answer.some(span => covers(span, part));
-    const content = isAnswer ? <span className="lo-text-selection--answer">{part.content}</span> : part.content;
-    return (
-      <>
-        {selection
-          ? <mark className="lo-text-selection--selected" data-tone={toneOf(selection.category)}>{content}</mark>
-          : content}
-        {tagsAfter(part)}
-      </>
-    );
+  const readContent = (block: Block) => {
+    const links = linksIn(block.children);
+    const renderText = (part: Span) => {
+      const selection = selections.find(span => covers(span, part));
+      const plain = text.slice(part.start, part.end);
+      const content = answer.some(span => covers(span, part))
+        ? <span className="lo-text-selection--answer">{plain}</span> : plain;
+      return (
+        <Fragment key={part.start}>
+          {selection
+            ? <mark className="lo-text-selection--selected" data-tone={toneOf(selection.category)}>{content}</mark>
+            : content}
+          {/* A category is not part of a link's name. */}
+          {!links.some(({ display }) => covers(display, part)) && tagsAfter(part)}
+        </Fragment>
+      );
+    };
+    return renderInline(block.children, { ...block.display, index: null }, {
+      text: span => cutAt(span, [...selections, ...answer]).map(renderText),
+      link: ({ href, display }, content) => <><a href={href}>{content}</a>{tagsAfter(display)}</>,
+    });
   };
 
   const changeCategory = (item: number, category: string | null) => {
@@ -215,8 +257,8 @@ export default function TextSelectionInput(props: RuntimeProps) {
       >
         {marking
           // By text: a word that is replaced under the pointer must take the click with it.
-          ? <Passage key={text} passage={passage} spans={passage.choices} renderPart={renderChoice} />
-          : <Passage passage={passage} spans={disjoint([...selections, ...answer])} renderPart={renderProse} />}
+          ? <Passage key={text} passage={passage} contentOf={markContent} />
+          : <Passage passage={passage} contentOf={readContent} />}
       </div>
       {marking && <div id={`${id}-end`} tabIndex={-1} />}
       {canMark && <div role="status" className="lo-text-selection__status">{t('numberSelected', { number: count(marks) })}</div>}

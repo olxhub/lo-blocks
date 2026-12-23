@@ -6,6 +6,7 @@
   "mode": "View",
   "nothingSelected": "Nothing selected yet.",
   "numberSelected": "Selected: {{number}}",
+  "openLink": "Open link: {{text}}",
   "passage": "Passage",
   "read": "Read",
   "remove": "Remove",

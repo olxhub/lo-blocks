@@ -6,6 +6,7 @@
   "mode": "Vista",
   "nothingSelected": "Aún no has seleccionado nada.",
   "numberSelected": "Seleccionado: {{number}}",
+  "openLink": "Abrir enlace: {{text}}",
   "passage": "Texto",
   "read": "Leer",
   "remove": "Quitar",

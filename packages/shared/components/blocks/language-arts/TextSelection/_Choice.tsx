@@ -5,20 +5,15 @@
 
 import React, { memo, type ReactNode } from 'react';
 
-/**
- * - `word`: an invisible checkbox stretched over the text, which cannot wrap.
- *   Not clipped to a pixel, so that it is found by touch exploration.
- * - `wrapping`: a small visible checkbox at the start. One rectangle stretched
- *   over several lines would cover its neighbours.
- * - `linked`: the checkbox is beside the text and there is no label, so that
- *   the link stays a link.
- */
-export type ChoiceLayout = 'word' | 'wrapping' | 'linked';
-
 interface ChoiceProps {
   index: number;
-  id: string;
-  layout: ChoiceLayout;
+  /**
+   * True: a small visible checkbox at the start. One rectangle stretched over
+   * several lines would cover its neighbours.
+   * False: an invisible one stretched over the text. Not clipped to a pixel, so
+   * that it is found by touch exploration.
+   */
+  wraps: boolean;
   selected: boolean;
   /** Which colour. */
   tone: number;
@@ -36,19 +31,17 @@ interface ChoiceProps {
 //
 // Memoized, as a passage can have hundreds and a drag renders at every word.
 export const Choice = memo(function Choice({
-  index, id, layout, selected, tone, describedBy, onToggle, children,
+  index, wraps, selected, tone, describedBy, onToggle, children,
 }: ChoiceProps) {
-  const Wrapper = layout === 'linked' ? 'span' : 'label';
   return (
-    <Wrapper className={`lo-text-selection__choice lo-text-selection__choice--${layout}`} data-choice={index}>
+    <label className={`lo-text-selection__choice lo-text-selection__choice--${wraps ? 'wrapping' : 'word'}`} data-choice={index}>
       <input
         type="checkbox"
         checked={selected}
         onChange={() => onToggle(index)}
-        aria-labelledby={layout === 'linked' ? id : undefined}
         aria-describedby={describedBy}
       />
-      <span id={id} className={selected ? 'lo-text-selection--selected' : undefined} data-tone={tone}>{children}</span>
-    </Wrapper>
+      <span className={selected ? 'lo-text-selection--selected' : undefined} data-tone={tone}>{children}</span>
+    </label>
   );
 });

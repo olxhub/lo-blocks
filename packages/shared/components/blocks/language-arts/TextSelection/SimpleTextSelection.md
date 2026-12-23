@@ -55,8 +55,8 @@ Where notations meet:
 - `<<text>>`, the old notation for a decoy, is an error. Write `~~text~~`, or
   `\<<` to show it.
 
-Links open as usual; the learner selects text that contains one with the
-checkbox beside it. Only web, mail and relative addresses become links.
+The text of a link is selected like any other. While marking, the arrow after it
+opens the link; in *Read*, the link itself does. Only web, mail and relative addresses become links.
 
 ### Scoring rules
 

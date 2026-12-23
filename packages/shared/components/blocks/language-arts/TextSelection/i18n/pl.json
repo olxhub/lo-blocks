@@ -6,6 +6,7 @@
   "mode": "Widok",
   "nothingSelected": "Nic jeszcze nie zaznaczono.",
   "numberSelected": "Zaznaczono: {{number}}",
+  "openLink": "Otwórz link: {{text}}",
   "passage": "Tekst",
   "read": "Czytanie",
   "remove": "Usuń",
