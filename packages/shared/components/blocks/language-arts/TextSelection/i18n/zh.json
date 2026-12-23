@@ -1,0 +1,6 @@
+{
+  "correctAnswer": "正确答案：",
+  "numberSelected": "已选：{{number}}",
+  "selectByKeyboard": "方向键移动，空格键选择。",
+  "selectWordsByKeyboard": "方向键移动，空格键选择，Shift 加方向键选择短语。"
+}

@@ -1,0 +1,6 @@
+{
+  "correctAnswer": "الإجابة الصحيحة:",
+  "numberSelected": "المحدد: {{number}}",
+  "selectByKeyboard": "مفاتيح الأسهم للتنقل، ومفتاح المسافة للتحديد.",
+  "selectWordsByKeyboard": "مفاتيح الأسهم للتنقل، ومفتاح المسافة للتحديد، وShift مع سهم لتحديد عبارة."
+}

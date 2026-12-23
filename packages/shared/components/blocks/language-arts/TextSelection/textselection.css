@@ -1,0 +1,93 @@
+/* packages/shared/components/blocks/language-arts/TextSelection/textselection.css
+ *
+ * Typography comes from .rendered-markdown. Selection and answer are shown by
+ * underlines as well as background, so neither depends on colour. */
+
+.lo-text-selection__passage :is(h4, h5, h6) {
+  font-family: var(--lo-font-heading);
+  font-weight: 600;
+  margin-block: var(--lo-space-lg) var(--lo-space-sm);
+}
+
+.lo-text-selection__passage blockquote p {
+  margin-block-end: 0;
+}
+
+.lo-text-selection__passage img {
+  display: inline-block;
+  max-width: 100%;
+}
+
+.lo-text-selection__unit {
+  cursor: pointer;
+}
+
+/* Taller targets, without moving the text. */
+.lo-text-selection__unit,
+.lo-text-selection--selected {
+  padding-block: 0.2em;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+}
+
+@media (hover: hover) {
+  .lo-text-selection__unit:hover {
+    background-color: var(--lo-bg-muted);
+  }
+}
+
+@media (pointer: coarse) {
+  .lo-text-selection__passage {
+    line-height: 2.25;
+  }
+}
+
+.lo-text-selection__passage .lo-text-selection--selected {
+  background-color: var(--lo-primary-subtle);
+  color: var(--lo-text);
+  text-decoration: underline 2px var(--lo-primary);
+  text-underline-offset: 0.2em;
+}
+
+.lo-text-selection__passage .lo-text-selection--answer {
+  text-decoration: underline double 2px var(--lo-success);
+  text-underline-offset: 0.2em;
+}
+
+@media (forced-colors: active) {
+  .lo-text-selection__passage .lo-text-selection--selected {
+    forced-color-adjust: none;
+    background-color: Highlight;
+    color: HighlightText;
+    text-decoration-color: HighlightText;
+  }
+}
+
+.lo-text-selection__footer {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--lo-space-xs) var(--lo-space-lg);
+  margin-block-start: var(--lo-space-sm);
+  font-size: var(--lo-font-size-sm);
+  color: var(--lo-text-secondary);
+}
+
+/* Shown to those using the keyboard; always available as a description. */
+.lo-text-selection__hint {
+  visibility: hidden;
+}
+
+.lo-text-selection:has(:focus-visible) .lo-text-selection__hint {
+  visibility: visible;
+}
+
+.lo-text-selection__answer {
+  margin-block-start: var(--lo-space-sm);
+  padding: var(--lo-space-sm);
+  border-inline-start: 4px double var(--lo-success);
+}
+
+.lo-text-selection__answer ul {
+  list-style: disc;
+  padding-inline-start: var(--lo-space-xl);
+}

@@ -1,0 +1,6 @@
+{
+  "correctAnswer": "Correct answer:",
+  "numberSelected": "Selected: {{number}}",
+  "selectByKeyboard": "Arrow keys move; Space selects.",
+  "selectWordsByKeyboard": "Arrow keys move; Space selects; Shift with an arrow selects a phrase."
+}

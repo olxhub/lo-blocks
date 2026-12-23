@@ -1,0 +1,6 @@
+{
+  "correctAnswer": "Respuesta correcta:",
+  "numberSelected": "Seleccionado: {{number}}",
+  "selectByKeyboard": "Las flechas mueven; la barra espaciadora selecciona.",
+  "selectWordsByKeyboard": "Las flechas mueven; la barra espaciadora selecciona; Mayús con una flecha selecciona una frase."
+}
