@@ -1,24 +1,42 @@
 // packages/shared/components/blocks/language-arts/TextSelection/validation.ts
 //
-// What is wrong with a passage as authored: whatever depends on words and
-// choices, which the grammar cannot see.
+// Finds an author's mistakes that the grammar cannot. The grammar checks
+// syntax: brackets that close, sections in order. These checks need the built
+// passage, because they are about words and choices. For example:
 //
-//   validate(passage, keyNodes, tree) -> diagnostics
+//   The mo[on rose].
+//     A bracket opens inside a word. Only whole words can be selected.
 //
-// The passage carries its options (pick, categories). `keyNodes` are what the
-// key was built from, for the place in the source to point at. Nothing here
-// changes the model; passage.buildActivity() withholds it on an error.
+//   pick="block":  The [moon] rose over the hill.
+//     One click selects the whole paragraph, which is required text together
+//     with text that counts against the learner. No answer could be right.
+//
+// passage.buildActivity() calls validate() on the model it has built. On any
+// error it withholds the activity, so a learner never sees a passage with a
+// broken key. Nothing here changes the model.
+//
+// Messages are written for authors, and say what to do about the problem.
 
 import { intersect, isCovered, meet } from './ranges';
 import { nodesIn, NOWHERE, type KeyNode } from './tree';
 import type { Diagnostic, InlineNode, Passage, SourceRange, Tree } from './types';
 
+// Makers of diagnostics: error(code, message, source), warning(...).
 const problem = (severity: Diagnostic['severity']) =>
   (code: string, message: string, source: SourceRange): Diagnostic => ({ severity, code, message, source });
 export const error = problem('error');
 const warning = problem('warning');
 
-/** `tree` is null for the text of another OLX block, which has no rules or feedback. */
+/**
+ * Every problem with the passage.
+ *
+ * `keyNodes` are the tree nodes the key was built from. The passage's key no
+ * longer knows where in the source each run was written; the nodes do, and a
+ * diagnostic has to point there.
+ *
+ * `tree` is null when the passage is another block's text (target=), which
+ * has no rules or feedback to check.
+ */
 export function validate(passage: Passage, keyNodes: KeyNode[], tree: Tree | null): Diagnostic[] {
   return [
     ...checkPieces(passage, keyNodes),
@@ -29,10 +47,15 @@ export function validate(passage: Passage, keyNodes: KeyNode[], tree: Tree | nul
   ];
 }
 
-/** Has the node any word in it? Then it is one of Passage.key, in the same order. */
+/**
+ * Whether the bracketed node contains a word. Passage.key holds exactly the
+ * nodes that do, in the same order, which is how checkChoices() pairs a key
+ * run with its node.
+ */
 const hasWords = ({ pieces }: Passage, { display }: KeyNode) =>
   pieces.some(piece => intersect(piece, display));
 
+/** A cut, or the start or end of a bracket, that falls inside a word. */
 function checkPieces({ text, blocks, pieces }: Passage, keyNodes: KeyNode[]): Diagnostic[] {
   const pieceSplitAt = (offset: number) =>
     pieces.find(({ start, end }) => start < offset && offset < end);
@@ -53,6 +76,7 @@ function checkPieces({ text, blocks, pieces }: Passage, keyNodes: KeyNode[]): Di
   ];
 }
 
+/** Each bracketed run by itself: its ID, its category, and whether it has words. */
 function checkKey(passage: Passage, keyNodes: KeyNode[]): Diagnostic[] {
   const { categories } = passage;
   return keyNodes.flatMap((node, i) => {
@@ -82,10 +106,15 @@ function checkKey(passage: Passage, keyNodes: KeyNode[]): Diagnostic[] {
   });
 }
 
-/** Each problem once per choice, however many runs are in it. */
+/**
+ * Required choices that no answer could get right: see the pick="block"
+ * example at the top. Each problem is reported once per choice, however many
+ * key runs are in it.
+ */
 function checkChoices(passage: Passage, keyNodes: KeyNode[]): Diagnostic[] {
   const { choices, key } = passage;
-  const nodes = keyNodes.filter(node => hasWords(passage, node)); // one for each of `key`
+  // nodes[i] is where key[i] was written.
+  const nodes = keyNodes.filter(node => hasWords(passage, node));
   return choices.filter(choice => choice.role === 'required').flatMap(choice => {
     const touching = key.flatMap((run, i) =>
       (meet(run, choice) ? [{ ...run, source: nodes[i].source }] : []));
@@ -114,7 +143,11 @@ function checkChoices(passage: Passage, keyNodes: KeyNode[]): Diagnostic[] {
   });
 }
 
-/** `authored` is null for the text of another OLX block, which may well be empty. */
+/**
+ * Whether the passage suits its pick= rule. `authored` is null for another
+ * block's text (target=), which is allowed to be empty: the learner may not
+ * have written anything yet.
+ */
 function checkPick({ blocks, pick, pieces, key }: Passage, authored: Tree['passage']): Diagnostic[] {
   const [cut] = nodesIn(blocks).filter(node => node.type === 'cut');
   const noBrackets = pick === 'bracketed' && !key.length;
@@ -139,6 +172,7 @@ function checkPick({ blocks, pick, pieces, key }: Passage, authored: Tree['passa
   return found;
 }
 
+/** Feedback rules that can never apply, and notes for IDs that do not exist. */
 function checkFeedback({ rules, feedback }: Tree, keyNodes: KeyNode[]): Diagnostic[] {
   const fallback = rules.findIndex(rule => !rule.conditions.length);
   const known = new Set(keyNodes.map(node => node.id));

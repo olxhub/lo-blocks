@@ -1,8 +1,23 @@
 // packages/shared/components/blocks/language-arts/TextSelection/authoring.ts
 //
-// OLX element -> activity, at content load, for TextSelectionInput and
-// SimpleTextSelection. The activity is stored as the input's kids. With
-// target= the passage is known only at run time: activityOf() covers both.
+// Connects the passage model to the platform: the OLX attributes, and where
+// the activity comes from. Shared by TextSelectionInput and
+// SimpleTextSelection.
+//
+// A passage reaches the block in one of three ways, and the first two are
+// settled when the content loads:
+//
+//   inline   <TextSelectionInput>...the four sections...</TextSelectionInput>
+//   src=     the same text, in a file
+//   target=  the text of another block, such as an essay the learner is
+//            still writing. It is not known until run time.
+//
+// For inline and src=, loadPassage() builds the activity once at content
+// load and the platform stores it as the block's kids, so an authoring error
+// stops the load and the browser never parses anything. For target=, the kids
+// hold null and the activity is built in the browser from the target's
+// current text. activityOf() gives the renderer and graders the activity
+// either way.
 
 import { z } from 'zod';
 import { src, z_olx_boolean, z_stateRef } from '@/lib/blocks/attributeSchemas';
@@ -13,8 +28,10 @@ import type { OLXLoadingError } from '@/lib/types/errors';
 import { buildActivity, parse } from './passage';
 import type { Activity, Diagnostic, PassageOptions, PickRule } from './types';
 
+/** "noun, verb" -> ['noun', 'verb']. */
 const namesIn = (list?: string) => list?.split(',').map(name => name.trim()) ?? [];
 
+/** The attributes that both blocks accept. */
 export const passageAttributes = {
   ...src,
   // TODO(later): a `piece` attribute for other kinds of piece than a word
@@ -34,10 +51,13 @@ export const passageAttributes = {
     .describe('Show the selection without letting the learner change it'),
 };
 
-/** The `kids` of a TextSelectionInput, in the platform's shape for kids that are data. */
+/**
+ * What loadPassage() stores as the block's kids. `type: 'parsed'` is the
+ * platform's shape for kids that are data and not child blocks.
+ */
 interface PassageKids {
   type: 'parsed';
-  /** Null with target=. */
+  /** Null with target=: the passage is not known until run time. */
   parsed: Activity | null;
 }
 
@@ -45,11 +65,18 @@ function optionsOf({ pick, categories }: Record<string, any>): PassageOptions {
   return { pick, categories: namesIn(categories) };
 }
 
-// A paragraph is often one long line, so a message shows only the text around
-// the problem: this many UTF-16 units before it, and this many in all.
+// An error message quotes the source around the problem. A paragraph is often
+// one very long line, so only an excerpt is shown: this many characters before
+// the problem, and this many in all.
 const EXCERPT_LEAD = 30;
 const EXCERPT_LENGTH = 90;
 
+/**
+ * A diagnostic as an author reads it:
+ *
+ *   Line 4: The ID "claim" is already used in this passage.
+ *       …evidence for the [second claim|claim] is weaker…
+ */
 function formatDiagnostic({ message, source: at }: Diagnostic, source: string): string {
   const lineStart = source.lastIndexOf('\n', at.start - 1) + 1;
   const line = source.slice(lineStart).split(/\r?\n/, 1)[0];
@@ -62,9 +89,13 @@ function formatDiagnostic({ message, source: at }: Diagnostic, source: string): 
 }
 
 /**
- * `ctx` is the platform's child-parser context; adds to its `parseDeps` and
- * `errors`. Throws on an authoring error, which parseOLX shows in place of the
- * block; warnings go to the load report.
+ * The block's parser, run by the platform at content load. Reads the passage
+ * from the element's text or from src=, and returns the activity as kids.
+ *
+ * `ctx` is the platform's child-parser context. An authoring error is thrown,
+ * and the platform shows it in place of the block. Warnings are added to
+ * `ctx.errors`, which the load report lists. A file read through src= is
+ * added to `ctx.parseDeps`, the files this content depends on.
  */
 export async function loadPassage(ctx: any): Promise<PassageKids> {
   const {
@@ -114,27 +145,34 @@ export async function loadPassage(ctx: any): Promise<PassageKids> {
 
 // --- At run time ---
 
-/** The activity made at content load. Null with target=. */
+/** The activity that loadPassage() stored. Null with target=. */
 export const parsedOf = (props: RuntimeProps) => (props.kids as unknown as PassageKids).parsed;
 
-/** The text of a target block, given its value: none until it has one. */
+/** A target block's value as text. Empty until the block has a value. */
 const textOf = (targetText: unknown) => (typeof targetText === 'string' ? targetText : '');
 
 /**
- * Names the text of a target block, to tell whether a stored answer was made
- * on this text (TextSelectionInput.ts, invariant 6). The platform's FNV-1a, 32
- * bits in hex: synchronous, and the same in every browser and session.
- * Equal texts have equal fingerprints. Two different texts share one with a
- * chance of 1 in 2^32, and then an answer made on one is read on the other.
+ * A short hash of a target block's text. Stored beside an answer, it records
+ * which text the answer was made on. If the learner then edits the text, the
+ * hashes differ and the answer is treated as empty (TextSelectionInput.ts,
+ * invariant 6), since its words may no longer mean what was selected.
+ *
+ * This is the platform's FNV-1a, 32 bits in hex. It is synchronous and gives
+ * the same result in every browser and session. Two different texts get the
+ * same hash with a chance of 1 in 2^32; an answer made on one would then be
+ * read on the other.
  */
 export const fingerprintOf = (targetText: unknown): string => epochOf(textOf(targetText));
 
 /**
- * `parsed`, or with target= the activity of `targetText`, the value of the
- * target block. `pick` and `categories` are the attributes as authored.
+ * The activity, however the passage was given: `parsed` if content load built
+ * one, otherwise (target=) one built now from `targetText`, the target
+ * block's current value. `pick` and `categories` are the attributes as
+ * authored.
  *
- * Built anew at each call: about 1.7 ms for 2,000 words. Whoever needs the
- * same object for the same text keeps it in a useMemo on these arguments.
+ * For target= this builds a new activity at every call: about 1.7 ms for
+ * 2,000 words. It is not cached here. A caller that needs the same object for
+ * the same text wraps the call in useMemo.
  */
 export function activityOf(
   parsed: Activity | null, targetText: unknown, pick: PickRule, categories: string | undefined,
