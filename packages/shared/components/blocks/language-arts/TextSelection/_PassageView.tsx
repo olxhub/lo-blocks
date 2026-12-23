@@ -106,7 +106,7 @@ export interface Part extends TextRange {
  * Something with no text, such as an image, belongs to the gap if it is at the
  * edge of a choice.
  */
-export function overlaps(part: Part, { start, end }: TextRange): boolean {
+export function takes(part: Part, { start, end }: TextRange): boolean {
   if (start < end) return part.start < end && start < part.end;
   return part.choiceIndex === null
     ? part.start <= start && start <= part.end
@@ -133,7 +133,7 @@ export function renderInline(
 }
 
 function renderNode(node: InlineNode, part: Part, render: InlineRenderers): ReactNode {
-  if (!('children' in node) && !overlaps(part, node.display)) return null;
+  if (!('children' in node) && !takes(part, node.display)) return null;
   const content = 'children' in node ? renderInline(node.children, part, render) : null;
   const { start, end } = node.display;
   switch (node.type) {

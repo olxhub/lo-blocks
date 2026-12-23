@@ -18,7 +18,7 @@ import React, { Fragment, type ReactNode } from 'react';
 import type { AnswerRange } from './grading';
 import { categoryOf, selectedRanges, type Marks, type SelectedRange } from './marks';
 import { ChoiceControl } from './_ChoiceControl';
-import { linksIn, overlaps, renderInline, type Link, type Part } from './_PassageView';
+import { linksIn, renderInline, takes, type Link, type Part } from './_PassageView';
 import { NO_CATEGORY, type Block, type Passage, type TextRange } from './types';
 
 /** An answer, and the ranges displayed for it. */
@@ -129,7 +129,7 @@ function buildParts({ text, choices }: Passage, { display, children }: Block): M
       link: (_, linked) => <span className="lo-text-selection__linked">{linked}</span>,
     });
     const endsHere = ({ display: { start, end } }: Link) =>
-      overlaps(part, { start: Math.max(start, end - 1), end });
+      takes(part, { start: Math.max(start, end - 1), end });
     if (content) parts.push({ ...part, content, links: links.filter(endsHere) });
   };
   let at = display.start;
