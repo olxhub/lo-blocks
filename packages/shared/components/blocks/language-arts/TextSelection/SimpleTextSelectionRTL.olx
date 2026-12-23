@@ -1,18 +1,19 @@
 <Vertical id="text_selection_rtl" title="Right-to-left text">
-  <SimpleTextSelection id="text_selection_hebrew" title="פועל"><![CDATA[
-בחרו את הפועל במשפט.
+  <SimpleTextSelection id="text_selection_hebrew" title="איזהו חכם?"><![CDATA[
+בן זומא שואל שאלה ועונה עליה. בחרו את המילים שהן התשובה.
 ---
-הילדה [שואלת] שאלה חדשה.
+בן זומא אומר: איזהו חכם? [הלומד מכל אדם].
 ---
 all: נכון.
-: מה הילדה עושה?
+: חפשו את המילים שאחרי סימן השאלה.
 ]]></SimpleTextSelection>
-  <SimpleTextSelection id="text_selection_arabic" title="الفعل"><![CDATA[
-اختر الفعل في الجملة.
+  <SimpleTextSelection id="text_selection_arabic" title="خير جليس"><![CDATA[
+اختر الكلمة التي يصفها الشاعر بأنها خير جليس.
 ---
-[تسأل] الطالبة سؤالا جديدا.
+أعَزُّ مَكانٍ في الدُّنَى ~~سَرْجُ~~ سابحٍ
+وَخَيرُ جَليسٍ في الزّمانِ [كِتابُ]
 ---
 all: صحيح.
-: ماذا تفعل الطالبة؟
+: ابحث في الشطر الثاني.
 ]]></SimpleTextSelection>
 </Vertical>

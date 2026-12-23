@@ -1,0 +1,10 @@
+<SimpleTextSelection id="text_selection_main_claim" title="The main claim" pick="between-cuts" mode="graded"><![CDATA[
+Select the sentence that states the main claim of this passage.
+
+*From Allan Nairn and Associates, The Reign of ETS: The Corporation That Makes Up Minds (The Ralph Nader Report on the Educational Testing Service), 1980.*
+---
+But in the world of psychometrics, the academic fraternity spawned by the creators of ETS-style aptitude testing, the manner in which ETS presents its tests to consumers is the height of intellectual respectability. § One reviewer in the Mental Measurement Yearbook has called the SAT “highly perfected—possibly reaching the pinnacle of the current state of the art in psychometrics.” § [In the outside world, however, where the psychometrician's claims are taken at face value and used to shape people's minds and lives, ETS' claims about its aptitude tests can perhaps best be described as a specialized variety of fraud.|claim] § {The ETS consumer is a victim of a false representation of a product.}
+---
+all: Yes. The first two sentences give the view inside the profession. "However" introduces the authors' own claim.
+: Two sentences report how others regard the tests. Which sentence says what the authors themselves hold?
+]]></SimpleTextSelection>

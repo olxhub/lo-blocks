@@ -1,0 +1,12 @@
+<SimpleTextSelection id="text_selection_validity" title="What is validated?" pick="between-cuts" mode="graded"><![CDATA[
+Two psychologists set out what it takes to show that a test measures a *construct*: a quality such as reading ability that cannot be observed directly. Select the sentence that says what it is that gets validated.
+
+*From Lee J. Cronbach and Paul E. Meehl, "Construct validity in psychological tests", Psychological Bulletin 52 (1955). The "…" in the middle joins two sections of the paper.*
+---
+For most tests intended to measure constructs, adequate criteria do not exist. § This being the case, many such tests have been left unvalidated, or a finespun network of rationalizations has been offered as if it were validation. § ~~Rationalization is not construct validation.|not~~ § … § In one sense, it is naive to inquire “Is this test valid?” § [One does not validate a test, but only a principle for making inferences.|principle] § {If a test yields many different types of inferences, some of them can be valid and others invalid} …
+---
+all: Yes. This sentence names what is validated.
+: The question "Is this test valid?" is called naive. What do the authors put in its place?
+---
+not: This says what does not count as validation. Which sentence says what validation is applied to?
+]]></SimpleTextSelection>

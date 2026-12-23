@@ -1,19 +1,25 @@
-<SimpleTextSelection id="text_selection_transcript" title="Scaffolding in talk" pick="block" mode="graded"><![CDATA[
-A tutor and a learner are balancing a ruler. Select each turn where the tutor gives support but leaves the thinking to the learner.
+<SimpleTextSelection id="text_selection_transcript" title="Where does the boy go wrong?" pick="block" mode="graded"><![CDATA[
+Socrates has drawn a square with sides of two feet. The boy answers four questions. Select the answer that is wrong.
 ---
-[**Tutor:** What do you notice when you move the coin outwards?|question]
+**SOCRATES:** And how many are twice two feet? count and tell me.
 
-**Learner:** That side goes down. But it's the same coin!
+**BOY:** Four, Socrates.
 
-[**Tutor:** Same coin, different place. What could you change on the other side to test that?|prompt]
+**SOCRATES:** And might there not be another square twice as large as this, and having like this the lines equal?
 
-**Learner:** I could move the other one out too.
+**BOY:** Yes.
 
-~~**Tutor:** Weight times distance has to be equal. Put it at ten centimetres.|told~~
+**SOCRATES:** And of how many feet will that be?
+
+~~**BOY:** Of eight feet.|eight~~
+
+**SOCRATES:** And now try and tell me the length of the line which forms the side of that double square: this is two feet—what will that be?
+
+[**BOY:** Clearly, Socrates, it will be double.|double]
 ---
-all: Both turns direct attention and leave the next step open.
-found=1, errors=0: That is one. There is another.
-: Look for turns that the learner has to answer by thinking or trying something.
+all: Yes. A side twice as long gives a square four times as large.
+: Work out each answer yourself. Which one does not hold?
 ---
-told: The last turn gives the rule and the answer, so there is nothing left to work out.
+eight: Twice four is eight, so this answer is right. The mistake comes later.
+double: Doubling the side gives sixteen square feet, not eight.
 ]]></SimpleTextSelection>
