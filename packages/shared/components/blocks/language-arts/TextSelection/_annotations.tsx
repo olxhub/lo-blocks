@@ -1,22 +1,33 @@
 // packages/shared/components/blocks/language-arts/TextSelection/_annotations.tsx
 //
-// Draws one block of the passage (a paragraph, heading or list item) as React
-// nodes: its text, with the learner's selection, the preview of a drag in
-// progress, and the correct answer when it is shown.
+// Draws the text of a passage with the learner's selection on it.
 //
-// Everything here is a pure function of one `Annotations` object. There are no
-// hooks and no state.
+// A passage is a list of blocks: paragraphs, headings, list items. Rendering
+// it is two separate jobs, and the block is where they meet:
 //
-//   _TextSelectionInput.tsx  builds `Annotations` from state at every render
-//   contentOf(), in this file  turns `Annotations` and a block into React nodes
-//   _PassageView.tsx         wraps those nodes in the block's <p>, <li>, ...
+//   _PassageView.tsx  knows the document: which element each block is (<p>,
+//                     <h2>, <li>), and how list items nest. It knows nothing
+//                     about selections.
+//   this file         knows the selection: what goes inside one block's
+//                     element. It knows nothing about the document around it.
 //
-// The two views draw a block differently:
+// So _PassageView walks the blocks and, for each, asks contentOf() here for
+// the content. That is why everything in this file works on one block.
 //
-//   Mark view  Each choice is a checkbox whose label is the choice's text.
-//              Linked text can be selected like any other, so the link itself
-//              becomes a small arrow after the choice.
-//   Read view  Ordinary text with working links. Selected text is a <mark>.
+// What is drawn inside a block depends on the view. For the paragraph
+// "Learners forget new words quickly.", where each word is a choice and the
+// learner has selected "forget":
+//
+//   Mark view  Each choice is a checkbox whose label is its text:
+//                [Learners] [forget ✓] [new] [words] [quickly].
+//              Linked text can be selected like any other, so a link is
+//              drawn as a small arrow after the choice instead.
+//   Read view  Ordinary text with working links; the selection is a <mark>:
+//                Learners <mark>forget</mark> new words quickly.
+//
+// Everything here is a pure function of one `Annotations` object (below),
+// which _TextSelectionInput.tsx builds from state at every render. There are
+// no hooks and no state.
 //
 // The file is in the order the work happens:
 //
@@ -35,34 +46,87 @@ import {
   NO_CATEGORY, type Block, type ChoiceIndex, type Passage, type TextRange,
 } from './types';
 
-/** An answer in both of its forms: the marks, and the text ranges they cover. */
+// --- What the drawing is given ---
+//
+// The examples below all use one passage, a single paragraph with five
+// choices:
+//
+//   text      "Learners forget new words quickly."
+//   choices   0 "Learners" [0, 8)    1 "forget" [9, 15)   2 "new" [16, 19)
+//             3 "words" [20, 25)     4 "quickly" [26, 33)
+//
+// The spaces and the full stop belong to no choice.
+
+/**
+ * An answer in both of its forms: the marks, and the text ranges they cover.
+ * Marks answer "is choice 3 selected?"; ranges say where to draw.
+ *
+ * With "Learners" selected:
+ *   ranges  [{ from: 0, to: 0, start: 0, end: 8, text: 'Learners', category: '' }]
+ */
 interface Marked {
   marks: Marks;
   ranges: SelectedRange[];
 }
 
-export const markedOf = (passage: Passage, marks: Marks): Marked =>
-  ({ marks, ranges: selectedRanges(passage, marks) });
+/**
+ * One stretch of a block in the Mark view: a choice, or the text between two
+ * choices. `content` is its text already rendered, with bold, images and so on.
+ *
+ * The example paragraph is ten parts: five choices, the four spaces between
+ * them, and the full stop.
+ *   { start: 0, end: 8, choiceIndex: 0, content: 'Learners', links: [] }
+ *   { start: 8, end: 9, choiceIndex: null, content: ' ', links: [] }
+ *   ...
+ *   { start: 33, end: 34, choiceIndex: null, content: '.', links: [] }
+ */
+interface MarkPart extends Part {
+  content: ReactNode;
+  /** Links whose text ends inside this part. Their arrows are drawn after it. */
+  links: Link[];
+}
 
-/** Everything the drawing depends on. The same Annotations always draw the same thing. */
+/** The parts of every block of a passage, built once by markParts(). */
+export type MarkParts = Map<Block, MarkPart[]>;
+
+/**
+ * Everything the drawing depends on. The same Annotations always draw the
+ * same thing.
+ *
+ * Example: "Learners" is selected, and the learner has pressed on "words" and
+ * dragged to "quickly" without releasing yet.
+ *   now.ranges   "Learners"
+ *   next.ranges  "Learners", "words quickly"
+ * The difference between the two is what is drawn as the drag's preview.
+ */
 export interface Annotations {
   passage: Passage;
   /** markParts(passage). Must keep its identity between renders, or every choice re-renders. */
   parts: MarkParts;
-  /** The learner's answer. */
+  /** The learner's stored answer. */
   now: Marked;
   /** The answer if the drag in progress were released now. With no drag, equal to `now`. */
   next: Marked;
-  /** The correct answer's ranges (grading.answerRanges). Empty unless the answer is shown. */
+  /**
+   * The correct answer's ranges (grading.answerRanges), each with a role:
+   * required, optional or decoy. Empty unless the answer is being shown.
+   */
   answer: AnswerRange[];
   /** True in the Mark view, false in the Read view. */
   inMarkView: boolean;
   /** Prefix for the DOM ids of category labels. Unique to this block on the page. */
   id: string;
+  /** Translates an i18n key. */
   t: (key: string, values?: Record<string, unknown>) => string;
-  /** Must keep its identity between renders, or every choice re-renders. */
+  /**
+   * Called when a checkbox is clicked. Must keep its identity between
+   * renders, or every choice re-renders.
+   */
   onToggle: (choiceIndex: ChoiceIndex) => void;
 }
+
+export const markedOf = (passage: Passage, marks: Marks): Marked =>
+  ({ marks, ranges: selectedRanges(passage, marks) });
 
 /**
  * Which highlight colour a category gets: its position in the declared list,
@@ -125,15 +189,6 @@ function readViewContent(annotations: Annotations, block: Block): ReactNode {
 
 // Mark view. The split depends only on the passage, so it is built once per
 // passage (markParts) and not at every render.
-
-interface MarkPart extends Part {
-  content: ReactNode;
-  /** Links whose text ends inside this part. Their arrows are drawn after it. */
-  links: Link[];
-}
-
-/** The parts of every block of a passage. */
-export type MarkParts = Map<Block, MarkPart[]>;
 
 export const markParts = (passage: Passage): MarkParts =>
   new Map(passage.blocks.map(block => [block, buildParts(passage, block)]));
