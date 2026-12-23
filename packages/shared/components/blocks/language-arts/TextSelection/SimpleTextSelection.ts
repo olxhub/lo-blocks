@@ -1,8 +1,22 @@
 // packages/shared/components/blocks/language-arts/TextSelection/SimpleTextSelection.ts
 //
-// Terse form. Expands to CapaProblem > TextSelectionGrader > TextSelectionInput,
-// with ids {id}_problem, {id}_grader and {id}_input. Learner state is stored
-// under those ids, so they must not change.
+// The block definition of SimpleTextSelection: a whole graded problem in one
+// tag, for the common case.
+//
+//   <SimpleTextSelection id="verbs" mode="graded">...</SimpleTextSelection>
+//
+// is, at content load, replaced by the three blocks an author would otherwise
+// write out:
+//
+//   <CapaProblem id="verbs_problem">
+//     <TextSelectionGrader id="verbs_grader">
+//       <TextSelectionInput id="verbs_input">...</TextSelectionInput>
+//     </TextSelectionGrader>
+//   </CapaProblem>
+//
+// This block renders nothing itself and stores nothing. Learner state is
+// stored under the three generated IDs, so the way they are formed must not
+// change.
 
 import { z } from 'zod';
 import { dev } from '@/lib/blocks';
@@ -13,11 +27,15 @@ import * as state from '@/lib/state';
 import { asDefinitionRef, joinDefinitionRef, parseLeafId, splitNs } from '@/lib/types/id-grammar';
 import { loadPassage, passageAttributes } from './authoring';
 
+// The endings of the generated IDs.
 const PROBLEM = parseLeafId('problem');
 const GRADER = parseLeafId('grader');
 const INPUT = parseLeafId('input');
 
-/** Problem attributes for each mode; authored attributes override them. */
+/**
+ * What each value of mode= sets on the generated problem. An attribute the
+ * author writes on this block overrides it.
+ */
 const MODES = {
   immediate: { grade: 'immediate' },
   graded: { grade: 'submit' },
@@ -25,25 +43,32 @@ const MODES = {
 } as const;
 
 /**
- * Passed on to the generated input. Not `src`: the passage is loaded here and
- * handed over as kids. Not `target`: see NO_TARGET.
+ * The attributes copied to the generated input. `src` is not one: this block
+ * loads the passage itself and gives the input the result. Nor is `target`:
+ * see NO_TARGET.
  */
 const INPUT_ATTRIBUTES = ['pick', 'categories', 'readonly'];
 
-// The text of another block has no answer key, so the generated grader could
-// never score it. In the schema, and not left to strict(), for the message.
+// target= is refused. Another block's text has no answer key, so the
+// generated grader could never score it. The schema's strict() would reject
+// the attribute anyway; it is declared here to give a message that says why.
 const NO_TARGET = z.string().optional().refine(
   target => target === undefined,
   'SimpleTextSelection grades against the key in its own passage, and the text of another ' +
   'block has none. To select from another block\'s text, use <TextSelectionInput target="…">.',
 );
 
-/** Attributes for the generated problem. The rest (when, class, …) stay on this block. */
+/**
+ * The attributes copied to the generated problem. Any others the platform
+ * accepts on every block (when, class, …) stay on this block.
+ */
 const problemSchema = {
   ...problemAttributes.omit({ grade: true }).shape,
   submitLabel: z.string().optional().describe('Override the check/submit button label'),
 };
 
+// Runs at content load. Stores the three generated blocks, innermost first,
+// and returns a reference to the problem as this block's only kid.
 const expandingParser = childParser(async function expandTextSelection(ctx: any) {
   const { attributes, definitionKey, storeEntry } = ctx;
   const { ns, path } = splitNs(definitionKey);
@@ -52,6 +77,7 @@ const expandingParser = childParser(async function expandTextSelection(ctx: any)
     .map(leaf => joinDefinitionRef(parent, leaf));
 
   const kids = await loadPassage(ctx);
+  // Of the attributes named, those the author wrote.
   const authored = (names: string[]) => Object.fromEntries(
     names.filter(name => attributes[name] !== undefined).map(name => [name, attributes[name]]));
   const problemValues = {
@@ -80,7 +106,7 @@ const expandingParser = childParser(async function expandTextSelection(ctx: any)
   });
   return [blockReference(problem, ns)];
 });
-// So that the generated problem is served along with this block.
+// Tells the platform to load the generated problem along with this block.
 expandingParser.staticKids = directKidDefinitionKeys;
 expandingParser.childMode = 'text';
 
@@ -89,7 +115,7 @@ const SimpleTextSelection = dev({
   name: 'SimpleTextSelection',
   description: 'Text selection problem in a terse format - expands to CapaProblem+TextSelectionGrader+TextSelectionInput',
   grammars: ['textSelectionpeg'],
-  // Renders only the generated problem.
+  // This block draws nothing of its own; its one kid, the problem, is drawn.
   componentLoader: () => import('@/components/blocks/layout/_Noop').then(m => m.default),
   fields: state.fields([]),
   attributes: z.object({

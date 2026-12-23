@@ -1,7 +1,15 @@
 // packages/shared/components/blocks/language-arts/TextSelection/TextSelectionGrader.ts
 //
-// Grades a TextSelectionInput (child or target=) against the answer key
-// authored in its passage. Scoring is in grading.ts.
+// The block definition of TextSelectionGrader. It grades a TextSelectionInput
+// (its child, or named by target=) against the key that the author bracketed
+// in the passage: [required], {optional}, ~~decoy~~.
+//
+//   <TextSelectionGrader scoring="exact">
+//     <TextSelectionInput>...</TextSelectionInput>
+//   </TextSelectionGrader>
+//
+// The comparison and the scoring rules are in grading.ts. This file turns
+// their result into the platform's correctness, score and message.
 
 import i18n from 'i18next';
 import { z } from 'zod';
@@ -19,7 +27,13 @@ import type { Activity } from './types';
 
 export const fields = state.fields(state.graderFields());
 
-/** `t` translates the keys of this block's i18n files. */
+/**
+ * The grade for an answer. `selections` is the answer as stored or as the
+ * input's value; `t` translates the keys of this block's i18n files.
+ *
+ * Nothing selected is `unsubmitted`, not `incorrect`: the learner has not
+ * answered yet.
+ */
 export function gradeSelections(
   activity: Activity,
   selections: unknown,
@@ -32,9 +46,10 @@ export function gradeSelections(
 
   const message = feedbackFor(activity, stats, t);
   const fraction = scoreOf(stats, scoring, penalty);
-  // HACK: nothing is required, so there is nothing to grade, and the
-  // correctness enum has no value for that. `submitted` would lock the input
-  // until a grade arrives, and `correct` would claim a judgement.
+  // HACK: the key requires nothing, so there is nothing to grade, and the
+  // platform's correctness enum has no value for that. `unsubmitted` is the
+  // least wrong: `submitted` would lock the input waiting for a grade that
+  // never comes, and `correct` would claim a judgement that was not made.
   if (fraction === null) return { correct: correctness.unsubmitted, message };
   // END HACK
 
@@ -45,9 +60,12 @@ export function gradeSelections(
 }
 
 /**
- * `input` is the input's value: its selections, normalized. `inputApi` is its
- * locals. Defaults are here, not in the schema: SimpleTextSelection generates
- * graders without them.
+ * The platform's grader function. `input` is the input's value (its
+ * selections, in canonical form) and `inputApi` is the input's locals.
+ *
+ * The defaults for scoring= and penalty= are applied here and not in the
+ * attribute schema, because the grader that SimpleTextSelection generates has
+ * neither attribute.
  */
 function gradeFromInput(props: RuntimeProps, { input, inputApi }): RawGraderResult {
   const { scoring = 'rightMinusWrong', penalty = 1 } = props;
@@ -59,7 +77,8 @@ function gradeFromInput(props: RuntimeProps, { input, inputApi }): RawGraderResu
     };
   }
   initBlockI18n();
-  // A message is in the language in which it was graded.
+  // The message is stored with the grade, so it stays in the language the
+  // learner was using when it was graded.
   const t = i18n.getFixedT(props.runtime.locale.code, 'blocks/TextSelectionGrader');
   const translate = (key: string, counts: object) => t(key, { ...counts });
   return gradeSelections(inputApi.getActivity(), input, scoring, penalty, translate);
@@ -74,7 +93,8 @@ const TextSelectionGrader = blocks.core({
   componentLoader: () => import('@/components/blocks/grading/_GraderShell').then(m => m.default),
   fields,
   inputSchema: selectionsSchema,
-  // The input marks the answer in the passage itself.
+  // The grader shows no answer of its own: the input marks the answer in the
+  // passage.
   answerDisplayMode: 'custom',
   attributes: z.object({
     scoring: z.enum(SCORING).optional()
