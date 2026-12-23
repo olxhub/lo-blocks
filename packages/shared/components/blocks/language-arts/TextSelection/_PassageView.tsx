@@ -142,9 +142,13 @@ function renderNode(node: InlineNode, part: Part, render: InlineRenderers): Reac
       return render.text({ start: Math.max(start, part.start), end: Math.min(end, part.end) });
     case 'break': return <br />;
     case 'cut': return null;
-    // An image is never selectable itself.
-    // TODO(later): resolve a relative path against the file it was authored
-    // in, as the Image block does.
+    // An image is never selectable itself. Its path is taken from the content
+    // root, whichever file the passage is in.
+    // TODO(later): resolve a relative path, of an image or a link, against the
+    // file it was authored in. Missing: where that file is. For src= it is
+    // known only in authoring.loadPassage(), at content load, which would have
+    // to resolve the path there (the provider's resolveRelativePath) and keep
+    // the result in the tree. A link's href is passed on as written.
     case 'image':
       return <img src={resolveContentPath(node.src)!} alt={node.alt} draggable={false} />;
     case 'emphasis': return content && <em>{content}</em>;
