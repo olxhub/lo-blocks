@@ -61,10 +61,7 @@ export default function TextSelectionInput(props: RuntimeProps) {
   const [storedCategory, setActiveCategory] = useFieldState(props, fields.activeCategory, null);
   const [view, setView] = useFieldState(props, fields.view, 'mark');
   const readOnly = useInputReadOnly(props) || props.readonly;
-  // HACK: the platform takes an input's target= to be its grader. Here it is
-  // the passage, so it is hidden from the lookup.
-  const { showAnswer } = useGraderAnswer({ ...props, target: undefined });
-  // END HACK
+  const { showAnswer } = useGraderAnswer(props);
 
   // --- Derived ---
   const marks = decode(passage, selections);
