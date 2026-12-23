@@ -27,7 +27,6 @@ Dialogue is more than taking turns. § Each person has to be willing to change t
     several lines is one block.
   - `bracketed`: only what the author put in brackets; other text cannot be
     selected
-- `piece`: the smallest thing that can be selected. Only `word` for now.
 - `categories`: names, separated by commas, that the learner can assign to a
   selection. The first is active at the start. A choice has one category at a
   time: selecting it in another replaces the first.

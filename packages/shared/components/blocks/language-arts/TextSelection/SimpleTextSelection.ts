@@ -28,7 +28,7 @@ const MODES = {
  * Passed on to the generated input. Not `src`: the passage is loaded here and
  * handed over as kids.
  */
-const INPUT_ATTRIBUTES = ['piece', 'pick', 'categories', 'target', 'readonly'];
+const INPUT_ATTRIBUTES = ['pick', 'categories', 'target', 'readonly'];
 
 /** Attributes for the generated problem. The rest (when, class, …) stay on this block. */
 const problemSchema = {

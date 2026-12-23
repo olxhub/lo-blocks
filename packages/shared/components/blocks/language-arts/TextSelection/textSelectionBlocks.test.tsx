@@ -190,7 +190,7 @@ Pick.
     const { idMap } = await parseOLX(
       simple('inputs', 'pick="bracketed" categories="verb"'), [toMemoryRef(NAME)], undefined, TEST_NS);
     const [entry] = Object.values((idMap as any)[`${TEST_NS}/inputs_input`]) as any[];
-    expect(entry.attributes).toMatchObject({ piece: 'word', pick: 'bracketed', categories: 'verb' });
+    expect(entry.attributes).toEqual({ id: 'inputs_input', pick: 'bracketed', categories: 'verb' });
   });
 });
 
@@ -279,6 +279,7 @@ describe('authoring errors', () => {
     ['TextSelectionInput', 'categories="claim, claim"'],
     ['TextSelectionInput', 'target="essay" pick="bracketed"'],
     ['TextSelectionInput', 'unit="sentence"'],
+    ['TextSelectionInput', 'piece="word"'],
     ['TextSelectionGrader', 'penalty="-1"'],
     ['TextSelectionGrader', 'scoring="lenient"'],
     ['TextSelectionCountGrader', 'min="3" max="2"'],
