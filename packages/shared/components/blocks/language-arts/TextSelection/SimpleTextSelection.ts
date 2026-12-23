@@ -24,6 +24,8 @@ const MODES = {
   selfcheck: { grade: 'submit', showanswer: 'always' },
 } as const;
 
+const INPUT_ATTRIBUTES = ['piece', 'pick', 'categories', 'target', 'readonly'];
+
 /** Attributes for the generated problem. The rest (when, class, …) stay on this block. */
 const problemOptions = {
   ...problemAttributes.omit({ grade: true }).shape,
@@ -37,14 +39,12 @@ const expandingParser = childParser(async function expandTextSelection(ctx: any)
   const [problem, grader, input] = [PROBLEM, GRADER, INPUT].map(role => joinDefinitionRef(parent, role));
 
   const passage = await loadPassage(ctx);
-  const authored = Object.fromEntries(
-    ['title', ...Object.keys(problemOptions)]
-      .filter(name => attributes[name] !== undefined)
-      .map(name => [name, attributes[name]]));
-  const problemAttrs = { id: problem, ...MODES[attributes.mode], ...authored };
+  const authored = (names: string[]) => Object.fromEntries(
+    names.filter(name => attributes[name] !== undefined).map(name => [name, attributes[name]]));
+  const problemAttrs = { id: problem, ...MODES[attributes.mode], ...authored(['title', ...Object.keys(problemOptions)]) };
 
   storeEntry(input, {
-    id: input, tag: 'TextSelectionInput', attributes: { id: input, unit: attributes.unit }, kids: passage,
+    id: input, tag: 'TextSelectionInput', attributes: { id: input, ...authored(INPUT_ATTRIBUTES) }, kids: passage,
   });
   storeEntry(grader, {
     id: grader,

@@ -1,26 +1,23 @@
 // packages/shared/components/blocks/language-arts/TextSelection/grading.test.ts
 import { describe, expect, it } from 'vitest';
-import { gradeSelection, selectionStats } from './grading';
-import { parseTextSelection } from './model';
-import type { SelectionUnit, TextSelectionModel } from './types';
+import { feedback, score, SCORING, stats } from './grading';
+import { decode, isSelected, setRange, type Marks } from './marks';
+import { activityOf, passageOf, PASSAGES, randomizer } from './testPassages';
+import { gradeCount } from './TextSelectionCountGrader';
+import { gradeSelections } from './TextSelectionGrader';
+import type { Passage } from './types';
 
-function modelOf(body: string, unit: SelectionUnit = 'word'): TextSelectionModel {
-  const { model, diagnostics } = parseTextSelection(`Prompt\n---\n${body}`, { unit });
-  expect(diagnostics).toEqual([]);
-  return model!;
-}
+const NONE: Marks = new Set();
+/** Records for the given words, each at its first occurrence. */
+const words = (list: string) => list.split(' ').filter(Boolean).map(span => ({ span }));
 
-/** Token indices of the given words, each at its first occurrence. */
-const pick = (model: TextSelectionModel, words: string) => words.split(' ').filter(Boolean)
-  .map(word => model.tokens.findIndex(t => model.text.slice(t.start, t.end) === word));
-
-describe('word selections', () => {
-  const model = modelOf([
-    '{The} [old dog|who] slept while a <<cat|cat>> ran past the [barn|where].',
+describe('statistics, score and feedback', () => {
+  const activity = activityOf([
+    '{The} [old dog|who] slept while a ~~cat|cat~~ ran past the [barn|where].',
     '---',
     'all: Both.',
     'found=1, errors=0: One so far.',
-    'incorrect>1: Too many.',
+    'errors>1: Too many.',
     ': Look again.',
     '---',
     'who & where: A noun phrase.',
@@ -34,30 +31,110 @@ describe('word selections', () => {
     ['old dog', 1, 0, 'partiallyCorrect', 0.5, 'One so far. A noun phrase.'],
     ['old', 0, 0, 'incorrect', 0, 'Look again. A noun phrase.'],
     ['The', 0, 0, 'incorrect', 0, 'Look again.'],
-    ['old dog barn slept while', 2, 1, 'partiallyCorrect', 0.5, 'Look again. A noun phrase.'],
-    ['old dog barn slept a', 2, 2, 'incorrect', 0, 'Too many. A noun phrase.'],
+    ['old dog barn slept', 2, 1, 'partiallyCorrect', 0.5, 'Look again. A noun phrase.'],
+    ['old dog barn slept while', 2, 2, 'incorrect', 0, 'Too many. A noun phrase.'],
     ['old dog barn cat', 2, 1, 'partiallyCorrect', 0.5, 'Look again. A noun phrase. Not the cat.'],
-    // A decoy between two wrong words is its own error and splits their run.
-    ['a cat ran', 0, 3, 'incorrect', 0, 'Too many. Not the cat.'],
-  ])('%s', (words, found, errors, correct, score, message) => {
-    const selection = pick(model, words);
-    expect(selectionStats(model, selection)).toMatchObject({ total: 2, found, errors });
-    expect(gradeSelection(model, selection)).toEqual({ correct, score, message });
+  ])('%s', (list, found, errors, correct, points, message) => {
+    expect(stats(activity.passage, decode(activity.passage, words(list)))).toMatchObject({ total: 2, found, errors });
+    expect(gradeSelections(activity, words(list), 'rightMinusWrong', 1)).toEqual({ correct, score: points, message });
   });
 
-  it('is unsubmitted when nothing is selected, or only indices from other content', () => {
-    expect(gradeSelection(model, [])).toEqual({ correct: 'unsubmitted', message: '' });
-    expect(gradeSelection(model, [999])).toEqual({ correct: 'unsubmitted', message: '' });
+  it('is unsubmitted when nothing is selected, or only what is not in the passage', () => {
+    for (const stored of [undefined, [], words('zebra'), [1, 2]]) {
+      expect(gradeSelections(activity, stored, 'rightMinusWrong', 1)).toEqual({ correct: 'unsubmitted', message: '' });
+    }
+  });
+
+  it('counts selected choices, apart from what they are worth', () => {
+    expect(stats(activity.passage, decode(activity.passage, words('The')))).toEqual({
+      selected: 1, total: 2, found: 0, errors: 0, touchedIds: [],
+    });
   });
 });
 
-it('counts adjacent wrong sentences as one error', () => {
-  const model = modelOf('[One is right.] § Two is not. § Three is not. § [Four is right.]', 'sentence');
-  const everything = model.tokens.map((_, i) => i);
-  expect(selectionStats(model, everything)).toMatchObject({ total: 2, found: 2, errors: 1 });
+it('does not grade a passage without required runs, but still gives feedback', () => {
+  const activity = activityOf('Pick any word.\n---\nfound=0: Noted.');
+  expect(score(stats(activity.passage, NONE), 'rightMinusWrong', 1)).toBeNull();
+  expect(gradeSelections(activity, words('any'), 'rightMinusWrong', 1)).toEqual({ correct: 'unsubmitted', message: 'Noted.' });
 });
 
-it('does not grade a passage without required segments, but still gives feedback', () => {
-  const model = modelOf('Pick any word.\n---\nfound=0: Noted.');
-  expect(gradeSelection(model, [1])).toEqual({ correct: 'unsubmitted', message: 'Noted.' });
+it('does not grade continuity', () => {
+  const activity = activityOf('{The patient} [tutor] {beside her} waited.');
+  for (const list of ['tutor', 'The tutor her', 'The patient tutor beside her']) {
+    expect(gradeSelections(activity, words(list), 'rightMinusWrong', 1)).toMatchObject({ correct: 'correct', score: 1 });
+  }
+});
+
+describe('categories', () => {
+  const p = passageOf('[red blue|:claim] [green] plain', 'piece', ['claim', 'evidence']);
+  const statsOf = (...records: [string, string][]) =>
+    stats(p, decode(p, records.map(([span, category]) => ({ span, category }))));
+
+  it('a run with a category is found only in it; one without, in any', () => {
+    expect(statsOf(['red blue', 'claim'], ['green', 'evidence'])).toMatchObject({ found: 2, errors: 0 });
+    expect(statsOf(['red blue', 'evidence'])).toMatchObject({ found: 0, errors: 2 });
+  });
+
+  it('part of a run is an error in the wrong category, and nothing in the right one', () => {
+    expect(statsOf(['red', 'evidence'])).toMatchObject({ found: 0, errors: 1 });
+    expect(statsOf(['red', 'claim'])).toMatchObject({ found: 0, errors: 0 });
+    expect(statsOf(['red', 'claim'], ['blue', 'evidence'])).toMatchObject({ found: 0, errors: 1 });
+  });
+
+  it('a choice stored in both is found, and one error', () => {
+    expect(statsOf(['red blue', 'claim'], ['red', 'evidence'])).toMatchObject({ found: 1, errors: 1 });
+  });
+});
+
+describe('scoring', () => {
+  const s = (found: number, errors: number) => ({ selected: 1, total: 4, found, errors, touchedIds: [] });
+
+  it.each([
+    ['rightMinusWrong', 3, 1, 0.5], ['rightMinusWrong', 1, 3, 0], ['rightMinusWrong', 4, 0, 1],
+    ['exact', 4, 0, 1], ['exact', 4, 1, 0], ['exact', 3, 0, 0],
+    ['weighted', 3, 2, 0.5], ['weighted', 4, 0, 1], ['weighted', 0, 4, 0],
+  ] as const)('%s: found %d, errors %d', (scoring, found, errors, expected) =>
+    expect(score(s(found, errors), scoring, 0.5)).toBe(expected));
+
+  it('no scoring rewards more wrong text (the reviewers\' [a] x y z [b])', () => {
+    const p = passageOf('[a] x y z [b]');
+    const scores = ['a b', 'a b x', 'a b x z', 'a b x y z'].map(list =>
+      score(stats(p, decode(p, words(list))), 'rightMinusWrong', 1));
+    expect(scores).toEqual([1, 0.5, 0, 0]);
+  });
+
+  it.each(PASSAGES)('is between 0 and 1, and never rises with a wrong choice: %s', (_, p: Passage) => {
+    const random = randomizer(3);
+    const value = p.categories[0] ?? '';
+    const wrong = p.choices.flatMap(({ role }, i) => (role === 'neutral' || role === 'decoy' ? [i] : []));
+    for (let n = 0; n < 40; n++) {
+      const marks = p.choices.reduce<Marks>((m, _choice, i) => (random(2) ? setRange(p, m, i, i, value) : m), NONE);
+      for (const scoring of SCORING) {
+        const before = score(stats(p, marks), scoring, 0.3);
+        if (before === null) continue;
+        expect(before).toBeGreaterThanOrEqual(0);
+        expect(before).toBeLessThanOrEqual(1);
+        for (const i of wrong.filter(choice => !isSelected(marks, choice))) {
+          expect(score(stats(p, setRange(p, marks, i, i, value)), scoring, 0.3)).toBeLessThanOrEqual(before);
+        }
+      }
+    }
+  });
+});
+
+it('feedback uses the first rule that holds', () => {
+  const activity = activityOf('[a] [b]\n---\nfound>=1, errors<=0: Some.\nall: All.\n---\n');
+  expect(feedback(activity, stats(activity.passage, decode(activity.passage, words('a b'))))).toBe('Some.');
+});
+
+describe('count grader', () => {
+  it.each([
+    [0, 1, 1, 'unsubmitted', ''],
+    [1, 1, 1, 'correct', ''],
+    [2, 1, 1, 'invalid', 'Select exactly 1. You have selected 2.'],
+    [3, 5, undefined, 'invalid', 'Select at least 5. You have selected 3.'],
+    [4, 1, 3, 'invalid', 'Select at most 3. You have selected 4.'],
+    [9, undefined, undefined, 'correct', ''],
+  ])('%s selected, min %s, max %s', (selected, min, max, correct, message) =>
+    expect(gradeCount(selected, min, max)).toEqual({ correct, message }));
 });

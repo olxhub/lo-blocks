@@ -1,52 +1,67 @@
 // packages/shared/components/blocks/language-arts/TextSelection/grading.ts
 //
-// PROVISIONAL scoring. The model has never been designed properly; it lives
-// here alone so that it can be replaced without touching the blocks.
+// Prototype scoring, to be revisited once usage shows what is wanted.
 //
-// Correctness, score and feedback all come from one SelectionStats, so that
-// what the learner reads cannot contradict how they were graded.
+// Score and feedback both come from one Stats, so that what the learner reads
+// cannot contradict how they were graded.
+//
+// Later, as other graders: every choice needs one label; evidence that counts
+// only if another answer is right; distance from a target range.
 
-import { correctness } from '@/lib/grading/correctness';
-import type { RawGraderResult } from '@/lib/grading/model';
-import { canonicalizeSelection, unitTokens } from './selection';
-import type { Condition, TextSelectionModel } from './types';
+import { count, isSelected, type Marks } from './marks';
+import type { Activity, Condition, KeyRun, Passage, Run } from './types';
 
-export interface SelectionStats {
-  empty: boolean;
-  /** Required segments. */
+export const SCORING = ['rightMinusWrong', 'exact', 'weighted'] as const;
+export type Scoring = typeof SCORING[number];
+
+export interface Stats {
+  /** Selected choices. */
+  selected: number;
+  /** Required runs. */
   total: number;
-  /** Required segments selected in full. A partly selected one is not an error either. */
+  /** Required runs selected in full, in their category if they have one. */
   found: number;
-  /** Decoys touched, plus runs of adjacent wrong units: a wrong phrase is one mistake. */
+  /** Wrong choices selected. Each counts once, so more wrong text never helps. */
   errors: number;
-  /** Labels of the segments touched. */
-  labels: Set<string>;
+  /** IDs of the runs of which any part is selected. */
+  touchedIds: string[];
 }
 
-export function selectionStats(model: TextSelectionModel, selection: readonly number[]): SelectionStats {
-  const selected = new Set(canonicalizeSelection(model, selection));
-  const isSelected = (token: number) => selected.has(token);
-  const inSegment = new Set(model.segments.flatMap(segment => segment.tokens));
-
-  const required = model.segments.filter(segment => segment.role === 'required');
-  const touched = model.segments.filter(segment => segment.tokens.some(isSelected));
-
-  let wrongRuns = 0;
-  let inRun = false;
-  for (let unit = 0; unit < model.units.length; unit++) {
-    const tokens = unitTokens(model, unit);
-    const wrong = tokens.some(isSelected) && !tokens.some(token => inSegment.has(token));
-    if (wrong && !inRun) wrongRuns++;
-    inRun = wrong;
-  }
-
-  return {
-    empty: selected.size === 0,
-    total: required.length,
-    found: required.filter(segment => segment.tokens.every(isSelected)).length,
-    errors: touched.filter(segment => segment.role === 'decoy').length + wrongRuns,
-    labels: new Set(touched.flatMap(segment => segment.label ?? [])),
+export function stats(passage: Passage, marks: Marks): Stats {
+  const required = passage.key.filter(run => run.role === 'required');
+  const isFound = (run: KeyRun) =>
+    choicesOf(passage, run).every(choice => isSelected(marks, choice, run.category));
+  const isWrong = (choice: number) => {
+    const { role } = passage.choices[choice];
+    if (role !== 'required') return role !== 'optional';
+    // Validation allows a choice only one required category.
+    const wanted = required.find(run => run.category && meet(run, passage.choices[choice]))?.category;
+    return wanted !== undefined && passage.categories.some(category =>
+      category !== wanted && isSelected(marks, choice, category));
   };
+  return {
+    selected: count(marks),
+    total: required.length,
+    found: required.filter(isFound).length,
+    errors: passage.choices.filter((_, choice) => isSelected(marks, choice) && isWrong(choice)).length,
+    touchedIds: passage.key.flatMap(run =>
+      (run.id && choicesOf(passage, run).some(choice => isSelected(marks, choice)) ? [run.id] : [])),
+  };
+}
+
+const meet = (a: Run, b: Run) => a.first <= b.last && b.first <= a.last;
+
+const choicesOf = ({ choices }: Passage, run: Run) =>
+  choices.flatMap((choice, i) => (meet(choice, run) ? [i] : []));
+
+/** Between 0 and 1. Null: nothing is required, so there is nothing to grade. */
+export function score({ total, found, errors }: Stats, scoring: Scoring, penalty: number): number | null {
+  if (total === 0) return null;
+  switch (scoring) {
+    case 'rightMinusWrong': return Math.max(found - errors, 0) / total;
+    case 'exact': return found === total && errors === 0 ? 1 : 0;
+    case 'weighted': return Math.max(0, (found - penalty * errors) / total);
+  }
 }
 
 const COMPARE = {
@@ -57,32 +72,14 @@ const COMPARE = {
   '=': (a: number, b: number) => a === b,
 };
 
-function holds(condition: Condition, { total, found, errors }: SelectionStats): boolean {
+function holds(condition: Condition, { total, found, errors }: Stats): boolean {
   if (condition.type === 'all') return found === total && errors === 0;
-  // `incorrect` is a synonym of `errors`.
-  const actual = condition.variable === 'found' ? found : errors;
-  return COMPARE[condition.operator](actual, condition.value);
+  return COMPARE[condition.operator](condition.variable === 'found' ? found : errors, condition.value);
 }
 
-/** The first scoring rule that matches, then feedback for each label touched. */
-function feedback(model: TextSelectionModel, stats: SelectionStats): string {
-  const rule = model.scoring.find(({ conditions }) => conditions.every(c => holds(c, stats)));
-  const targeted = model.targetedFeedback.filter(({ labels }) => labels.some(label => stats.labels.has(label)));
-  return [rule, ...targeted].map(entry => entry?.feedback).filter(Boolean).join(' ');
-}
-
-export function gradeSelection(model: TextSelectionModel, selection: readonly number[]): RawGraderResult {
-  const stats = selectionStats(model, selection);
-  if (stats.empty) return { correct: correctness.unsubmitted, message: '' };
-
-  const message = feedback(model, stats);
-  // No answer key: nothing to judge. The enum has no "ungraded", and
-  // `submitted` would lock the input awaiting a grade that never comes.
-  if (stats.total === 0) return { correct: correctness.unsubmitted, message };
-
-  const score = Math.min(1, Math.max(0, (stats.found - stats.errors) / stats.total));
-  const correct = score === 1 ? correctness.correct
-    : score > 0 ? correctness.partiallyCorrect
-    : correctness.incorrect;
-  return { correct, score, message };
+/** The first scoring rule that holds, then feedback for each ID touched. */
+export function feedback({ rules, feedback: byId }: Activity, s: Stats): string {
+  const rule = rules.find(({ conditions }) => conditions.every(condition => holds(condition, s)));
+  const touched = byId.filter(({ ids }) => ids.some(id => s.touchedIds.includes(id)));
+  return [rule?.feedback, ...touched.map(entry => entry.text)].filter(Boolean).join(' ');
 }

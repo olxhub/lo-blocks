@@ -1,24 +1,39 @@
 // packages/shared/components/blocks/language-arts/TextSelection/authoring.ts
 //
-// OLX element -> model, at content load. TextSelectionInput and
-// SimpleTextSelection share this; the result is stored as the input's kids, so
-// the renderer and the grader read one parse.
+// OLX element -> activity, at content load. TextSelectionInput and
+// SimpleTextSelection share this. The activity is stored as the input's kids,
+// so the renderer and the graders read one parse.
+//
+// With target= the passage is another block's text, which is known only at run
+// time: activityOf() gives the activity in either case.
 
 import { z } from 'zod';
-import { src } from '@/lib/blocks/attributeSchemas';
+import { src, z_olx_boolean, z_stateRef } from '@/lib/blocks/attributeSchemas';
 import { extractTextFromXmlNodes, loadExternalSource } from '@/lib/content/parsers';
+import type { RuntimeProps } from '@/lib/types';
 import type { OLXLoadingError } from '@/lib/types/errors';
-import { parseTextSelection } from './model';
-import type { Diagnostic, SelectionUnit, TextSelectionModel } from './types';
+import { buildActivity, parse } from './passage';
+import type { Activity, Diagnostic, PassageOptions } from './types';
 
 const removed = z.never({
-  invalid_type_error: 'no longer exists. Use unit="sentence", and mark sentence boundaries with "§" (it is never displayed).',
-}).optional().describe('Removed: use unit="sentence"');
+  invalid_type_error: 'no longer exists. Use pick="between-cuts", and cut the text with "§" (it is never displayed).',
+}).optional().describe('Removed: use pick="between-cuts"');
 
+const namesIn = (list?: string) => list?.split(',').map(name => name.trim()) ?? [];
+
+/** The attributes of TextSelectionInput. */
 export const passageAttributes = {
   ...src,
-  unit: z.enum(['word', 'sentence', 'paragraph']).default('word')
-    .describe('What one click selects: a word, a sentence (ends at § or a line break), or a paragraph'),
+  piece: z.enum(['word']).default('word').describe('The smallest thing that can be selected'),
+  pick: z.enum(['piece', 'between-cuts', 'block', 'bracketed']).default('piece')
+    .describe('What one click selects: a piece, a stretch between cuts (§ or a line break), a block such as a paragraph or list item, or only what the author bracketed'),
+  categories: z.string().optional()
+    .refine(list => namesIn(list).every(name => /^[\p{L}\p{M}\p{N}_-]+$/u.test(name)),
+      'must be names of letters, digits, "-" and "_", separated by commas.')
+    .refine(list => new Set(namesIn(list)).size === namesIn(list).length, 'must not repeat a name.')
+    .describe('Comma-separated categories that the learner can assign. The first is active initially'),
+  target: z_stateRef.optional().describe('ID of a block whose text is the passage, in place of src or inline text'),
+  readonly: z_olx_boolean.optional().describe('Show the selection without letting the learner change it'),
   separatorRegexp: removed,
   separatorHidden: removed,
 };
@@ -26,8 +41,12 @@ export const passageAttributes = {
 /** What a TextSelectionInput entry holds as `kids`. */
 export interface PassageKids {
   type: 'parsed';
-  parsed: TextSelectionModel;
+  /** Null with target=. */
+  parsed: Activity | null;
 }
+
+const optionsOf = ({ piece, pick, categories }: Record<string, any>): PassageOptions =>
+  ({ piece, pick, categories: namesIn(categories) });
 
 function describe({ message, source: at }: Diagnostic, source: string): string {
   const lineStart = source.lastIndexOf('\n', at.start - 1) + 1;
@@ -48,16 +67,25 @@ export async function loadPassage(ctx: any): Promise<PassageKids> {
   const name = `<${tag} id="${definitionKey}">`;
 
   let source = extractTextFromXmlNodes(rawKids, { preserveWhitespace: true }) as string;
+  const origins = [attributes.src && 'src=', attributes.target && 'target=', source.trim() && 'a passage of its own'].filter(Boolean);
+  if (origins.length > 1) throw new Error(`${name} has ${origins.join(' and ')}. Use only one.`);
+  if (attributes.target) {
+    if (attributes.pick === 'bracketed') {
+      throw new Error(`${name} has target= and pick="bracketed", but another block's text has no brackets.`);
+    }
+    return { type: 'parsed', parsed: null };
+  }
   if (attributes.src) {
-    if (source.trim()) throw new Error(`${name} has both src= and a passage of its own. Use one or the other.`);
     const loaded = await loadExternalSource({ src: attributes.src, provider, source: olxFile, parseDeps });
     source = loaded.text;
     parseDeps.push(loaded.dep);
   }
 
-  const { model, diagnostics } = parseTextSelection(source, { unit: attributes.unit as SelectionUnit });
+  const { tree, diagnostics: syntax } = parse(source);
+  const { activity, diagnostics: model } = buildActivity(tree, optionsOf(attributes));
+  const diagnostics = [...syntax, ...model];
   const report = `${name}\n${diagnostics.map(d => describe(d, source)).join('\n')}`;
-  if (!model) throw new Error(report);
+  if (!activity || diagnostics.some(d => d.severity === 'error')) throw new Error(report);
   if (diagnostics.length) {
     errors.push({
       type: 'parse_error',
@@ -66,5 +94,29 @@ export async function loadPassage(ctx: any): Promise<PassageKids> {
       location: { provenance: [olxFile, ...parseDeps] },
     } satisfies OLXLoadingError);
   }
-  return { type: 'parsed', parsed: model };
+  return { type: 'parsed', parsed: activity };
+}
+
+// --- At run time ---
+
+// Bounded, as a learner's text is a new passage at every keystroke.
+const MEMO_SIZE = 20;
+const ofText = new Map<string, Activity>();
+
+/** The same object for the same text, so that whatever is derived can be memoized on it. */
+function activityOfText(text: string, options: PassageOptions): Activity {
+  const id = JSON.stringify([text, options]);
+  const known = ofText.get(id);
+  if (known) return known;
+  // Never null: plain text has no key, and loadPassage refuses pick="bracketed".
+  const activity = buildActivity(text, options).activity!;
+  if (ofText.size >= MEMO_SIZE) ofText.delete(ofText.keys().next().value!);
+  ofText.set(id, activity);
+  return activity;
+}
+
+/** `targetText` is the value of the target= block, if there is one. */
+export function activityOf(props: RuntimeProps, targetText: unknown): Activity {
+  return (props.kids as unknown as PassageKids).parsed
+    ?? activityOfText(typeof targetText === 'string' ? targetText : '', optionsOf(props));
 }
