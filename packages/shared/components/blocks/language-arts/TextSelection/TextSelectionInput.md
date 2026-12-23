@@ -1,74 +1,232 @@
 # TextSelectionInput
 
-A passage in which learners select words, phrases, sentences or paragraphs,
-optionally in categories. Alone, it collects a selection for use elsewhere. It
-can be graded by a TextSelectionGrader or a TextSelectionCountGrader. The source
-format is described in SimpleTextSelection.
+A passage in which the learner selects words, phrases, sentences or
+paragraphs, optionally sorting them into categories. Alone, it grades
+nothing: it collects a selection that the rest of the page can use.
 
 ```olx:playground
-<Vertical id="collect">
-  <TextSelectionInput id="ideas" pick="between-cuts"><![CDATA[
-Select what you would like to discuss.
+<Vertical id="tsi_collect">
+  <TextSelectionInput id="tsi_ideas" pick="between-cuts"><![CDATA[
+Dewey argues that explaining something to another person changes the one who explains. Select the sentences you would like to discuss in class.
 ---
-Dialogue is more than taking turns. § Each person has to be willing to change their mind.
+Try the experiment of communicating, with fullness and accuracy, some experience to another, especially if it be somewhat complicated, and you will find your own attitude toward your experience changing; otherwise you resort to expletives and ejaculations. § The experience has to be formulated in order to be communicated. § To formulate requires getting outside of it, seeing it as another would see it, considering what points of contact it has with the life of another so that it may be got into such form that he can appreciate its meaning. § Except in dealing with commonplaces and catch phrases one has to assimilate, imaginatively, something of another's experience in order to tell him intelligently of one's own experience. § All communication is like art.
 ]]></TextSelectionInput>
-  <Markdown>You chose: {{@ideas.selectedSegments.join(' / ')}}</Markdown>
+  <Markdown>
+**To discuss:**
+
+{{@tsi_ideas.selectedSegments.join(' / ')}}
+  </Markdown>
 </Vertical>
 ```
 
-## Attributes
+The source has a prompt, a line of `---`, and the passage. `§` cuts the
+passage into the stretches that one click selects, and is not shown. The line
+under the passage repeats what the learner chose.
+
+For a task with a right answer, use SimpleTextSelection: its page explains the
+terms used here (passage, choice, key, category), walks through graded tasks,
+and has the full source format. This page covers what the input does without
+a key, and how selecting works. Passages are from Dewey's *Democracy and
+Education* (1916) and William James's *Talks to Teachers on Psychology*
+(1899), as published by Project Gutenberg.
+
+## Selecting with no right answer
+
+"Highlight the thesis" can be a graded question or a reading task. The learner
+does the same thing in both; only the first has a key. Many good prompts have
+none:
+
+- Which part do you consider most important?
+- Which sentence would you most like to discuss?
+- Which sentence did you not understand?
+
+**Why it teaches.** The learner has to choose, and a choice needs a reason. A
+selection is also a small, definite answer that a class can compare: who chose
+which sentence, and why.
+
+**What you decide.**
+
+- *What one click selects.* For prompts about meaning, cut the passage into
+  sentences with `§` and set `pick="between-cuts"`. Words are rarely the right
+  size for an opinion.
+- *How many.* The prompt can say "one" or "two". To hold the learner to it,
+  wrap the input in a TextSelectionCountGrader.
+- *What happens to the selection.* Shown back, written about, or kept for a
+  later page. The next two tasks do this.
+
+The block does not show what the rest of the class selected.
+
+## Select, then write
+
+A selection can be the first step of a piece of writing. The learner commits
+to a sentence, here the one they found hardest, and then has something
+specific to write about. This avoids
+the blank page, and it ties the writing to the text.
+
+```olx:playground
+<Vertical id="tsi_then_write" title="Select, then write">
+  <TextSelectionInput id="tsi_unclear" pick="between-cuts"><![CDATA[
+William James argues that almost everything we do is habit. Select the one sentence you find hardest to follow.
+---
+Ninety-nine hundredths or, possibly, nine hundred and ninety-nine thousandths of our activity is purely automatic and habitual, from our rising in the morning to our lying down each night. § Our dressing and undressing, our eating and drinking, our greetings and partings, our hat-raisings and giving way for ladies to precede, nay, even most of the forms of our common speech, are things of a type so fixed by repetition as almost to be classed as reflex actions. § To each sort of impression we have an automatic, ready-made response. § My very words to you now are an example of what I mean; for having already lectured upon habit and printed a chapter about it in a book, and read the latter when in print, I find my tongue inevitably falling into its old phrases and repeating almost literally what I said before.
+]]></TextSelectionInput>
+  <Markdown>
+You chose:
+
+> {{@tsi_unclear.selectedSegments.join(' ')}}
+
+In two or three sentences: what is unclear to you in it?
+  </Markdown>
+  <TextArea id="tsi_unclear_reason" rows="4" />
+</Vertical>
+```
+
+`@tsi_unclear.selectedSegments` is the selected text, as a list. Any block that
+reads values can use it: a Markdown block as here, or the prompt of an LLM
+that responds to the learner's reason.
+
+To show the same passage again on a later page, with the selection in place
+and no way to change it, write `<Use ref="tsi_unclear" readonly="true" />`.
+
+The block has no field for a typed reason attached to each selection. A
+TextArea beside it, as here, serves for one reason about the whole answer.
+
+## Selecting from the learner's own writing
+
+With `target`, the passage is the text of another block, usually a TextArea
+the learner has just written in. The learner rereads the draft and marks its
+parts: the claim, the evidence, the sentence a reader would want more about.
+
+```olx:playground
+<Vertical id="tsi_own_text">
+  <Markdown>Should homework be graded? Answer in three or four sentences, **one sentence per line**.</Markdown>
+  <TextArea id="tsi_draft" rows="5" />
+  <Markdown>Now read what you wrote. Mark the sentence that states your claim, and each sentence that gives evidence for it.</Markdown>
+  <TextSelectionInput id="tsi_review" target="tsi_draft" categories="claim, evidence" pick="between-cuts" />
+</Vertical>
+```
+
+**Why it teaches.** A writer who cannot find the claim in their own paragraph
+has learned something about the paragraph. Marking makes the learner read the
+draft as a reader would.
+
+**What you decide, and what to know.**
+
+- *The unit.* The block does not detect sentences, and the learner's text has
+  no `§`: there, `§` is an ordinary character. With `pick="between-cuts"` each
+  line is a choice, so ask for one sentence per line. `pick="block"` selects
+  paragraphs separated by blank lines. `pick="piece"` selects words.
+- *No key, no grade.* The text is not known in advance, so nothing can be
+  marked right or wrong, and `pick="bracketed"` is not available. A
+  TextSelectionCountGrader can still check that something was marked.
+- *No prompt.* With `target` the input has no source of its own. Put the
+  instructions in a Markdown block.
+- *Editing clears the selection.* A selection holds only for exactly the text
+  it was made on. If the learner changes the draft, even by a comma, nothing
+  is selected any more, and they mark it again. Tell learners to finish
+  writing first. If the text returns to exactly what it was, for example by
+  undoing the edit, the selection returns too.
+
+## A formatted passage
+
+A passage can be an article, with headings, lists, quotations, links and
+images. Open the *TextSelectionInputArticle* example on this page to see one.
+With `pick="between-cuts"`, each heading, list item and line is a choice
+without any `§`; cuts are needed only inside a paragraph.
+
+Above the passage the learner can switch between two views. *Mark* is for
+selecting. *Read* shows the passage as plain text, for reading or copying,
+with the selections highlighted.
+
+## How selecting works
+
+- **Mouse**: click to select or deselect. Drag to do so for a range: the
+  range is selected if the drag began on unselected text, and otherwise
+  deselected.
+- **Touch or pen**: tap. Dragging does not select.
+- **Keyboard and screen reader**: each choice is a checkbox, named by its
+  text. Tab moves and Space toggles. A link before the passage skips it. In a
+  long passage with `pick="piece"`, every word is a tab stop, so prefer larger
+  choices where the task allows.
+- **Categories**: choose one above the passage, then select. "Your
+  selections", below it, lists what is selected, to change its category or
+  remove it.
+
+A read-only passage looks like the *Read* view. So does one with its answer
+shown, which also underlines the answer and names what was optional ("also
+fine") and what was a decoy ("not this").
+
+This has not been tested with screen readers yet.
+
+## Not supported yet
+
+Dragging by touch or with a pen, selecting a range from the keyboard,
+automatic sentence detection, a free selection that ignores the choices,
+pieces smaller than a word, punctuation as an answer, the same text in two
+categories, a typed note per selection, a class view of what was selected,
+and tables or code in a passage.
+
+---
+
+## Reference
+
+### Attributes
 
 - `pick`: what one click selects
   - `piece` (default): a word
   - `between-cuts`: a stretch between cuts. `§` is a cut, and so is the end of
     a line or block, so a passage typed one item per line needs no `§`.
-    Sentences are not detected automatically.
-  - `block`: a paragraph, heading or list item. A speaker's turn typed as
-    several lines is one block.
+  - `block`: a paragraph, heading, list item or quotation. A speaker's turn
+    typed as several lines is one block.
   - `bracketed`: only what the author put in brackets; other text cannot be
     selected
 - `categories`: names, separated by commas, that the learner can assign to a
   selection. The first is active at the start. A choice has one category at a
   time: selecting it in another replaces the first.
 - `src`: a file with the source, in place of inline text
-- `target`: ID of another block, such as a TextArea, whose text is the passage.
-  It has no prompt and no answer key, and nothing in it is markup. A selection
-  holds only for the text it was made on: see "Changing a passage".
-- `readonly`: show the selection, but do not let the learner change it. With
-  `<Use ref="ideas" readonly="true" />`, a later page can show what was chosen.
+- `target`: ID of another block, such as a TextArea, whose text is the
+  passage. It has no prompt and no key, and nothing in it is markup.
+- `readonly`: show the selection, but do not let the learner change it
 
-## Values
+Use one of inline source, `src` and `target`.
+
+### Source
+
+The four sections described in SimpleTextSelection: prompt, passage, scoring
+rules, properties by ID. Only the first two are needed here. Brackets, scoring
+rules and feedback matter once the input is inside a TextSelectionGrader.
+
+### Values
 
 - `@id.selectedSegments`: the selected text as a list of strings. With
   `pick="piece"`, neighbouring words on a line form one string.
 - `@id.value`: the selection as it is stored, for example
-  `[{ "span": "sky blue", "category": "claim" }]`. `category` is present only if
-  there are `categories`.
+  `[{ "span": "sky blue", "category": "claim" }]`. `category` is present only
+  if there are `categories`.
 
-A `span` is an address, not a quotation or a range. `went` is the first "went" and
-`went.1` the second; `sky blue` runs from the first "sky" to the first "blue";
-`#verb` is what the author marked as `[…|verb]`.
+A `span` is an address, not a quotation or a range. `went` is the first
+"went" and `went.1` the second; `sky blue` runs from the first "sky" to the
+first "blue"; `#verb` is what the author marked as `[…|verb]`.
 
-## Changing a passage
+### Changing a passage
 
-A stored selection whose words are gone is ignored. After other changes, it may
-refer to a different occurrence of the same word. Give an ID to text that has to
-keep its answers: `[went|verb]` can be reworded freely. This protects a selection
-of exactly that text.
+A stored selection whose words are gone is ignored. After other changes, it
+may refer to a different occurrence of the same word. Give an ID to text that
+has to keep its answers: `[went|verb]` can be reworded freely. This protects a
+selection of exactly that text.
 
 That is for a passage that the author changes. With `target`, the learner
 changes it, and a selection is valid only for exactly the text it was made on.
-After any edit of that text, however small, nothing is selected: not in the
-passage, not in `@id.value` or `@id.selectedSegments`, and not for a grader.
-The learner selects again. This is intended, because the same address could
-otherwise land on a different word without anyone noticing.
+After any edit of that text, nothing is selected: not in the passage, not in
+`@id.value` or `@id.selectedSegments`, and not for a grader. This is intended,
+because the same address could otherwise land on a different word without
+anyone noticing.
 
 The old selection stays stored, with a fingerprint of the text it was made on
-(a short hash). If the text becomes exactly that text again, for example by
-undoing the edit, the fingerprints are equal and the selection is back. This
-is intended too. A new selection replaces both.
+(a short hash). If the text becomes exactly that text again, the fingerprints
+are equal and the selection is back. A new selection replaces both.
 
-## Events
+### Events
 
 Each is a write of one field of the input, with the whole new value.
 
@@ -76,34 +234,16 @@ Each is a write of one field of the input, with the whole new value.
 |---|---|
 | `UPDATE_SELECTIONS` | The answer changed |
 | `UPDATE_TARGET_TEXT_FINGERPRINT` | With `target` only, just after an `UPDATE_SELECTIONS` that is the first on this text: its fingerprint. Later answers on the same text do not repeat it |
-| `UPDATE_GESTURE_ANCHOR` | A pointer was pressed on a choice (its address), and released (null) |
+| `UPDATE_GESTURE_ANCHOR` | A mouse button was pressed on a choice (its address), and released (null) |
 | `UPDATE_ACTIVE_CATEGORY` | A category was chosen for new selections |
 | `UPDATE_VIEW` | *Read* or *Mark* was chosen |
 
 Editing the target's text writes nothing here: whether the stored answer
-still holds is worked out from these events and the target's own.
+still holds is worked out from these events and the target's own. The path of
+a drag is not logged, only where it began and the answer it produced.
 
-## Selecting
+### Related blocks
 
-- **Mouse**: click to select or deselect. Drag to do so for a range: it is
-  selected if it began on unselected text, and otherwise deselected.
-- **Touch or pen**: tap. Dragging does not select.
-- **Keyboard and screen reader**: each choice is a checkbox, named by its text.
-  Tab moves and Space toggles. A link before the passage skips it. In a long
-  passage with `pick="piece"`, every word is a tab stop, so prefer larger choices
-  where the task allows.
-- **Categories**: choose one above the passage, then select. "Your selections",
-  below it, lists what is selected, to change its category or remove it.
-
-*Read* shows the passage as plain text, for reading or copying, with the
-selections highlighted. A read-only passage looks the same. So does one with
-its answer shown, which also underlines the answer, and names what was
-optional ("also fine") and what was a decoy ("not this").
-
-This has not been tested with screen readers yet.
-
-## Not supported yet
-
-Dragging by touch or with a pen, selecting a range from the keyboard, automatic sentence
-detection, pieces smaller than a word, punctuation as an answer, and tables or
-code in a passage.
+- **SimpleTextSelection**: a graded problem in one tag, and the source format
+- **TextSelectionGrader**: grades the selection against the key in the passage
+- **TextSelectionCountGrader**: checks only how many choices were selected

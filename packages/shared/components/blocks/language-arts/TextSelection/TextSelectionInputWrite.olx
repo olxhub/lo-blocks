@@ -1,0 +1,15 @@
+<Vertical id="text_selection_then_write" title="Select, then write">
+  <TextSelectionInput id="text_selection_unclear" pick="between-cuts"><![CDATA[
+William James argues that almost everything we do is habit. Select the one sentence you find hardest to follow.
+---
+Ninety-nine hundredths or, possibly, nine hundred and ninety-nine thousandths of our activity is purely automatic and habitual, from our rising in the morning to our lying down each night. § Our dressing and undressing, our eating and drinking, our greetings and partings, our hat-raisings and giving way for ladies to precede, nay, even most of the forms of our common speech, are things of a type so fixed by repetition as almost to be classed as reflex actions. § To each sort of impression we have an automatic, ready-made response. § My very words to you now are an example of what I mean; for having already lectured upon habit and printed a chapter about it in a book, and read the latter when in print, I find my tongue inevitably falling into its old phrases and repeating almost literally what I said before.
+]]></TextSelectionInput>
+  <Markdown>
+You chose:
+
+> {{@text_selection_unclear.selectedSegments.join(' ')}}
+
+In two or three sentences: what is unclear to you in it?
+  </Markdown>
+  <TextArea id="text_selection_unclear_reason" rows="4" />
+</Vertical>

@@ -1,6 +1,6 @@
 <Vertical id="text_selection_own_text" title="Reviewing your own text">
-  <Markdown>In two or three sentences, one per line: what helped you learn something difficult?</Markdown>
-  <TextArea id="text_selection_reflection" rows="4" />
-  <Markdown>Now select the sentence that a reader would most want to hear more about.</Markdown>
-  <TextSelectionInput id="text_selection_review" target="text_selection_reflection" pick="between-cuts" />
+  <Markdown>Should homework be graded? Answer in three or four sentences, **one sentence per line**.</Markdown>
+  <TextArea id="text_selection_draft" rows="5" />
+  <Markdown>Now read what you wrote. Mark the sentence that states your claim, and each sentence that gives evidence for it.</Markdown>
+  <TextSelectionInput id="text_selection_review" target="text_selection_draft" categories="claim, evidence" pick="between-cuts" />
 </Vertical>

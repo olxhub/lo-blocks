@@ -1,21 +1,22 @@
 <TextSelectionInput id="text_selection_article" pick="between-cuts"><![CDATA[
-Select the two or three sentences that carry the main argument.
+Select the two or three sentences you would quote to explain Franklin's method to a colleague.
 ---
-# Fading support
+# How Franklin taught himself to write
 
-*A short summary*
+*A summary, with his own words quoted from the [Autobiography](https://www.gutenberg.org/ebooks/20203)*
 
-Support for a learner, or [scaffolding](https://en.wikipedia.org/wiki/Instructional_scaffolding), is meant to be temporary. § It lets them take part in something they could not yet do alone. § If it never fades, they may learn to depend on it.
+As an apprentice printer, Franklin was told that his writing lacked elegance. § He had no teacher, so he built an exercise from a book of essays he admired.
 
-## What fading looks like
+## The exercise
 
-1. The tutor does the hard part while the learner watches.
-2. They do it together.
-3. The learner does it, and the tutor only **asks questions**.
+1. Read an essay and note a short hint for each sentence.
+2. Put the hints away for a few days.
+3. Write the essay again from the hints alone, **without the book**.
+4. Compare the result with the original and correct the faults.
 
-> I knew it was working when they stopped looking at me.
+> Then I compared my *Spectator* with the original, discovered some of my faults, and corrected them.
 
-## A caution
+## Why it worked
 
-Fading on a fixed schedule misses the point. § The signal to step back is what the learner *can now do*.
+The original gave him an answer to check against. § He found the faults himself, and so knew what to practise next.
 ]]></TextSelectionInput>

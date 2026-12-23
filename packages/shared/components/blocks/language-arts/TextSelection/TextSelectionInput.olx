@@ -1,8 +1,8 @@
-<Vertical id="text_selection_collect" title="Collecting passages">
+<Vertical id="text_selection_collect" title="Collecting sentences">
   <TextSelectionInput id="text_selection_ideas" pick="between-cuts"><![CDATA[
-Select the sentences you would like to discuss.
+Dewey argues that explaining something to another person changes the one who explains. Select the sentences you would like to discuss in class.
 ---
-Dialogue is more than taking turns. § Each person has to be willing to change their mind. § A teacher who asks only questions with known answers is not yet in dialogue.
+Try the experiment of communicating, with fullness and accuracy, some experience to another, especially if it be somewhat complicated, and you will find your own attitude toward your experience changing; otherwise you resort to expletives and ejaculations. § The experience has to be formulated in order to be communicated. § To formulate requires getting outside of it, seeing it as another would see it, considering what points of contact it has with the life of another so that it may be got into such form that he can appreciate its meaning. § Except in dealing with commonplaces and catch phrases one has to assimilate, imaginatively, something of another's experience in order to tell him intelligently of one's own experience. § All communication is like art.
 ]]></TextSelectionInput>
   <Markdown>
 **To discuss:**
