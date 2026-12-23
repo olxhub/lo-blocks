@@ -18,8 +18,7 @@
   gap: var(--lo-space-xs) var(--lo-space-md);
 }
 
-/* In the row with its radios. 24px, here and below: the least that WCAG 2.2
- * asks of a target. */
+/* In the row with its radios. 24px, here and below: the least target of WCAG 2.2. */
 .lo-text-selection__radios legend {
   float: inline-start;
   line-height: 24px;
@@ -81,10 +80,9 @@
   cursor: pointer;
 }
 
-/* The checkbox is invisible and lies over its text, on the first line. It is
- * not clipped to a pixel: a phone's screen reader finds a control by where the
- * finger is, and has to find the checkbox there, not unnamed text.
- * 1.2em is about the height of a line's text; the box is one line high around it. */
+/* The checkbox is invisible and lies over its text, on the first line. Not
+ * clipped to a pixel: a phone's screen reader finds a control by where the
+ * finger is. 1.2em is about the height of a line's text. */
 .lo-text-selection__choice > input {
   position: absolute;
   inset-block-start: calc((1.2em - 1lh) / 2);
@@ -97,9 +95,8 @@
   cursor: pointer;
 }
 
-/* As wide as the first line, whose end only an anchor gives: 100% would be the
- * distance from where the choice starts to where it ends, which can be nothing
- * for one that wraps. Without anchors the box is only at the start of the text;
+/* As wide as the first line, whose end only an anchor gives: 100% is nothing
+ * for a choice that wraps. Without anchors the box is at the start of the text;
  * the rest is still its label. */
 @supports (anchor-scope: --choice) {
   .lo-text-selection__choice {
@@ -114,33 +111,13 @@
   }
 }
 
+/* A fill is taller than its text without moving it, and square, so that the
+ * words of one selection and the gaps between them are one bar. */
 .lo-text-selection__choice > span,
-.lo-text-selection__passage [data-preview],
-.lo-text-selection__selected {
-  /* The fill is taller and wider than the text without moving it: padding
-   * above and below, and a shadow at each end. */
-  --fill: transparent;
-  --bleed-start: 0.12em;
-  --bleed-end: 0.12em;
+.lo-text-selection__passage :is([data-preview], .lo-text-selection__selected) {
   padding-block: 0.2em;
-  border-radius: 0.3em;
-  background-color: var(--fill);
-  box-shadow:
-    calc(var(--inline) * -1 * var(--bleed-start)) 0 var(--fill),
-    calc(var(--inline) * var(--bleed-end)) 0 var(--fill);
-  -webkit-box-decoration-break: clone;
-  box-decoration-break: clone;
   text-underline-offset: 0.3em;
   text-decoration-skip-ink: none;
-}
-
-/* A shadow's offset is physical. */
-.lo-text-selection__passage {
-  --inline: 1;
-}
-
-.lo-text-selection__passage :dir(rtl) {
-  --inline: -1;
 }
 
 /* What can be selected: the gaps in the line show where each choice ends. */
@@ -149,8 +126,13 @@
 }
 
 @media (hover: hover) {
-  .lo-text-selection__choice:hover > span {
-    --fill: color-mix(in srgb, currentColor 9%, transparent);
+  /* :where(), so that it yields to a selection and to a preview. */
+  :where(.lo-text-selection__choice:hover) > span {
+    background-color: color-mix(in srgb, currentColor 9%, transparent);
+  }
+
+  .lo-text-selection__choice:hover > .lo-text-selection__selected:not([data-preview]) {
+    text-decoration-thickness: 3px;
   }
 }
 
@@ -185,44 +167,28 @@
 
 /* data-tone is the index of the category. Four colours: a fifth category has
  * that of the first, and its own name beside it. */
-.lo-text-selection [data-tone] { --tone: var(--lo-primary); }
+.lo-text-selection [data-tone] {
+  --tone: var(--lo-primary);
+  --fill: light-dark(color-mix(in srgb, var(--tone) 16%, transparent), color-mix(in srgb, var(--tone) 42%, transparent));
+}
 .lo-text-selection [data-tone="1"] { --tone: var(--lo-info); }
 .lo-text-selection [data-tone="2"] { --tone: var(--lo-warning); }
 .lo-text-selection [data-tone="3"] { --tone: var(--lo-secondary); }
 
 .lo-text-selection__passage .lo-text-selection__selected {
-  --fill: color-mix(in srgb, var(--tone) 16%, transparent);
+  background-color: var(--fill);
   color: var(--lo-text);
   text-decoration: underline solid 2px var(--tone);
 }
 
-@media (hover: hover) {
-  .lo-text-selection__choice:hover > .lo-text-selection__selected {
-    --fill: color-mix(in srgb, var(--tone) 26%, transparent);
-  }
-}
-
-/* A highlight in several elements is one shape. */
-.lo-text-selection [data-joins~="before"] {
-  --bleed-start: 0em;
-  border-start-start-radius: 0;
-  border-end-start-radius: 0;
-}
-
-.lo-text-selection [data-joins~="after"] {
-  --bleed-end: 0em;
-  border-start-end-radius: 0;
-  border-end-end-radius: 0;
-}
-
 /* During a drag: what release would select, and what it would clear. */
 .lo-text-selection__passage [data-preview="select"] {
-  --fill: color-mix(in srgb, var(--tone) 8%, transparent);
+  background-color: color-mix(in srgb, var(--fill) 50%, transparent);
   text-decoration: underline solid 2px color-mix(in srgb, var(--tone) 45%, transparent);
 }
 
 .lo-text-selection__passage [data-preview="clear"] {
-  --fill: transparent;
+  background-color: transparent;
   text-decoration: underline dotted 2px color-mix(in srgb, currentColor 50%, transparent);
 }
 
@@ -255,12 +221,14 @@
 }
 
 @media (forced-colors: active) {
+  /* The underline is drawn inside the fill, the one place where it contrasts. */
   .lo-text-selection__passage .lo-text-selection__selected:not([data-preview]),
   .lo-text-selection__selected:not([data-preview]) .lo-text-selection__linked {
     forced-color-adjust: none;
-    --fill: Highlight;
+    background-color: Highlight;
     color: HighlightText;
-    text-decoration-color: HighlightText;
+    text-decoration: underline solid 2px HighlightText;
+    text-underline-offset: 0.12em;
   }
 
   .lo-text-selection__choice:has(> input:focus-visible) > span {

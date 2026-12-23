@@ -573,6 +573,6 @@ it('renders only the choices that change, among 700', async () => {
     toggle: await during(() => clickWithMouse(choice('word300'))),
   };
   expect(checked()).toHaveLength(12);
-  // A choice renders when its preview begins, changes shape or ends.
-  expect(counts).toEqual({ press: 1, move: 2, jump: 10, release: 11, toggle: 2 });
+  // A choice renders when its preview begins or ends.
+  expect(counts).toEqual({ press: 1, move: 1, jump: 9, release: 11, toggle: 2 });
 });

@@ -74,10 +74,6 @@ function partsOf({ text, choices }: Passage, { display, children }: Block): Mark
   return parts;
 }
 
-/** The sides on which the highlight `whole` goes on beyond `part`: there the two are drawn as one shape. */
-const joinsOf = (whole: TextRange | undefined, part: TextRange) =>
-  [whole && whole.start < part.start && 'before', whole && part.end < whole.end && 'after'].filter(Boolean).join(' ') || undefined;
-
 export default function TextSelectionInput(props: RuntimeProps) {
   const { fields, target } = props;
   const { value: targetText, error } = useValue(props, { target: target ?? null, fallback: '' });
@@ -164,7 +160,6 @@ export default function TextSelectionInput(props: RuntimeProps) {
     const look = {
       tone: toneOf(next ?? now ?? NO_CATEGORY),
       preview: now === next ? undefined : next === null ? 'clear' as const : 'select' as const,
-      joins: joinsOf(previewed.find(selected => covers(selected, range)), range),
     };
     const Highlight = inMarkView ? 'span' : 'mark';
     const inner = answer.some(selected => covers(selected, range))
@@ -186,7 +181,6 @@ export default function TextSelectionInput(props: RuntimeProps) {
             className={next === null ? undefined : 'lo-text-selection__selected'}
             data-tone={look.tone}
             data-preview={look.preview}
-            data-joins={look.joins}
           >
             {inner}
           </Highlight>

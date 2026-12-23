@@ -12,8 +12,6 @@ interface ChoiceControlProps {
   tone: number;
   /** During a drag, what release would do to this choice, if anything. */
   preview?: 'select' | 'clear';
-  /** "before", "after" or both: where its highlight goes on into the text beside it. */
-  joins?: string;
   /** Id of the element that names the category. */
   describedBy?: string;
   onToggle: (choiceIndex: number) => void;
@@ -40,7 +38,7 @@ function forwardClick(event: MouseEvent<HTMLLabelElement>) {
 //
 // Memoized, as a passage can have hundreds and a drag renders at every word.
 export const ChoiceControl = memo(function ChoiceControl({
-  choiceIndex, selected, tone, preview, joins, describedBy, onToggle, children,
+  choiceIndex, selected, tone, preview, describedBy, onToggle, children,
 }: ChoiceControlProps) {
   return (
     // useGesture.ts finds the choice under the pointer by data-choice.
@@ -55,7 +53,6 @@ export const ChoiceControl = memo(function ChoiceControl({
         className={selected ? 'lo-text-selection__selected' : undefined}
         data-tone={tone}
         data-preview={preview}
-        data-joins={joins}
       >
         {children}
       </span>
