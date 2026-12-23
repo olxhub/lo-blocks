@@ -1,18 +1,29 @@
 // packages/shared/components/blocks/language-arts/TextSelection/_annotations.tsx
 //
-// The content of a block of the passage, with the selection drawn on it.
+// Draws one block of the passage (a paragraph, heading or list item) as React
+// nodes: its text, with the learner's selection, the preview of a drag in
+// progress, and the correct answer when it is shown.
 //
-//   _TextSelectionInput.tsx   state -> Annotations, at each render
-//   contentOf(), here         Annotations and a block -> React nodes
-//   _PassageView.tsx          puts them in the block's element
+// Everything here is a pure function of one `Annotations` object. There are no
+// hooks and no state.
 //
-// No hooks and no state: the same Annotations give the same content. Mark view:
-// a checkbox around each choice, which holds its markup. Read view: the markup,
-// links included, around the highlights.
+//   _TextSelectionInput.tsx  builds `Annotations` from state at every render
+//   contentOf(), in this file  turns `Annotations` and a block into React nodes
+//   _PassageView.tsx         wraps those nodes in the block's <p>, <li>, ...
 //
-// In three parts: what a block is cut into (the two views, the parts of the
-// Mark view), how one range is drawn (annotated() and what it is made of), and
-// the labels in words that follow a range.
+// The two views draw a block differently:
+//
+//   Mark view  Each choice is a checkbox whose label is the choice's text.
+//              Linked text can be selected like any other, so the link itself
+//              becomes a small arrow after the choice.
+//   Read view  Ordinary text with working links. Selected text is a <mark>.
+//
+// The file is in the order the work happens:
+//
+//   1. Split a block into ranges (differently in each view).
+//   2. Draw one range: annotated().
+//   3. Add the word labels that follow a range: a category's name, or
+//      "also fine" / "not this" when the answer is shown.
 
 import React, { Fragment, type ReactNode } from 'react';
 import type { AnswerRange } from './grading';
@@ -24,7 +35,7 @@ import {
   NO_CATEGORY, type Block, type ChoiceIndex, type Passage, type TextRange,
 } from './types';
 
-/** An answer, and the ranges displayed for it. */
+/** An answer in both of its forms: the marks, and the text ranges they cover. */
 interface Marked {
   marks: Marks;
   ranges: SelectedRange[];
@@ -33,29 +44,29 @@ interface Marked {
 export const markedOf = (passage: Passage, marks: Marks): Marked =>
   ({ marks, ranges: selectedRanges(passage, marks) });
 
-/** Everything that the drawing depends on. */
+/** Everything the drawing depends on. The same Annotations always draw the same thing. */
 export interface Annotations {
   passage: Passage;
-  /** markParts(passage): the same at every render, or every choice would render again. */
+  /** markParts(passage). Must keep its identity between renders, or every choice re-renders. */
   parts: MarkParts;
   /** The learner's answer. */
   now: Marked;
-  /** What a release of the drag would make it. Without a drag, the same as `now`. */
+  /** The answer if the drag in progress were released now. With no drag, equal to `now`. */
   next: Marked;
-  /** What a shown answer marks (grading.answerRanges). Empty when it is not shown. */
+  /** The correct answer's ranges (grading.answerRanges). Empty unless the answer is shown. */
   answer: AnswerRange[];
-  /** Whether the Mark view is drawn, in which each choice is a checkbox. */
+  /** True in the Mark view, false in the Read view. */
   inMarkView: boolean;
-  /** Starts the ids of the category labels; unique to the block on the page. */
+  /** Prefix for the DOM ids of category labels. Unique to this block on the page. */
   id: string;
   t: (key: string, values?: Record<string, unknown>) => string;
-  /** The same function at every render, or every choice would render again. */
+  /** Must keep its identity between renders, or every choice re-renders. */
   onToggle: (choiceIndex: ChoiceIndex) => void;
 }
 
 /**
- * The index of the category, and 0 when none are declared. textselection.css
- * has four colours.
+ * Which highlight colour a category gets: its position in the declared list,
+ * or 0 when the passage declares no categories. textselection.css has four.
  */
 export const toneOf = ({ categories }: Passage, category: string) =>
   Math.max(0, categories.indexOf(category));
@@ -66,7 +77,7 @@ export function contentOf(annotations: Annotations, block: Block): ReactNode {
     : readViewContent(annotations, block);
 }
 
-// --- Ranges ---
+// --- Helpers on text ranges ---
 
 const covers = (outer: TextRange, inner: TextRange) =>
   outer.start <= inner.start && inner.end <= outer.end;
@@ -74,7 +85,11 @@ const covers = (outer: TextRange, inner: TextRange) =>
 const endsIn = (range: TextRange) => ({ end }: TextRange) =>
   range.start < end && end <= range.end;
 
-/** A range cut at every edge of the others, so that each part is styled once. */
+/**
+ * Splits a range wherever one of `others` starts or ends inside it. Each
+ * resulting piece is then wholly inside or wholly outside every other range,
+ * so it can be drawn with one style.
+ */
 function cutAt({ start, end }: TextRange, others: TextRange[]): TextRange[] {
   const inside = others
     .flatMap(other => [other.start, other.end])
@@ -83,7 +98,7 @@ function cutAt({ start, end }: TextRange, others: TextRange[]): TextRange[] {
   return edges.slice(1).map((edge, i) => ({ start: edges[i], end: edge }));
 }
 
-// --- The two views ---
+// --- 1. Splitting a block into ranges ---
 
 function markViewContent(annotations: Annotations, block: Block): ReactNode {
   return annotations.parts.get(block)!.map(({ content, ...part }) =>
@@ -95,7 +110,8 @@ function readViewContent(annotations: Annotations, block: Block): ReactNode {
   const links = linksIn(block.children);
   const inLink = (range: TextRange) => links.some(({ display }) => covers(display, range));
   return renderInline(block.children, { ...block.display, choiceIndex: null }, {
-    // A category is not part of a link's name: its label follows the link.
+    // Inside a link, labels are held back and added after the <a>, so that a
+    // category's name is not read out as part of the link text.
     text: range => cutAt(range, [...now.ranges, ...answer]).map(piece =>
       annotated(annotations, piece, text.slice(piece.start, piece.end), { labels: !inLink(piece) })),
     link: ({ href, display }, content) => (
@@ -107,21 +123,26 @@ function readViewContent(annotations: Annotations, block: Block): ReactNode {
   });
 }
 
-// --- Mark view: the parts of a block ---
+// Mark view. The split depends only on the passage, so it is built once per
+// passage (markParts) and not at every render.
 
 interface MarkPart extends Part {
   content: ReactNode;
-  /** Those that end here. */
+  /** Links whose text ends inside this part. Their arrows are drawn after it. */
   links: Link[];
 }
 
-/** By block of the passage. */
+/** The parts of every block of a passage. */
 export type MarkParts = Map<Block, MarkPart[]>;
 
 export const markParts = (passage: Passage): MarkParts =>
   new Map(passage.blocks.map(block => [block, buildParts(passage, block)]));
 
-/** The choices in a block, and the gaps around them, which may hold only an image. */
+/**
+ * A block as alternating parts: the text before the first choice, a choice,
+ * the text between, and so on. A part with nothing to show is dropped; one
+ * with no text may still hold an image.
+ */
 function buildParts({ text, choices }: Passage, { display, children }: Block): MarkPart[] {
   const links = linksIn(children);
   const parts: MarkPart[] = [];
@@ -147,20 +168,21 @@ function buildParts({ text, choices }: Passage, { display, children }: Block): M
   return parts;
 }
 
-// --- Drawing one range ---
+// --- 2. Drawing one range ---
 
 interface AnnotationOptions {
-  /** The choice that the range is, if it is one. */
+  /** Set when the range is a choice; null for text that cannot be selected by itself. */
   choiceIndex?: ChoiceIndex | null;
-  /** Links to open, shown after the range. */
+  /** Links to draw as arrows after the range (Mark view). */
   links?: Link[];
-  /** Whether the labels of the categories and roles that end in the range follow it. */
+  /** Whether to add the word labels after the range. False inside a link. */
   labels?: boolean;
 }
 
 /**
- * The one place a highlight is drawn, in either view. `range` is a choice
- * (then a checkbox), or text that no selection or answer covers only partly.
+ * Draws one range, in either view. A choice becomes a checkbox; other text
+ * becomes plain or highlighted text. Callers pass ranges that every selection
+ * and answer range either covers completely or does not touch.
  */
 function annotated(
   annotations: Annotations,
@@ -181,20 +203,20 @@ function annotated(
   );
 }
 
-/** How a range shows the selection. */
+/** How one range should look, given the answer and any drag in progress. */
 interface Look {
-  /** Selected once the drag is released; without a drag, selected. */
+  /** Whether it is selected in `next`, the answer a release of the drag would give. */
   selected: boolean;
-  /** The colour of its category. */
+  /** Its category's colour (toneOf). */
   tone: number;
-  /** What a release of the drag would do to it, if anything. */
+  /** Set while a drag would change it: releasing would select it or clear it. */
   preview?: 'select' | 'clear';
 }
 
 function lookOf(
   { passage, now, next }: Annotations, range: TextRange, choiceIndex: ChoiceIndex | null,
 ): Look {
-  // Null is unselected.
+  // The range's category in an answer; null when it is not selected there.
   const categoryIn = ({ marks, ranges }: Marked) => (choiceIndex === null
     ? ranges.find(selected => covers(selected, range))?.category ?? null
     : categoryOf(passage, marks, choiceIndex));
@@ -212,7 +234,7 @@ function changeOf(before: string | null, after: string | null): Look['preview'] 
   return after === null ? 'clear' : 'select';
 }
 
-/** The content, marked with its role if a shown answer covers the range. */
+/** When the answer is shown and covers this range, wraps the content to style it by role. */
 function answerText({ answer }: Annotations, range: TextRange, content: ReactNode): ReactNode {
   const role = answer.find(marked => covers(marked, range))?.role;
   if (!role) return content;
@@ -237,7 +259,7 @@ function checkbox(
   );
 }
 
-/** Text that is not a choice: a highlight if it is selected, or was before the drag. */
+/** Text that is not a choice: highlighted if selected, or if a drag is about to clear it. */
 function highlight({ inMarkView }: Annotations, look: Look, content: ReactNode): ReactNode {
   if (!look.selected && !look.preview) return content;
   const Highlight = inMarkView ? 'span' : 'mark';
@@ -252,7 +274,7 @@ function highlight({ inMarkView }: Annotations, look: Look, content: ReactNode):
   );
 }
 
-/** Linked text is there to be selected, so what opens a link is beside it. */
+/** Mark view: an arrow link after linked text, since clicking the text itself selects it. */
 function openers({ passage, t }: Annotations, links: Link[]): ReactNode {
   return links.map(({ href, display: { start, end } }) => (
     <a
@@ -266,15 +288,15 @@ function openers({ passage, t }: Annotations, links: Link[]): ReactNode {
   ));
 }
 
-// --- Labels ---
+// --- 3. Word labels after a range ---
 
-/** i18n keys of the words that name a role beside its text. */
+/** i18n keys for the labels on optional and decoy text when the answer is shown. */
 const ROLE_LABEL = { optional: 'answerOptional', decoy: 'answerDecoy' } as const;
 
 const labelIdOf = ({ passage, id }: Annotations, { start, category }: SelectedRange) =>
   `${id}-category-${start}-${toneOf(passage, category)}`;
 
-/** For aria-describedby: the labels of the categories that a choice is in. */
+/** The ids of a choice's category labels, for its checkbox's aria-describedby. */
 function labelIdsOf(annotations: Annotations, choice: TextRange): string | undefined {
   const { passage: { categories }, now } = annotations;
   if (!categories.length) return undefined;
@@ -285,12 +307,15 @@ function labelIdsOf(annotations: Annotations, choice: TextRange): string | undef
 }
 
 /**
- * Categories in words, after the range they end in. Outside the label, as they
- * are not the choice's name. From what is selected, not the preview: a label
- * moves the text after it, which must not happen under a dragging pointer.
+ * The labels for every selection and answer range that ends inside `range`.
  *
- * With the answer, optional and decoy text is named too: the correct answer is
- * listed below the passage.
+ * A category label sits after its checkbox, not inside it, so it describes
+ * the choice without becoming part of its name. Labels follow the stored
+ * answer (`now`), not the drag preview: adding a label shifts the text after
+ * it, and text must not move under a pointer that is dragging.
+ *
+ * When the answer is shown, optional and decoy text get a label. Required
+ * text does not; it is listed below the passage instead.
  */
 function labelsAfter(annotations: Annotations, range: TextRange): ReactNode {
   const { passage, now, answer, t } = annotations;
