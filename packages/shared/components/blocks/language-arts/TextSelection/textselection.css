@@ -115,7 +115,7 @@
 }
 
 .lo-text-selection__choice > span,
-.lo-text-selection__between,
+.lo-text-selection__passage [data-preview],
 .lo-text-selection__selected {
   /* The fill is taller and wider than the text without moving it: padding
    * above and below, and a shadow at each end. */
