@@ -1,12 +1,9 @@
-<CapaProblem id="text_selection_count" title="Two questions to discuss">
+<CapaProblem id="text_selection_count" title="Two sentences">
   <TextSelectionCountGrader min="2" max="2">
-    <TextSelectionInput pick="between-cuts"><![CDATA[
-Select the two questions you would most like to discuss.
+    <TextSelectionInput id="text_selection_count_input" pick="between-cuts"><![CDATA[
+Dewey wrote this in 1916. Select the two sentences that you think matter most for a teacher today.
 ---
-When does help become a crutch?
-Can a group know something that none of its members knows?
-Is it possible to teach curiosity?
-What makes a mistake useful?
+Why is it, in spite of the fact that teaching by pouring in, learning by a passive absorption, are universally condemned, that they are still so entrenched in practice? § That education is not an affair of "telling" and being told, but an active and constructive process, is a principle almost as generally violated in practice as conceded in theory. § Is not this deplorable situation due to the fact that the doctrine is itself merely told? § It is preached; it is lectured; it is written about. § But its enactment into practice requires that the school environment be equipped with agencies for doing, with tools and physical materials, to an extent rarely attained.
 ]]></TextSelectionInput>
   </TextSelectionCountGrader>
 </CapaProblem>
