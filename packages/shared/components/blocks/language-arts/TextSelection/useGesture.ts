@@ -3,7 +3,7 @@
 // Selecting with a mouse: press on a choice, perhaps drag, release.
 //
 // Each change is made in one place. A release on the choice of the press is a
-// click, which the browser gives to the checkbox. Any other release commits
+// click, which goes to the checkbox (_ChoiceControl.tsx). Any other release commits
 // here; its click goes to an element around both choices, so to no label.
 // Touch, a pen, the keyboard and assistive technology only ever reach the
 // checkbox.
@@ -11,7 +11,7 @@
 // Writes to fields: gestureAnchor = address; then, on release, selections if
 // they changed; then gestureAnchor = null.
 
-import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
+import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState, type DragEvent, type PointerEvent as ReactPointerEvent } from 'react';
 import type { Passage } from './types';
 
 // The durable record of the anchor is the gestureAnchor field. It is here too
@@ -77,6 +77,12 @@ export function useGesture({ passage, enabled, categoryOnPress, setAnchor, commi
     setAnchor(from);
   };
 
+  // A press on text that the page has selected (Ctrl+A), or on an image, can
+  // start the browser's own drag and drop, which cancels the pointer.
+  const onDragStart = (event: DragEvent) => {
+    if (gesture && !gesture.released) event.preventDefault();
+  };
+
   const endGesture = useEffectEvent(() => {
     if (!gesture) return;
     setGesture(null);
@@ -134,6 +140,6 @@ export function useGesture({ passage, enabled, categoryOnPress, setAnchor, commi
   return {
     /** What release would do now. */
     gesture,
-    containerProps: { ref: container, onPointerDown },
+    containerProps: { ref: container, onPointerDown, onDragStart },
   };
 }

@@ -117,6 +117,32 @@ describe('mouse', () => {
     expect(writes()).toHaveLength(6);
   });
 
+  it('drag within one choice toggles it, where the label drops the click', async () => {
+    const { choice, checked } = await mount(inputOlx('within', 'One two.'), 'within');
+    // Firefox: a label does nothing with a click if the mouse has moved.
+    const dropClick = (event: Event) => { if (!(event.target instanceof HTMLInputElement)) event.preventDefault(); };
+    window.addEventListener('click', dropClick);
+    try {
+      for (const expected of [['two'], []]) {
+        clickWithMouse(choice('two').querySelector('span')!);
+        await settle();
+        expect(checked()).toEqual(expected);
+      }
+    } finally {
+      window.removeEventListener('click', dropClick);
+    }
+  });
+
+  it('no drag and drop during a gesture', async () => {
+    const { choice } = await mount(inputOlx('dnd', 'One two.'), 'dnd');
+    // fireEvent returns false for an event whose default was prevented.
+    expect(fireEvent.dragStart(choice('One'))).toBe(true);
+    pointer.down(choice('One'));
+    expect(fireEvent.dragStart(choice('One'))).toBe(false);
+    pointer.up();
+    await settle();
+  });
+
   it('release without a change writes only the anchor', async () => {
     const { choice, checked, writes, writeElsewhere } = await mount(inputOlx('same', 'One two.'), 'same');
     pointer.down(choice('One'));

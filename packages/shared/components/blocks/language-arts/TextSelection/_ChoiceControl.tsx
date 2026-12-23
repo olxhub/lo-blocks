@@ -3,7 +3,7 @@
 // One choice in the Mark view: a native checkbox named by its text. The
 // checkbox is invisible and the text carries the whole look (textselection.css).
 
-import React, { memo, type ReactNode } from 'react';
+import React, { memo, type MouseEvent, type ReactNode } from 'react';
 
 interface ChoiceControlProps {
   choiceIndex: number;
@@ -20,6 +20,20 @@ interface ChoiceControlProps {
   children: ReactNode;
 }
 
+/**
+ * Gives a click on the text to the checkbox. Not left to the label: Firefox
+ * drops the click if the mouse moved more than about 2px since the press, as
+ * in a drag along one sentence.
+ */
+function forwardClick(event: MouseEvent<HTMLLabelElement>) {
+  const checkbox = event.currentTarget.querySelector('input')!;
+  if (event.target === checkbox) return;
+  event.preventDefault();
+  // As after any mouse click, no focus ring.
+  checkbox.focus({ preventScroll: true, focusVisible: false } as FocusOptions);
+  checkbox.click();
+}
+
 // Every checkbox is a tab stop, also in a passage of hundreds of words. That
 // is slow for keyboard users, who have the skip link, but it is the native
 // behaviour that screen readers support.
@@ -32,7 +46,7 @@ export const ChoiceControl = memo(function ChoiceControl({
 }: ChoiceControlProps) {
   return (
     // useGesture.ts finds the choice under the pointer by data-choice.
-    <label className="lo-text-selection__choice" data-choice={choiceIndex}>
+    <label className="lo-text-selection__choice" data-choice={choiceIndex} onClick={forwardClick}>
       <input
         type="checkbox"
         checked={selected}
