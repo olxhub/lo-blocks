@@ -3,16 +3,13 @@
 // Collects a selection from a passage, optionally in categories. Useful alone
 // (ungraded) or under a TextSelectionGrader or TextSelectionCountGrader.
 //
-//   Content load   OLX text -> authoring.loadPassage -> passage.parse ->
-//                  passage.buildActivity -> Activity, kept as this block's
-//                  `kids`, which a server sends to the browser as JSON.
-//   Browser        authoring.activityOf(props) -> _TextSelectionInput.tsx. With
-//                  target= there are no kids: the activity is built from the
-//                  target's text, whenever that changes.
-//   Graders        inputApi.getActivity(); their `input` is selectors.value,
-//                  so already normalized.
+//   Content load   OLX text -> authoring.loadPassage -> passage.parse -> passage.buildActivity
+//                  -> Activity, kept as this block's `kids` (JSON from server to browser).
+//   Browser        authoring.activityOf(props) -> _TextSelectionInput.tsx. With target= there
+//                  are no kids: the activity is built from the target's text as it changes.
+//   Graders        inputApi.getActivity(); their `input` is selectors.value, so normalized.
 //   The answer     field `selections` -> marks.decode -> Marks -> marks.setRange
-//                  -> marks.encode -> field `selections` (useMarks.ts).
+//                  -> marks.encode -> field `selections` (_TextSelectionInput.tsx).
 
 import { z } from 'zod';
 import { core, input } from '@/lib/blocks';
@@ -21,7 +18,7 @@ import * as state from '@/lib/state';
 import type { RuntimeProps } from '@/lib/types';
 import { stateKeyForGlobalRef } from '@/lib/types/id-grammar';
 import { activityOf, loadPassage, passageAttributes } from './authoring';
-import { decode, normalize, selectedTexts } from './marks';
+import { decode, normalize, selectedRanges } from './marks';
 import type { Activity, Passage, Selection } from './types';
 
 // Interaction state is in fields too, so that it is logged.
@@ -55,7 +52,6 @@ function memoNormalize({ passage }: Activity, stored: unknown): Selection[] {
   return selections;
 }
 
-// What the platform passes to each selector's `compute`.
 const deps = (reduxState: unknown, props: RuntimeProps) =>
   [selectActivity(reduxState, props), state.decodedFieldSelector(reduxState, props, fields.selections)];
 
@@ -79,7 +75,7 @@ const TextSelectionInput = core({
     // Course content uses this name, so it is public.
     selectedSegments: {
       deps,
-      compute: ({ passage }: Activity, stored: unknown) => selectedTexts(passage, decode(passage, stored)),
+      compute: ({ passage }: Activity, stored: unknown) => selectedRanges(passage, decode(passage, stored)).map(({ text }) => text),
     },
   },
   locals: {

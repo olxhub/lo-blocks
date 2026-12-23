@@ -1,7 +1,7 @@
 // packages/shared/components/blocks/language-arts/TextSelection/marks.test.ts
 import { describe, expect, it } from 'vitest';
 import {
-  categoryOf, countSelected, decode, encode, isSelected, normalize, selectedRanges, selectedTexts, setRange, type Marks,
+  categoryOf, countSelected, decode, encode, isSelected, normalize, selectedRanges, setRange, type Marks,
 } from './marks';
 import { passageOf, PASSAGES, randomizer } from './testPassages';
 import type { Passage } from './types';
@@ -84,7 +84,7 @@ describe.each(PASSAGES)('with the passage: %s', (_, p) => {
     for (const marks of samples) {
       const found = selectedRanges(p, marks);
       expect(found).toHaveLength(encode(p, marks).length);
-      expect(selectedTexts(p, marks)).toEqual(found.map(({ start, end }) => p.text.slice(start, end)));
+      expect(found.map(({ text }) => text)).toEqual(found.map(({ start, end }) => p.text.slice(start, end)));
       expect(found.map(r => r.start)).toEqual(found.map(r => r.start).sort((a, b) => a - b));
       for (const { from, to, start, end } of found) {
         expect(start < end).toBe(true);
@@ -152,7 +152,7 @@ describe('normalize, one issue each', () => {
 describe('reading marks', () => {
   it('joins neighbours across punctuation but not across lines', () => {
     const p = passageOf('rain, hail. Snow\nfell again');
-    expect(selectedTexts(p, setRange(p, NONE, 0, 3, ''))).toEqual(['rain, hail. Snow', 'fell']);
+    expect(selectedRanges(p, setRange(p, NONE, 0, 3, '')).map(({ text }) => text)).toEqual(['rain, hail. Snow', 'fell']);
     expect(encode(p, setRange(p, NONE, 0, 3, ''))).toEqual([{ span: 'rain Snow' }, { span: 'fell' }]);
   });
 

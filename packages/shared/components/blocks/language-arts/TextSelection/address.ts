@@ -18,20 +18,15 @@
 
 import type { Passage, Run } from './types';
 
-interface PieceNames {
-  /** By piece index. */
-  names: string[];
-  indexByName: Map<string, number>;
-}
-
-const namesByPassage = new WeakMap<Passage, PieceNames>();
+/** `names` is by piece index. */
+const namesByPassage = new WeakMap<Passage, { names: string[]; indexByName: Map<string, number> }>();
 
 /**
  * A piece is named by its text, and from its second occurrence also by that:
  * "went", "went.1". A text that itself ends in ".digits" always gets one
  * ("3.5.0"), so that a final ".digits" is always an occurrence.
  */
-function pieceNames(passage: Passage): PieceNames {
+function pieceNames(passage: Passage) {
   const known = namesByPassage.get(passage);
   if (known) return known;
   const seen = new Map<string, number>();

@@ -25,17 +25,12 @@ const choiceIndexOf = (mark: string) => Number(mark.slice(0, mark.indexOf(':')))
 /** Without declared categories there is one implicit category. */
 const categoriesOf = ({ categories }: Passage) => (categories.length ? categories : [NO_CATEGORY]);
 
-export function normalize(passage: Passage, stored: unknown): Selection[] {
-  return encode(passage, decode(passage, stored));
-}
+export const normalize = (passage: Passage, stored: unknown): Selection[] => encode(passage, decode(passage, stored));
 
-export function decode(passage: Passage, stored: unknown): Marks {
-  return toMarks(passage, resolveRecords(passage, checkCategories(passage, readRecords(stored))));
-}
+export const decode = (passage: Passage, stored: unknown): Marks =>
+  toMarks(passage, resolveRecords(passage, checkCategories(passage, readRecords(stored))));
 
-export function encode(passage: Passage, marks: Marks): Selection[] {
-  return writeRecords(passage, groupMarks(passage, marks));
-}
+export const encode = (passage: Passage, marks: Marks): Selection[] => writeRecords(passage, groupMarks(passage, marks));
 
 // --- The stages of normalize ---
 
@@ -88,7 +83,6 @@ function groupMarks(passage: Passage, marks: Marks): CategorizedRun[] {
   });
 }
 
-/** Does the piece `next` go on from `run` in one selection? */
 function extendsRun({ pick, pieces, text }: Passage, { last }: Run, next: number): boolean {
   return pick === 'piece' && next === last + 1
     // Blocks are separated by line breaks too.
@@ -127,12 +121,11 @@ export function isSelected(marks: Marks, choiceIndex: number, category?: string)
     : marks.has(markOf(choiceIndex, category));
 }
 
-/** The number of selected choices. */
 export function countSelected(marks: Marks): number {
   return new Set([...marks].map(choiceIndexOf)).size;
 }
 
-/** A selection as it is displayed: its range and text, its choices, and its category or NO_CATEGORY. */
+/** A selection as displayed. `from` and `to` are its choices; `category` may be NO_CATEGORY. */
 export interface SelectedRange extends TextRange {
   from: number;
   to: number;
@@ -150,11 +143,6 @@ export function selectedRanges(passage: Passage, marks: Marks): SelectedRange[] 
     const { end } = choices[to];
     return { from, to, start, end, text: text.slice(start, end), category };
   });
-}
-
-/** The text of each of selectedRanges(). */
-export function selectedTexts(passage: Passage, marks: Marks): string[] {
-  return selectedRanges(passage, marks).map(({ text }) => text);
 }
 
 // --- Editing ---

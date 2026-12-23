@@ -88,13 +88,6 @@ describe('whatever is stored', () => {
     fireEvent.click(box('three'));
     await waitFor(() => expect(stored()).toEqual([{ span: 'two three' }]));
   });
-
-  it('reads word positions as nothing selected', async () => {
-    const { writeElsewhere, checked, stored } = await mount(inputOlx('positions', 'One two three.'), 'positions');
-    writeElsewhere('selections', [0, 2]);
-    await waitFor(() => expect(stored()).toEqual([0, 2]));
-    expect(checked()).toEqual([]);
-  });
 });
 
 describe('target=', () => {

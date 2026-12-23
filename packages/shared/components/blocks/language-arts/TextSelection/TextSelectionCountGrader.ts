@@ -24,7 +24,6 @@ export function gradeCount(selected: number, min = 0, max = Infinity): RawGrader
   return { correct: correctness.invalid, message: `Select ${wanted}. You have selected ${selected}.` };
 }
 
-/** `input` is the input's value: its selections, normalized. `inputApi` is its locals. */
 function gradeFromInput({ min, max }: RuntimeProps, { input, inputApi }): RawGraderResult {
   if (!inputApi.getActivity) {
     return { correct: correctness.invalid, message: 'TextSelectionCountGrader can only grade a TextSelectionInput.' };

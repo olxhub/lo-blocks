@@ -71,7 +71,7 @@ describe('document tree and display text', () => {
   it('accepts CRLF with correct source ranges', () => {
     const source = 'P\r\n---\r\nOne\r\n[two]\r\n';
     const { tree } = parse(source);
-    const { text, blocks } = buildActivity(tree, { piece: 'word', pick: 'piece', categories: [] }).activity!.passage;
+    const { text, blocks } = buildActivity(tree, { pick: 'piece', categories: [] }).activity!.passage;
     expect(text).toBe('One\ntwo');
     const at = blocks[0].children[2].source;
     expect(source.slice(at.start, at.end)).toBe('[two]');
@@ -198,7 +198,7 @@ describe.each(PASSAGES)('invariants of the passage: %s', (_, { text, blocks, pie
 
 describe('another block\'s text', () => {
   const activityOfText = (text: string, pick: PickRule = 'piece') =>
-    buildActivity(text, { piece: 'word', pick, categories: [] }).activity;
+    buildActivity(text, { pick, categories: [] }).activity;
 
   it('becomes paragraphs without a key, and nothing in it is markup', () => {
     const { prompt, passage, rules, feedback } = activityOfText('# A [b] § *c*\r\nd\n \n\n---\n\\e')!;
@@ -322,7 +322,7 @@ describe('authoring diagnostics', () => {
 describe('sections, scoring rules and properties by ID', () => {
   const read = (source: string) => {
     const { tree, diagnostics } = parse(source);
-    const model = buildActivity(tree, { piece: 'word', pick: 'piece', categories: [] });
+    const model = buildActivity(tree, { pick: 'piece', categories: [] });
     return { ...model, diagnostics: [...diagnostics, ...model.diagnostics] };
   };
   const codes = (source: string) => read(source).diagnostics.map(d => [d.severity, d.code]);
@@ -390,7 +390,7 @@ describe('grammar as a registered format', () => {
   it('has a template without mistakes', () => {
     const { tree, diagnostics } = parse(pegTemplates.textSelectionpeg!);
     expect(diagnostics).toEqual([]);
-    expect(buildActivity(tree, { piece: 'word', pick: 'piece', categories: [] }).diagnostics).toEqual([]);
+    expect(buildActivity(tree, { pick: 'piece', categories: [] }).diagnostics).toEqual([]);
   });
 
   it('throws the first error, with its location, for the editor and preview', () => {

@@ -261,12 +261,8 @@ function roleOf(choice: Run, key: KeyRun[]): ChoiceRole {
   return isCovered(choice, touching) ? 'optional' : 'neutral';
 }
 
-/** Is every piece of `run` in one of `runs`? */
 function isCovered({ first, last }: Run, runs: Run[]): boolean {
-  for (let i = first; i <= last; i++) {
-    if (!runs.some(run => meet(run, { first: i, last: i }))) return false;
-  }
-  return true;
+  return Array.from({ length: last - first + 1 }, (_, i) => first + i).every(i => runs.some(run => run.first <= i && i <= run.last));
 }
 
 // --- Validation ---

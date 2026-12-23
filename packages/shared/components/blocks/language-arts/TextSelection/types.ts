@@ -41,7 +41,7 @@ export interface Diagnostic {
 
 // --- Syntax tree: what textSelection.pegjs returns ---
 
-export type KeyRole = 'required' | 'optional' | 'decoy';
+type KeyRole = 'required' | 'optional' | 'decoy';
 
 interface NodeBase {
   source: TextRange;
@@ -72,7 +72,7 @@ export type ContainerNode = NodeBase & { children: InlineNode[] } & (
 export type InlineNode = LeafNode | ContainerNode;
 
 /** TODO(later): tables and code. Both need a rule for line breaks and indentation. */
-export type BlockKind =
+type BlockKind =
   | { type: 'heading'; level: number }
   | { type: 'paragraph' }
   | { type: 'blockquote' }
@@ -92,13 +92,13 @@ export type Condition =
   | { type: 'compare'; variable: 'found' | 'errors'; operator: '>' | '<' | '>=' | '<=' | '='; value: number };
 
 /** Chooses feedback, not the score: that is the grader's scoring= attribute. */
-export interface ScoringRule {
+interface ScoringRule {
   /** Conjunction; empty is the fallback. */
   conditions: Condition[];
   feedback: string;
 }
 
-export interface FeedbackById {
+interface FeedbackById {
   /** Applies when any of these is touched. */
   ids: string[];
   text: string;
@@ -114,18 +114,10 @@ export interface Tree {
 
 // --- Activity: the one model for the renderer, the graders and validation ---
 
-/**
- * The piece= attribute. Only words today, so nothing reads it.
- * TODO(later): letters, syllables, punctuation: a rule in passage.findPieces()
- * and a spelling in address.ts for each.
- */
-export type PieceKind = 'word';
-
 /** The pick= attribute: one click selects a piece, a stretch, a block, or a run of the key (nothing else can be selected). */
 export type PickRule = 'piece' | 'between-cuts' | 'block' | 'bracketed';
 
 export interface PassageOptions {
-  piece: PieceKind;
   pick: PickRule;
   categories: string[];
 }

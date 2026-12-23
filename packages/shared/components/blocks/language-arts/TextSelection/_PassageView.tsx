@@ -9,15 +9,10 @@ import type { Block, InlineNode, Passage, TextRange } from './types';
 
 export type Link = Extract<InlineNode, { type: 'link' }>;
 
-interface PassageViewProps {
-  passage: Passage;
-  contentOf: (block: Block) => ReactNode;
-}
-
 // "#" is <h3>: a passage is in a page (h1) under a title (h2). Below "####" all are <h6>.
 const HEADINGS = ['h3', 'h4', 'h5', 'h6'] as const;
 
-export function PassageView({ passage, contentOf }: PassageViewProps) {
+export function PassageView({ passage, contentOf }: { passage: Passage; contentOf: (block: Block) => ReactNode }) {
   const elements: ReactNode[] = [];
   for (let i = 0; i < passage.blocks.length; i++) {
     const block = passage.blocks[i];

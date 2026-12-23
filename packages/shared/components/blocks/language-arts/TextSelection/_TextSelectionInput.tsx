@@ -5,8 +5,7 @@
 // with the selections shown; also used when read-only and with the answer.
 //
 // The change event of a checkbox is the path for a click, a tap, the keyboard and
-// assistive technology; useGesture.ts is the path for a drag. Both end in
-// marks.setRange, through useMarks.ts.
+// assistive technology; useGesture.ts is the path for a drag. Both end in `edit`.
 //
 // TODO(later): test with screen readers. None has been tried.
 
@@ -23,14 +22,14 @@ import { DisplayError } from '@/lib/util/debug';
 import { addressOf } from './address';
 import { activityOf } from './authoring';
 import { correctMarks } from './grading';
-import { categoryOf, countSelected, isSelected, selectedRanges, setRange, type Marks, type SelectedRange } from './marks';
+import { categoryOf, countSelected, decode, encode, isSelected, selectedRanges, setRange, type Marks, type SelectedRange } from './marks';
 import { ChoiceControl } from './_ChoiceControl';
 import { Radios, SelectionList } from './_Controls';
 import { linksIn, overlaps, PassageView, renderInline, type Link, type Part } from './_PassageView';
-import { NO_CATEGORY, type Block, type Passage, type TextRange } from './types';
+import { NO_CATEGORY, type Block, type Passage, type Selection, type TextRange } from './types';
 import { useGesture } from './useGesture';
-import { useMarks } from './useMarks';
 
+const NO_SELECTIONS: Selection[] = [];
 const covers = (outer: TextRange, inner: TextRange) => outer.start <= inner.start && inner.end <= outer.end;
 
 /** A range cut at every edge of the others, so that each part is styled once. */
@@ -82,7 +81,16 @@ export default function TextSelectionInput(props: RuntimeProps) {
   const { t } = useBlockTranslation(props);
   const id = useId();
 
-  const { marks, edit } = useMarks(props, passage);
+  const [selections, setSelections] = useFieldState(props, fields.selections, NO_SELECTIONS);
+  const marks = decode(passage, selections);
+  // The one way to change the answer, with the arguments of marks.setRange. It
+  // starts from the marks as rendered: the store and React handle a write in
+  // microtasks, so before the browser's next event.
+  const edit = (from: number, to: number, category: string | null) => {
+    const next = encode(passage, setRange(passage, marks, from, to, category));
+    // The platform logs every write, changed or not. encode() is canonical, so equal answers are equal as JSON.
+    if (JSON.stringify(next) !== JSON.stringify(selections)) setSelections(next);
+  };
   const [storedCategory, setActiveCategory] = useFieldState(props, fields.activeCategory, null);
   const activeCategory = categories.includes(storedCategory) ? storedCategory : categories[0] ?? NO_CATEGORY;
   const [view, setView] = useFieldState(props, fields.view, 'mark');
@@ -133,13 +141,7 @@ export default function TextSelectionInput(props: RuntimeProps) {
   const categoryLabelId = ({ start, category }: SelectedRange) => `${id}-category-${start}-${toneOf(category)}`;
   const categoryLabelsAfter = (range: TextRange): ReactNode => (!categories.length ? null
     : shown.filter(({ end }) => range.start < end && end <= range.end).map(selected => (
-      <span
-        key={categoryLabelId(selected)}
-        id={categoryLabelId(selected)}
-        className="lo-text-selection__category"
-        data-tone={toneOf(selected.category)}
-        dir="auto"
-      >
+      <span key={categoryLabelId(selected)} id={categoryLabelId(selected)} className="lo-text-selection__category" data-tone={toneOf(selected.category)} dir="auto">
         {selected.category}
       </span>
     )));
@@ -157,10 +159,8 @@ export default function TextSelectionInput(props: RuntimeProps) {
       ? ranges.find(selected => covers(selected, range))?.category ?? null
       : categoryOf(passage, of, choiceIndex));
     const [now, next] = [categoryIn(shown, marks), categoryIn(previewed, previewMarks)];
-    const look = {
-      tone: toneOf(next ?? now ?? NO_CATEGORY),
-      preview: now === next ? undefined : next === null ? 'clear' as const : 'select' as const,
-    };
+    const tone = toneOf(next ?? now ?? NO_CATEGORY);
+    const change = now === next ? undefined : next === null ? 'clear' : 'select';
     const Highlight = inMarkView ? 'span' : 'mark';
     const inner = answer.some(selected => covers(selected, range))
       ? <span className="lo-text-selection__answer-text">{content}</span> : content;
@@ -170,20 +170,15 @@ export default function TextSelectionInput(props: RuntimeProps) {
           <ChoiceControl
             choiceIndex={choiceIndex}
             selected={next !== null}
-            {...look}
+            tone={tone}
+            preview={change}
             describedBy={(categories.length && shown.filter(selected => covers(selected, range)).map(categoryLabelId).join(' ')) || undefined}
             onToggle={onToggle}
           >
             {inner}
           </ChoiceControl>
         ) : now === null && next === null ? inner : (
-          <Highlight
-            className={next === null ? undefined : 'lo-text-selection__selected'}
-            data-tone={look.tone}
-            data-preview={look.preview}
-          >
-            {inner}
-          </Highlight>
+          <Highlight className={next === null ? undefined : 'lo-text-selection__selected'} data-tone={tone} data-preview={change}>{inner}</Highlight>
         )}
         {/* Linked text is there to be selected, so what opens a link is beside it. */}
         {links.map(({ href, display: { start, end } }) => (

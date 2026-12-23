@@ -8,7 +8,7 @@ import type { Activity, Passage, PassageOptions, PickRule } from './types';
 
 export function build(body: string, pick: PickRule = 'piece', categories: string[] = []) {
   const { tree, diagnostics: syntax } = parse(`Prompt\n---\n${body}`);
-  const { activity, diagnostics } = buildActivity(tree, { piece: 'word', pick, categories });
+  const { activity, diagnostics } = buildActivity(tree, { pick, categories });
   return { activity, diagnostics: [...syntax, ...diagnostics] };
 }
 
@@ -25,8 +25,7 @@ export const choiceTexts = ({ text, choices }: Passage) => choices.map(({ start,
 
 const LEARNER_TEXT = 'I tried § it.\nThen I tried 3.5 more [times].\r\n\r\n \nIt worked, it did.';
 
-const plain = (text: string, options: Omit<PassageOptions, 'piece'>) =>
-  buildActivity(text, { piece: 'word', ...options }).activity!.passage;
+const plain = (text: string, options: PassageOptions) => buildActivity(text, options).activity!.passage;
 
 /** Repeated words, words that end like an occurrence ("3.5"), IDs, line breaks, blocks, categories: everything that addresses and marks depend on. */
 export const PASSAGES: [string, Passage][] = [
