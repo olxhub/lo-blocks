@@ -1,12 +1,29 @@
 // packages/shared/components/blocks/language-arts/TextSelection/_TextSelectionInput.tsx
 //
-// A passage to select from, in two views. Mark: each choice is a native
-// checkbox inside ordinary headings, paragraphs and lists. Read: plain prose
-// with the selections shown; also used when read-only and with the answer.
-// What is drawn in the passage is in _annotations.tsx.
+// The component for TextSelectionInput. What is stored and what may be relied
+// on is described in TextSelectionInput.ts; read that first.
 //
-// The change event of a checkbox is the path for a click, a tap, the keyboard and
-// assistive technology; useGesture.ts is the path for a drag. Both end in `edit`.
+// On screen, top to bottom:
+//
+//   the prompt
+//   controls          Read / Mark, and "Mark as" when there are categories
+//   the passage       _PassageView.tsx for its structure, _annotations.tsx
+//                     for what is drawn in each block
+//   "N selected"
+//   Your selections   a list with a way to change each (_Controls.tsx); only
+//                     with categories
+//   the correct answer, when the grader shows it
+//
+// The passage has two views. In the Mark view each choice is a native
+// checkbox whose label is its text, set in ordinary headings, paragraphs and
+// lists. In the Read view it is plain prose with the selections highlighted.
+// The Read view is also what a read-only input shows, and what is shown with
+// the answer.
+//
+// The answer changes in exactly one function, edit(). Two paths lead to it:
+//
+//   a checkbox's change event   a click, a tap, the keyboard, a screen reader
+//   useGesture.ts               a drag with the mouse across several choices
 //
 // TODO(later): test with screen readers. None has been tried.
 
@@ -32,10 +49,11 @@ import { PassageView } from './_PassageView';
 import { NO_CATEGORY, type Block, type ChoiceIndex, type Selection } from './types';
 import { useGesture } from './useGesture';
 
+// One array for "nothing stored", so that the default keeps its identity.
 const NO_SELECTIONS: Selection[] = [];
 
 export default function TextSelectionInput(props: RuntimeProps) {
-  // --- State ---
+  // --- Content and stored state ---
   const { fields, target, pick, categories: declared } = props;
   const parsed = parsedOf(props);
   const { value: targetText, error } = useValue(props, { target: target ?? null, fallback: '' });
@@ -55,50 +73,60 @@ export default function TextSelectionInput(props: RuntimeProps) {
   const { t } = useBlockTranslation(props);
   const id = useId();
 
-  // As the block's selector gives it: what the passage supports, and with
-  // target= nothing unless it was made on this text.
+  // The answer, read through the block's `selections` selector. So it is
+  // already normalized to this passage, and with target= it is empty unless
+  // it was made on the target's current text.
   const [selections, setSelections] = useFieldState(props, fields.selections, NO_SELECTIONS);
-  // With target= only: the fingerprint of the text the stored answer was made on.
+  // With target= only: the hash of the text the stored answer was made on.
   const [answeredOn, setAnsweredOn] = useFieldState(props, fields.targetTextFingerprint, null);
   const [storedCategory, setActiveCategory] = useFieldState(props, fields.activeCategory, null);
   const [view, setView] = useFieldState(props, fields.view, 'mark');
   const readOnly = useInputReadOnly(props) || props.readonly;
   const { showAnswer } = useGraderAnswer(props);
 
-  // --- Derived ---
+  // --- Derived from the above at every render ---
   const marks = decode(passage, selections);
+  // The stored category if the passage still declares it, otherwise the first.
   const activeCategory = categories.includes(storedCategory)
     ? storedCategory
     : categories[0] ?? NO_CATEGORY;
-  // Can the answer be changed at all, and is it being changed now?
+  // canEdit: the answer may be changed at all. inMarkView: the learner is
+  // changing it now, so the checkboxes are drawn.
   const canEdit = !readOnly && !showAnswer;
   const inMarkView = canEdit && view !== 'read';
 
   // --- Handlers ---
-  // The one way to change the answer, with the arguments of marks.setRange. It
-  // starts from the marks as rendered: the store and React handle a write in
-  // microtasks, so before the browser's next event.
+  // The one way the answer changes. Takes the arguments of marks.setRange():
+  // the choices `from` through `to` become `category`, or are cleared if it is
+  // null.
+  //
+  // It edits the marks of this render. Those are current: the store and React
+  // process a write in microtasks, so the next render has happened before the
+  // browser delivers the next event.
   const edit = (from: ChoiceIndex, to: ChoiceIndex, category: string | null) => {
     const next = encode(passage, setRange(passage, marks, from, to, category));
-    // The platform logs every write, changed or not. encode() is canonical, so
-    // equal answers are equal as JSON.
+    // Writes nothing if the answer is unchanged, since the platform logs every
+    // write. encode() is canonical, so equal answers are equal as JSON.
     if (JSON.stringify(next) === JSON.stringify(selections)) return;
     setSelections(next);
-    // Then which text the answer is on, if the stored answer was on another
-    // (TextSelectionInput.ts, invariant 6). In this order the state between
-    // the two writes reads as no selections.
+    // With target=: record which text this answer was made on, unless that is
+    // already recorded (TextSelectionInput.ts, invariant 6). The answer is
+    // written first, so that the state between the two writes reads as no
+    // selections and never as an answer on the wrong text.
     const answeringOn = fingerprintOf(targetText);
     if (target && answeredOn !== answeringOn) setAnsweredOn(answeringOn);
   };
 
-  // A press toggles: it clears a choice that is selected in any category, and
-  // otherwise selects it in the active one.
+  // What pressing a choice will do to it. A press toggles: a choice selected
+  // in any category is cleared (null); an unselected one gets the active
+  // category.
   const categoryOnPress = (choiceIndex: ChoiceIndex) =>
     (isSelected(marks, choiceIndex) ? null : activeCategory);
   const { gesture, containerProps } = useGesture({
     passage,
     enabled: inMarkView,
     categoryOnPress,
+    // The pressed choice is stored as an address, like the answer, not as an index.
     setAnchor: choiceIndex => {
       const address = choiceIndex === null ? null : addressOf(passage, passage.choices[choiceIndex]);
       updateField(props, fields.gestureAnchor, address);
@@ -106,18 +134,23 @@ export default function TextSelectionInput(props: RuntimeProps) {
     commit: edit,
   });
 
-  // useRef and useCallback, for a stable identity: onToggle is a prop of every
-  // memoized ChoiceControl, and what it does depends on this render's answer.
-  // The ref holds the handler of the latest render and nothing else. Replay: it
-  // is derived from props and fields at each render, so it carries no state.
+  // onToggle is a prop of every memoized ChoiceControl, so it must be the same
+  // function at every render or every choice re-renders. But what a toggle
+  // does depends on the current answer. So onToggle never changes, and calls
+  // through a ref that holds the latest render's handler.
+  //
+  // Replay: the ref holds no state of its own. Its content is rebuilt from
+  // props and fields at each render.
   const toggle = useRef<(choiceIndex: ChoiceIndex) => void>(null!);
-  // Not during render, which React may abandon.
+  // Set in an effect and not during render, because React may discard a render.
   useLayoutEffect(() => {
     toggle.current = choiceIndex => edit(choiceIndex, choiceIndex, categoryOnPress(choiceIndex));
   });
   const onToggle = useCallback((choiceIndex: ChoiceIndex) => toggle.current(choiceIndex), []);
 
-  // Not left to the link: the URL's fragment belongs to the application.
+  // The "skip the passage" link, for keyboard users. It moves focus in script
+  // and does not follow its href, because the application owns the URL's
+  // fragment.
   const skip = (event: MouseEvent) => {
     event.preventDefault();
     document.getElementById(`${id}-end`)!.focus();
@@ -126,11 +159,14 @@ export default function TextSelectionInput(props: RuntimeProps) {
   if (error) return <DisplayError props={props} title="TextSelectionInput" message={error} />;
 
   // --- What is drawn ---
+  // `now` is the stored answer; `afterGesture` is what it would become if the
+  // drag in progress were released. See Annotations in _annotations.tsx.
   const now = markedOf(passage, marks);
   const afterGesture = gesture
     ? markedOf(passage, setRange(passage, marks, gesture.from, gesture.to, gesture.category))
     : now;
   const answer = showAnswer ? answerRanges(passage) : [];
+  // The required runs, listed in words below the passage.
   const correct = answer.filter(({ role }) => role === 'required');
   const annotations: Annotations = {
     passage, parts, now, next: afterGesture, answer, inMarkView, id, t, onToggle,
@@ -175,7 +211,11 @@ export default function TextSelectionInput(props: RuntimeProps) {
         aria-label={prompt ? undefined : t('passage')}
         className={`lo-text-selection__passage rendered-markdown${markViewClass}`}
       >
-        {/* By text: a word that is replaced under the pointer must take the click with it. */}
+        {/*
+          Keyed by the passage's text, so the Mark view is rebuilt when a target's
+          text changes: a click that began on a word that has since been replaced
+          must not land on its replacement.
+        */}
         <PassageView key={inMarkView ? text : 'read'} passage={passage} contentOf={renderBlock} />
       </div>
       {inMarkView && <div id={`${id}-end`} tabIndex={-1} />}

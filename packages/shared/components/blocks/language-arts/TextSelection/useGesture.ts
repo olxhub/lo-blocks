@@ -1,14 +1,28 @@
 // packages/shared/components/blocks/language-arts/TextSelection/useGesture.ts
 //
-// Selecting with a mouse: press on a choice, perhaps drag, release.
+// Drag to select: press the mouse on one choice, drag across others, release.
+// Every choice from the first to the last then gets what a click would have
+// given the first: selected if it was not, cleared if it was.
 //
-// A release on the choice of the press is a click, which goes to the checkbox
-// (_ChoiceControl.tsx). Any other release commits here; its click goes to an
-// element around both choices, so to no label. Touch, a pen, the keyboard and
-// assistive technology only ever reach the checkbox.
+// A gesture starts with a press on a choice and can end in two ways.
 //
-// The order of the writes: the anchor, then the answer if it changed, then the
-// anchor cleared. It follows from the order of the events, never from a timer.
+//   Released on another choice
+//     This hook commits the whole range in one edit. The browser's click
+//     event goes to an element that contains both choices, so no checkbox
+//     sees it.
+//
+//   Released on the same choice
+//     That is an ordinary click. This hook does nothing to the answer; the
+//     browser's click reaches the checkbox (_ChoiceControl.tsx), which
+//     toggles as it would for the keyboard. Committing here as well would
+//     toggle twice.
+//
+// Only a mouse drags. Touch, a pen, the keyboard and assistive technology
+// reach the checkboxes directly and never start a gesture.
+//
+// What is written, in order: the field `gestureAnchor` at the press, then the
+// answer if the release changed it, then `gestureAnchor` cleared. That order
+// comes from the order of the browser's events and never from a timer.
 
 import {
   useEffect, useEffectEvent, useLayoutEffect, useRef, useState,
@@ -16,57 +30,84 @@ import {
 } from 'react';
 import type { ChoiceIndex, Passage } from './types';
 
+/** A gesture in progress. */
 interface Gesture {
+  /** The pointer that pressed. Events from any other pointer are ignored. */
   pointerId: number;
-  /** Where the press was, and the last choice the pointer reached. */
+  /** The choice that was pressed, and the last choice the pointer has reached. */
   from: ChoiceIndex;
   to: ChoiceIndex;
-  /** What the choices become: a category, or null to clear. Fixed at the press. */
+  /**
+   * What the range will become on release: this category, or cleared if null.
+   * Decided at the press, from the pressed choice, and fixed for the gesture.
+   */
   category: string | null;
-  /** Released on the choice of the press: the click is still to come. */
+  /**
+   * True between a release on the pressed choice and the click event that
+   * follows it. The gesture is kept until then so that the anchor is cleared
+   * after the checkbox has toggled.
+   */
   released: boolean;
 }
 
 interface GestureOptions {
   passage: Passage;
+  /** False outside the Mark view: no gesture can start, and one in progress ends. */
   enabled: boolean;
+  /** What a press on this choice should do to it: a category, or null to clear. */
   categoryOnPress: (choiceIndex: ChoiceIndex) => string | null;
-  /** Called with the choice of a press, and with null when the gesture is over. */
+  /** Called with the pressed choice when a gesture starts, and with null when it ends. */
   setAnchor: (choiceIndex: ChoiceIndex | null) => void;
-  /** The arguments of marks.setRange. Called at most once, on release. */
+  /**
+   * Called at most once per gesture, on a release away from the pressed
+   * choice. The arguments are those of marks.setRange().
+   */
   commit: (from: ChoiceIndex, to: ChoiceIndex, category: string | null) => void;
 }
 
+/** The choice that a DOM element is in, if it is one of this passage's. */
 function choiceIndexAt(container: Element, element: Element | null): ChoiceIndex | null {
   const label = element?.closest<HTMLElement>('[data-choice]');
   if (!label || !container.contains(label)) return null;
-  // A cast: _ChoiceControl.tsx wrote the attribute from a ChoiceIndex.
+  // The cast is safe: _ChoiceControl.tsx wrote the attribute from a ChoiceIndex.
   return Number(label.dataset.choice) as ChoiceIndex;
 }
 
+/**
+ * Returns the gesture in progress, for the preview, and the props to spread
+ * on the element that contains the passage.
+ */
 export function useGesture({ passage, enabled, categoryOnPress, setAnchor, commit }: GestureOptions) {
   const container = useRef<HTMLDivElement>(null);
 
-  // HACK: the gesture is local state, not a field. The log has the press
-  // (gestureAnchor), the answer if the release changed it, and the end
-  // (gestureAnchor null); it does not have the path of the drag. So an analyst
-  // cannot recover what the learner swept across before releasing, and a
-  // replay shows no preview. The answer itself replays exactly: the release
-  // writes it whole, and nothing is derived from this state but the preview.
-  // TODO(later): the gesturePath field that is commented out in
-  // TextSelectionInput.ts closes that hole, and this state then becomes a read
-  // of it. It needs a field that batches samples into one event: a stateField
-  // with an encoder (lib/state/encode.ts) looks like one, and is not tried here.
+  // HACK: the gesture is local state and not a field, against this block's
+  // rule that interaction state is in fields. A field would write one event
+  // for every choice a drag crosses. Whether that is too many has not been
+  // measured, and the platform has no field yet that batches them.
+  //
+  // What that costs. The log has the press (gestureAnchor), the answer if the
+  // release changed it, and the end (gestureAnchor null). It does not have
+  // the path of the drag, so an analyst cannot recover what the learner swept
+  // across before releasing, and a replay shows no preview. The answer itself
+  // replays exactly: the release writes it whole, and only the preview is
+  // derived from this state.
+  //
+  // TODO(later): a `gesturePath` field (commented out in TextSelectionInput.ts)
+  // closes the hole, and this state becomes a read of it. That needs a field
+  // that batches many samples into one event. A stateField with an encoder
+  // (lib/state/encode.ts) looks like one; it has not been tried here.
   const [gesture, setGesture] = useState<Gesture | null>(null); // useState-ok: see HACK above
   // END HACK
 
   const onPointerDown = ({ target, pointerId, pointerType, button, ctrlKey }: ReactPointerEvent) => {
-    // Only a mouse: other pointers are captured, so the click after a drag
-    // goes to the element that was pressed, which would toggle twice.
+    // Only a mouse. The browser captures touch and pen pointers, so the click
+    // after a drag would go to the pressed choice and toggle it a second time.
     // TODO(later): dragging with a pen.
     if (!enabled || pointerType !== 'mouse') return;
-    // Control-click opens the context menu on a Mac, and may have no release.
+    // The main button only. Control-click opens the context menu on a Mac, and
+    // may never send a release.
     if (button !== 0 || ctrlKey) return;
+    // One gesture at a time.
     if (gesture && !gesture.released) return;
     const from = choiceIndexAt(container.current!, target as Element);
     if (from === null) return;
@@ -74,44 +115,55 @@ export function useGesture({ passage, enabled, categoryOnPress, setAnchor, commi
     setAnchor(from);
   };
 
-  // A press on selected text (Ctrl+A) or an image can start the browser's
-  // drag and drop, which cancels the pointer.
+  // Pressing on text that is selected in the browser's sense (after Ctrl+A),
+  // or on an image, can start the browser's own drag and drop, which cancels
+  // the pointer. During a gesture that is prevented.
   const onDragStart = (event: DragEvent) => {
     if (gesture && !gesture.released) event.preventDefault();
   };
 
-  // An effect event: the cleanup below runs long after the render that made
-  // it, and has to end the gesture of the latest one.
+  // Ends whatever gesture is in progress. An effect event, because the cleanup
+  // below runs long after the render that created it, and must see the
+  // gesture of the latest render.
   const endGesture = useEffectEvent(() => {
     if (!gesture) return;
     setGesture(null);
     setAnchor(null);
   });
 
-  // A gesture ends with its passage, with the Mark view, and at unmount. By
-  // value: equal content can come as another object. A layout effect, so that
-  // no event comes between the change and the end.
-  // eslint-plugin-react-hooks 5.2 does not know effect events (6.1 does): it
-  // asks for endGesture in the list, where an effect event must not be.
+  // A gesture is abandoned when the passage's text changes, when the Mark view
+  // closes, and at unmount: its choice indices no longer mean anything.
+  //
+  // The dependencies compare the passage by its text, not by identity, since
+  // an equal passage can arrive as a new object. It is a layout effect so
+  // that no pointer event can arrive between the change and the gesture's end.
+  //
+  // The lint rule is disabled because eslint-plugin-react-hooks 5.2 does not
+  // know effect events (6.1 does). It asks for endGesture in the dependency
+  // list, where an effect event must not be.
   // eslint-disable-next-line react-hooks/exhaustive-deps
   useLayoutEffect(() => () => endGesture(), [passage.text, passage.choices.length, enabled]);
 
-  // The listeners of the gesture as it is now. `commit` and `setAnchor` are
-  // new functions at every render of the block, and so are the listeners.
+  // The window listeners for the gesture in its current state. They are
+  // replaced at every render of the block, because `commit` and `setAnchor`
+  // are new functions each time.
   useEffect(() => {
     if (!gesture) return;
     const listeners = new AbortController();
     const { signal } = listeners;
-    // Once: an event that comes before the end is rendered finds no listener.
+    // Removes the listeners at once, so that an event arriving before the next
+    // render cannot end the gesture a second time.
     const end = () => {
       listeners.abort();
       setGesture(null);
       setAnchor(null);
     };
     if (gesture.released) {
-      // The click reaches the window after the checkbox has changed. Other input
-      // first means that no click is coming. Capturing, so that a press ends
-      // this gesture before it starts the next.
+      // Released on the pressed choice: wait for the click. It reaches the
+      // window after the checkbox has toggled, and then the gesture ends. If
+      // any other input arrives first, no click is coming, and the gesture
+      // ends there. Those listeners capture, so that a new press ends this
+      // gesture before onPointerDown starts the next.
       window.addEventListener('click', end, { signal });
       for (const instead of ['pointerdown', 'pointermove', 'keydown']) {
         window.addEventListener(instead, end, { signal, capture: true });
@@ -119,18 +171,21 @@ export function useGesture({ passage, enabled, categoryOnPress, setAnchor, commi
       return () => listeners.abort();
     }
 
-    // Kept here too, as a release can come before the last move is rendered.
+    // The last choice reached. Also in gesture.to, but a release can arrive
+    // before the render that follows the last move, so the latest is kept here.
     let { to } = gesture;
     const under = ({ clientX, clientY }: PointerEvent) =>
       choiceIndexAt(container.current!, document.elementFromPoint(clientX, clientY));
     const onMove = (event: PointerEvent) => {
-      // Released where the page was not told, as under a system dialog.
+      // No button is down, so the release happened where the page could not
+      // see it, such as over a system dialog.
       if (event.buttons === 0) {
         end();
         return;
       }
       const reached = under(event);
-      // Between choices, or outside: the last one reached counts.
+      // Over a gap between choices, or outside the passage: the range still
+      // ends at the last choice reached.
       if (reached === null || reached === to) return;
       to = reached;
       setGesture({ ...gesture, to });
@@ -145,7 +200,7 @@ export function useGesture({ passage, enabled, categoryOnPress, setAnchor, commi
       end();
     };
 
-    // On the window, as a drag may leave the passage.
+    // Listeners go on the window, because a drag may leave the passage.
     const listen = (
       type: 'pointermove' | 'pointerup' | 'pointercancel', listener: (event: PointerEvent) => void,
     ) => {
@@ -161,7 +216,7 @@ export function useGesture({ passage, enabled, categoryOnPress, setAnchor, commi
   }, [gesture, commit, setAnchor]);
 
   return {
-    /** What release would do now. */
+    /** The gesture in progress, or null. The caller draws its preview from it. */
     gesture,
     containerProps: { ref: container, onPointerDown, onDragStart },
   };

@@ -1,13 +1,24 @@
 // packages/shared/components/blocks/language-arts/TextSelection/_Controls.tsx
 //
-// What surrounds a passage: radio groups, and the list of selections.
+// The controls around the passage. Both are plain HTML form controls.
+//
+//   Radios         A labelled group of radio buttons. Used twice: for the
+//                  view (Read / Mark) and for the category that new
+//                  selections get.
+//   SelectionList  "Your selections": each selected run with a menu to
+//                  change its category and a button to remove it. Shown
+//                  only when the passage has categories. It lets a learner
+//                  review and fix an answer without finding each word in
+//                  the passage again, which matters most with a keyboard.
 
 import React, { useEffect, useId, useRef } from 'react';
 import type { SelectedRange } from './marks';
 import type { ChoiceIndex } from './types';
 
 interface RadiosProps {
+  /** The group's visible name. */
   legend: string;
+  /** `tone`, if given, colours the label as that category (toneOf in _annotations.tsx). */
   options: { value: string; label: string; tone?: number }[];
   value: string;
   onChange: (value: string) => void;
@@ -40,23 +51,33 @@ export function Radios({ legend, options, value, onChange }: RadiosProps) {
 }
 
 interface SelectionListProps {
+  /** The selected runs, in passage order. */
   items: SelectedRange[];
   categories: string[];
   t: (key: string, values?: Record<string, unknown>) => string;
-  /** The arguments of marks.setRange. `category` null: remove. */
+  /**
+   * Called to change a run's category, or with `category` null to remove it.
+   * The arguments are those of marks.setRange().
+   */
   onChange: (from: ChoiceIndex, to: ChoiceIndex, category: string | null) => void;
 }
 
 export function SelectionList({ items, categories, t, onChange }: SelectionListProps) {
   const heading = useId();
   const group = useRef<HTMLDivElement>(null);
-  // useRef: the choice whose row should have the focus once a change of
-  // category is rendered: rows may merge then, and the control that had the
-  // focus goes. Replay: focus is not in the log, so there is none to restore;
-  // nothing shown or stored depends on this.
+  // Keeping keyboard focus across a change of category. Changing a run's
+  // category can merge it with a neighbour, and then the menu that had focus
+  // no longer exists. So the handler notes a choice in the run here, and once
+  // the new rows are rendered, the effect below focuses the row that now
+  // holds that choice.
+  //
+  // useRef: holds a pending focus between an event and the next render.
+  // Replay: focus is not in the log, so there is nothing to restore; nothing
+  // shown or stored depends on this.
   const focusOn = useRef<number | null>(null);
-  // By value, as `items` is a new array at every render, also before the change
-  // arrives.
+  // The rows as a string, so that the effect runs when their content changes.
+  // `items` itself is a new array at every render, including renders before
+  // the change has arrived from the store.
   const rows = JSON.stringify(items.map(({ from, to, category }) => [from, to, category]));
   useEffect(() => {
     const choiceIndex = focusOn.current;
@@ -78,7 +99,8 @@ export function SelectionList({ items, categories, t, onChange }: SelectionListP
       {items.length === 0 ? <p>{t('nothingSelected')}</p> : (
         <ul>
           {items.map(({ from, to, text, category }, i) => (
-            // A stored answer can have one choice in two categories.
+            // The key cannot be `from` alone: a stored answer can have the same
+            // choice in two categories, as two rows.
             <li key={`${from}-${items.slice(0, i).filter(item => item.from === from).length}`}>
               <span dir="auto">{text}</span>
               <select
@@ -94,7 +116,8 @@ export function SelectionList({ items, categories, t, onChange }: SelectionListP
               <button
                 type="button"
                 onClick={() => {
-                  // The button goes, and focus would go with it.
+                  // This button is about to disappear. Move focus to the list
+                  // first, or it would be lost to the top of the page.
                   group.current!.focus();
                   onChange(from, to, null);
                 }}
