@@ -39,9 +39,8 @@ export function gradeSelections(
 
 /**
  * `input` is the input's value: its selections, normalized. `inputApi` is its
- * locals.
- *
- * Defaults are here, not in the schema, as SimpleTextSelection generates graders without them.
+ * locals. Defaults are here, not in the schema: SimpleTextSelection generates
+ * graders without them.
  */
 function gradeFromInput(props: RuntimeProps, { input, inputApi }): RawGraderResult {
   const { scoring = 'rightMinusWrong', penalty = 1 } = props;

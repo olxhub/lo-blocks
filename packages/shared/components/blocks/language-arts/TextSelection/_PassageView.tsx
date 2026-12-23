@@ -14,8 +14,7 @@ interface PassageViewProps {
   contentOf: (block: Block) => ReactNode;
 }
 
-// "#" is <h3>: a passage is embedded in a page (h1) under a title (h2). Levels
-// below "####" are all <h6>.
+// "#" is <h3>: a passage is in a page (h1) under a title (h2). Below "####" all are <h6>.
 const HEADINGS = ['h3', 'h4', 'h5', 'h6'] as const;
 
 export function PassageView({ passage, contentOf }: PassageViewProps) {

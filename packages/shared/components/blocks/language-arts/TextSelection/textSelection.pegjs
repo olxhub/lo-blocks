@@ -3,10 +3,12 @@ description: A passage in which learners select words, phrases, sentences or par
 ---*/
 // packages/shared/components/blocks/language-arts/TextSelection/textSelection.pegjs
 //
-// The TextSelection source format: up to four sections, each separated by a
-// line containing only "---". Only the first two are required.
+// The TextSelection source format: syntax only. What depends on words, choices
+// or other sections (empty runs, unknown IDs, unreachable rules) is in passage.ts.
 //
-//   Which words name what the learner already knows?         prompt
+// Up to four sections, separated by lines of only "---"; the first two are required.
+//
+//   Which words name what the learner already knows?         prompt (Markdown)
 //   ---
 //   # Prior knowledge                                        passage
 //   {The} [prior knowledge|prior] of a ~~teacher~~ matters.
@@ -17,72 +19,36 @@ description: A passage in which learners select words, phrases, sentences or par
 //   ---
 //   prior: This is what new ideas attach to.                 properties by ID
 //
-// Passage: a small Markdown subset.
+// Passage    # Heading   - item   1. item   > quote   *em*   **strong**
+//            [text](url)   ![alt](url)   \ before punctuation or § makes it literal
+// Key        [required]   {optional}: no credit, no penalty   ~~decoy~~: tempting
+//            and wrong. Plain text is wrong if selected. Brackets do not nest,
+//            and close in the block they open in.
+// Suffix     [asks|verb]   [The sky is blue.|:claim]   [The sky is blue.|c1:claim]
+//            an ID, a category or both, after one bar; \| is a literal bar.
+// Cuts       I § went § [to school|:pp]    § ends a stretch for pick="between-cuts",
+//            and is not displayed. Line ends are cuts too.
+// Links      "(" right after "]" always makes a link: write [text] (aside) or
+//            [text]\(aside) for a required run, [[text](url)] for a required link.
+// Rules      "condition: feedback"; the first that holds is used. A condition is
+//            "all" (every required run, no errors), comparisons of `found` and
+//            `errors` ("found>=2, errors=0"), or nothing (the fallback).
+// Properties "id: feedback"; "a & b: feedback" applies when either is touched.
+//            TODO(later): more properties than feedback, hence the name.
 //
-//   # Heading   - item   1. item   > quote   *em*   **strong**
-//   [text](url)   ![alt](url)
-//   A bare ">" separates the paragraphs of a quote.
-//   A backslash makes any ASCII punctuation character, or §, literal.
+// Unlike CommonMark, because passages are transcripts and summaries typed one
+// line per turn or finding: a newline in a block is a visible line break; any
+// line may start a list or quote, and an unindented line ends one; `*`, `+`
+// and `•` also mark list items; ordered markers have at most three digits
+// ("1984. It began" is prose). There is no strikethrough.
 //
-// Answer key: the shape of the bracket is the role of the text.
-//
-//   [text]     required
-//   {text}     optional: no credit, no penalty
-//   ~~text~~   decoy: tempting and wrong
-//   plain      neutral: wrong if selected
-//
-// After one bar, an ID, a category, or both. Names are letters, digits, _ and -.
-//
-//   [asks|verb]    [The sky is blue.|:claim]    [The sky is blue.|c1:claim]
-//
-// Cuts: § ends a stretch of text, for pick="between-cuts". Not displayed. The
-// ends of lines and blocks are always cuts.
-//
-//   I § went § [to the house|:pp] § [to school|:pp]
-//
-// Where notations meet:
-//
-//   [text](url)          a link, and only a link: "(" right after "]" always is
-//   [text] (aside)       a required run, then a parenthesis; so is [text]\(aside)
-//   [[text](url)]        a required run containing a link
-//   [a [b] c]  {a [b]}   error: key brackets do not nest
-//   [a|b|c]              error: one bar. Write \| for a literal one
-//   ~~text~~             always a decoy; there is no strikethrough
-//   <<text>>             error: the notation of an earlier format for a decoy.
-//                        Write \<< to show it
-//   [a                   error: brackets close in the block they open in
-//   *a    [a *b] c*      emphasis left open in its block, bracket or link is
-//                        shown literally, with a warning
-//
-// Scoring rules: "condition: feedback", one a line; the first that holds is
-// used. A condition is "all" (every required run, no errors), or comparisons
-// of `found` and `errors` ("found>=2, errors=0"), or nothing (the fallback).
-//
-// Properties by ID: "id: feedback". "a & b: feedback" applies when the learner
-// touches either. TODO(later): more properties than feedback, hence the name.
-//
-// Differences from CommonMark, all because our passages are transcripts and
-// article summaries typed one line per turn, field or finding:
-//   - A newline inside a block is a visible line break, not a space.
-//   - Any line may start a list or quote, without a preceding blank line.
-//   - An unindented line after a list item or quote starts a new paragraph.
-//   - `*`, `+` and `•` also mark list items; text pasted from Word and PDF has `•`.
-//   - Ordered markers have at most three digits: "1984. It began" is prose.
-//
-// ─── For maintainers ───
-//
-// Every input parses: mistakes match recovery rules, which report() a
-// diagnostic and carry on, so an author sees all of them at once.
-//   parse(source, { recover: true })  returns them as `diagnostics`
-//   parse(source)                     throws the first error, with its location,
-//                                     as the editor and preview tools expect
-//
-// Rules that report(), or that change `closer` or `block`, must match exactly
-// once: never put them in a lookahead, or before something that can fail. So
-// closing delimiters are optional, and "[" is one rule for both of its uses.
-//
-// This file covers syntax. What depends on words, choices or other sections
-// (empty runs, unknown IDs, unreachable rules) is in passage.ts.
+// For maintainers. Every input parses: mistakes match recovery rules, which
+// report() a diagnostic and carry on. parse(source, { recover: true }) returns
+// them as `diagnostics`; parse(source) throws the first error, as the editor
+// and preview tools expect. A rule that reports, or that changes `closer` or
+// `block`, must match exactly once: never in a lookahead, nor before something
+// that can fail. Hence closing delimiters are optional, and "[" is one rule
+// for both of its uses.
 
 {
   const diagnostics = [];
@@ -212,8 +178,8 @@ Passage "passage"
       return { blocks, source: { start: blocks[0]?.source.start ?? start, end } };
     }
 
-// Blocks are a flat list; nesting shows only as the `indent` of a list item,
-// the only kind that keeps it. The predicate sets `block` for Continuation.
+// A flat list: nesting shows only as the `indent` of a list item. The
+// predicate sets `block` for Continuation.
 Block
   = indent:Indent start:Offset
     kind:(Heading / Blockquote / ListItem / Paragraph)
@@ -250,8 +216,7 @@ EmptyLine
   = BlankLine
   / Indent QuoteMarker LineEnd
 
-// A line break inside a block. The next line belongs to the same block if it
-// looks like it, which depends on the kind of block.
+// The next line belongs to the same block if it looks like it, by the kind of block.
 LineBreak "line break"
   = br:BreakNode next:Inline? { return [br, next]; }
 
@@ -291,9 +256,8 @@ Inline
 PlainText "text"
   = [^\r\n\t\v\f\uFEFF\p{Z}\\§\[\]{}~|*!<]u+ { return literal(text()); }
 
-// A space or line break takes what follows it into its own match. So a "*"
-// after a space can open emphasis, but is never taken as the end of emphasis
-// that is open around it.
+// A space or line break takes what follows into its own match, so that a "*"
+// after a space can open emphasis but never closes it.
 Spaces
   = space:SpaceText next:Inline? { return [space, next]; }
 
@@ -314,10 +278,7 @@ Image "image: ![alt](url)"
       return { type: 'image', alt: alt.join(''), src, source: here() };
     }
 
-// [required]  [required|id:category]  [link text](url)
-//
-// One rule, because whether "[" opens a key run or a link is known only at the
-// other end, and by then the text between has been parsed.
+// One rule: whether "[" opens a key run or a link is known only at the other end.
 RequiredOrLink "[required] or [link](url)"
   = open:OpenSquare content:Inline* suffix:Suffix? close:CloseSquare? {
       if (!close?.link) return keyNode('required', open, content, suffix, close);
@@ -344,7 +305,6 @@ LinkTarget
 Url "URL without spaces or parentheses"
   = $[^\r\n\t\v\f\uFEFF\p{Z}()]u+
 
-// {optional}
 Optional "{optional}"
   = open:OpenCurly content:Inline* suffix:Suffix? close:"}"? {
       return keyNode('optional', open, content, suffix, close);
@@ -353,7 +313,6 @@ Optional "{optional}"
 OpenCurly
   = "{" { return openBracket(); }
 
-// ~~decoy~~
 Decoy "~~decoy~~"
   = open:OpenTildes content:Inline* suffix:Suffix? close:"~~"? {
       return keyNode('decoy', open, content, suffix, close);
@@ -421,7 +380,6 @@ LoneSymbol
 
 // ─── Scoring rules ──────────────────────────────────────────────────────────
 
-// One rule a line, "conditions: feedback"; the first that holds is used.
 ScoringRules "scoring rules"
   = rules:(BlankLine { return null; } / !Separator Indent @ScoringLine LineEnd)* {
       return rules.filter(Boolean);
@@ -470,7 +428,6 @@ BadRule
 
 // ─── Properties by ID ───────────────────────────────────────────────────────
 
-// One a line, "id: feedback" or "id & id: feedback".
 Properties "properties by ID"
   = entries:(BlankLine { return null; } / !Separator Indent @(FeedbackById / BadRule) LineEnd)* {
       return entries.filter(Boolean);

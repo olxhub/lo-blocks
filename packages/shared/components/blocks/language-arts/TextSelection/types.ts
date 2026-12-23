@@ -3,30 +3,24 @@
 // Data types shared by the grammar, the pure modules, the blocks and the renderer.
 //
 // Vocabulary
-//   Source        what the author typed. Display text: what the learner reads,
-//                 without markup (`Passage.text`).
-//   Block         a heading, paragraph, quote or list item of the passage. Not
-//                 an OLX block.
+//   Display text  what the learner reads: the source without markup (Passage.text).
+//   Block         a heading, paragraph, quote or list item. Not an OLX block.
 //   Piece         the smallest thing that can be selected: a word.
 //   Run           neighbouring pieces in one block.
 //   Cut           an authored § or a line break. Stretch: the text between two.
-//   Choice        the run that one click takes. pick= decides which runs are
-//                 choices.
-//   Key           the author's answer: runs that are required, optional or
-//                 decoys. A choice that meets none of them is neutral, which
-//                 is wrong if selected.
+//   Choice        the run that one click takes; pick= decides which runs are choices.
+//   Key           the author's answer: required, optional and decoy runs. A
+//                 choice that meets none is neutral, and wrong if selected.
 //   Marks         the learner's answer in memory: (choice, category) pairs.
-//   Selection     the learner's answer as stored: one record per selected run.
-//   Address       how a selection names its run: by its words, not by offsets
-//                 (address.ts).
-//   Tree          the syntax of a source. Activity: the checked model built
-//                 from it, which everything after loading uses.
+//   Selection     the learner's answer as stored: one record per selected run,
+//                 which it names by an address (address.ts).
+//   Tree          the syntax of a source. Activity: the checked model built from it.
 //
 // Numbers
-//   start, end    half-open [start, end) in UTF-16 code units. Into the source
-//                 in a field named `source`; otherwise into the display text.
+//   start, end    half-open, in UTF-16 units: into the source in a field named
+//                 `source`, otherwise into the display text.
 //   first, last   indices into Passage.pieces, both inclusive.
-//   choiceIndex   index into Passage.choices. So are `from` and `to`: both
+//   choiceIndex, from, to   indices into Passage.choices; from..to is
 //                 inclusive, in either order.
 
 export interface TextRange {
@@ -34,10 +28,7 @@ export interface TextRange {
   end: number;
 }
 
-/**
- * The category of every mark in a passage that declares none. Where some are
- * declared, only grading.correctMarks() has it: any category would do. Never stored.
- */
+/** The category of every mark where none are declared. Never stored. */
 export const NO_CATEGORY = '';
 
 export interface Diagnostic {
@@ -45,7 +36,6 @@ export interface Diagnostic {
   severity: 'error' | 'warning';
   code: string;
   message: string;
-  /** Position in the source string. */
   source: TextRange;
 }
 
@@ -59,16 +49,13 @@ interface NodeBase {
   display: TextRange;
 }
 
-/**
- * Within a block, the display ranges of the leaves tile the block's range, so a
- * renderer draws each text leaf as text.slice(display.start, display.end).
- */
+/** Within a block, the display ranges of the leaves tile the block's range. */
 export type LeafNode = NodeBase & (
   /** `value` is unescaped but not whitespace-normalized; the display slice is. */
   | { type: 'text'; value: string }
-  /** A line break: one "\n" of the display text. */
+  /** One "\n" of the display text. */
   | { type: 'break' }
-  /** An authored §. Like an image, it adds nothing to the display text: its range is empty. */
+  /** A cut, like an image, has an empty display range. */
   | { type: 'cut' }
   | { type: 'image'; alt: string; src: string }
 );
@@ -78,7 +65,7 @@ export type ContainerNode = NodeBase & { children: InlineNode[] } & (
   | { type: 'strong' }
   /** `href` is unvalidated author input; the renderer must check its scheme. */
   | { type: 'link'; href: string }
-  /** One bracket of the key. `id` and `category` are absent, not empty, when not authored. */
+  /** `id` and `category` are absent, not empty, when not authored. */
   | { type: 'key'; role: KeyRole; id?: string; category?: string }
 );
 
@@ -95,7 +82,7 @@ export type BlockKind =
 /** Blocks are a flat list. List markers are presentation, not display text. */
 export type Block = NodeBase & { children: InlineNode[] } & BlockKind;
 
-/** A node without its display range. */
+/** A node as parsed: without display ranges. */
 export type Unplaced<T> = T extends { children: InlineNode[] }
   ? Omit<T, 'display' | 'children'> & { children: Unplaced<InlineNode>[] }
   : Omit<T, 'display'>;
@@ -118,7 +105,6 @@ export interface FeedbackById {
 }
 
 export interface Tree {
-  /** Markdown. */
   prompt: string;
   /** Null if there is none, which is also a diagnostic. */
   passage: { blocks: Unplaced<Block>[]; source: TextRange } | null;
@@ -129,20 +115,13 @@ export interface Tree {
 // --- Activity: the one model for the renderer, the graders and validation ---
 
 /**
- * The piece= attribute. Only words today, so nothing reads it. Another kind
- * would be another rule in passage.findPieces() and another spelling in
- * address.ts.
- * TODO(later): letters, syllables, punctuation.
+ * The piece= attribute. Only words today, so nothing reads it.
+ * TODO(later): letters, syllables, punctuation: a rule in passage.findPieces()
+ * and a spelling in address.ts for each.
  */
 export type PieceKind = 'word';
 
-/**
- * The pick= attribute: what one click selects.
- *   piece         one piece
- *   between-cuts  a stretch
- *   block         a block
- *   bracketed     a run of the key; other text cannot be selected
- */
+/** The pick= attribute: one click selects a piece, a stretch, a block, or a run of the key (nothing else can be selected). */
 export type PickRule = 'piece' | 'between-cuts' | 'block' | 'bracketed';
 
 export interface PassageOptions {
@@ -152,43 +131,33 @@ export interface PassageOptions {
 }
 
 export interface Piece extends TextRange {
-  /** Index into `blocks`. */
+  /** Index into Passage.blocks. */
   block: number;
 }
 
-/** Piece indices, both inclusive, in one block. */
 export interface Run {
   first: number;
   last: number;
 }
 
-/** neutral: meets no run of the key. */
 export type ChoiceRole = KeyRole | 'neutral';
 
-/**
- * The range is what is displayed as the choice. For a stretch or a block that
- * includes the punctuation attached to its first and last pieces.
- */
+/** The range is what is displayed as the choice: a stretch or block with the punctuation attached to its ends. */
 export interface Choice extends Run, TextRange {
   role: ChoiceRole;
 }
 
-/** One bracket of the key, as the pieces in it. */
 export interface KeyRun extends Run {
   role: KeyRole;
   id?: string;
   category?: string;
 }
 
-/**
- * Plain JSON, as it is part of the content that a server sends to the browser.
- * Never mutated: address.ts and TextSelectionInput.ts memoize on its identity.
- */
+/** Plain JSON: the server sends it to the browser. Never mutated: its identity is a memo key. */
 export interface Passage {
   /** Display text; blocks joined by "\n\n", line breaks "\n". */
   text: string;
   blocks: Block[];
-  /** Kept for marks.groupMarks(): only `piece` merges neighbouring choices into one selection. */
   pick: PickRule;
   pieces: Piece[];
   /** Disjoint, ascending. */
@@ -211,7 +180,7 @@ export interface Activity {
 
 /** `category` is present exactly when the input declares categories. */
 export interface Selection {
-  /** An address (address.ts), not a TextRange. The name is the stored format's. */
+  /** An address, not a TextRange. The name is the stored format's. */
   span: string;
   category?: string;
 }

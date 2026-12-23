@@ -1,9 +1,7 @@
 // packages/shared/components/blocks/language-arts/TextSelection/grading.ts
 //
-// Prototype scoring, to be revisited once usage shows what is wanted.
-//
-// Score and feedback both come from one Stats, so that what the learner reads
-// cannot contradict how they were graded.
+// Prototype scoring, to be revisited once usage shows what is wanted. Score
+// and feedback both come from one Stats, so they cannot contradict each other.
 //
 // TODO(later), each as another grader:
 //   - every choice has to be given a category;
@@ -19,13 +17,11 @@ export type Scoring = typeof SCORING[number];
 
 /** `required` and `found` count runs of the key; `selected` and `errors` count choices. */
 export interface Stats {
-  /** Selected choices. */
   selected: number;
-  /** Required runs. */
   required: number;
   /** Required runs selected in full, in their category if they have one. */
   found: number;
-  /** Wrong choices selected. A choice is one error, in however many categories it is selected. */
+  /** Wrong choices selected; one error each, in however many categories. */
   errors: number;
   /** IDs of the runs of which any part is selected. */
   touchedIds: string[];
@@ -59,11 +55,10 @@ const requiredCategoryOf = ({ key }: Passage, choice: Run) =>
   key.find(run => run.role === 'required' && run.category && meet(run, choice))?.category;
 
 /**
- * The correct answer, to be shown: every required choice, in the category that
- * the key requires. Where it requires none, that is NO_CATEGORY, also if the
- * passage declares categories: giving it one would tell the learner that it
- * matters, and would join it to a neighbour for which it does. Such marks count
- * as fully right in computeStats(), but are not an answer to store.
+ * The correct answer, to show and not to store: every required choice, in the
+ * category that the key requires. Where it requires none that is NO_CATEGORY,
+ * even if categories are declared: any other would tell the learner that it
+ * matters, and join the choice to a neighbour for which it does.
  */
 export function correctMarks(passage: Passage): Marks {
   return toMarks(passage, passage.choices.filter(choice => choice.role === 'required').map(choice =>
@@ -74,10 +69,7 @@ export function correctMarks(passage: Passage): Marks {
 const choicesOf = ({ choices }: Passage, run: Run) =>
   choices.flatMap((choice, choiceIndex) => (meet(choice, run) ? [choiceIndex] : []));
 
-/**
- * A fraction between 0 and 1. Null: nothing is required, so there is nothing
- * to grade. `rightMinusWrong` is `weighted` with a penalty of 1.
- */
+/** A fraction from 0 to 1, or null if nothing is required. `rightMinusWrong` is `weighted` with a penalty of 1. */
 export function scoreOf({ required, found, errors }: Stats, scoring: Scoring, penalty: number): number | null {
   if (required === 0) return null;
   switch (scoring) {

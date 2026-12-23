@@ -1,7 +1,7 @@
 // packages/shared/components/blocks/language-arts/TextSelection/address.ts
 //
-// Addresses: the canonical name of a run, as stored in a selection. The only
-// code that knows how they are spelled.
+// Addresses: the canonical name of a run, as stored in a selection. Only this
+// module knows how they are spelled.
 //
 //   I went home, then went out.
 //
@@ -24,14 +24,12 @@ interface PieceNames {
   indexByName: Map<string, number>;
 }
 
-// A Passage is never mutated, so its identity is a key.
 const namesByPassage = new WeakMap<Passage, PieceNames>();
 
 /**
- * The name of a piece is its text; the second and later pieces with one text
- * also get their occurrence, from 0: "went", "went.1". A text that itself ends
- * in ".digits" always gets one ("3.5.0"), so that a final ".digits" is always
- * an occurrence.
+ * A piece is named by its text, and from its second occurrence also by that:
+ * "went", "went.1". A text that itself ends in ".digits" always gets one
+ * ("3.5.0"), so that a final ".digits" is always an occurrence.
  */
 function pieceNames(passage: Passage): PieceNames {
   const known = namesByPassage.get(passage);
@@ -49,10 +47,7 @@ function pieceNames(passage: Passage): PieceNames {
   return result;
 }
 
-/**
- * The address of a run: "#id" if it is exactly a key run with an ID, otherwise
- * the names of its first and last pieces. The pieces between are not written.
- */
+/** "#id" if the run is exactly a key run with an ID, otherwise the names of its first and last pieces. */
 export function addressOf(passage: Passage, { first, last }: Run): string {
   const named = passage.key.find(run => run.id && run.first === first && run.last === last);
   if (named) return `#${named.id}`;

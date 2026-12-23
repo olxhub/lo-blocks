@@ -3,18 +3,14 @@
 // Collects a selection from a passage, optionally in categories. Useful alone
 // (ungraded) or under a TextSelectionGrader or TextSelectionCountGrader.
 //
-// How the parts connect:
-//
-//   Content load   OLX text -> authoring.loadPassage -> passage.parse (syntax,
-//                  textSelection.pegjs) -> passage.buildActivity -> Activity,
-//                  kept as this block's `kids`. Stored content is loaded on the
-//                  server, which sends the kids to the browser as JSON; content
-//                  typed into an editor is loaded in the browser.
-//   Browser        authoring.activityOf(props) -> _TextSelectionInput.tsx.
-//                  With target= there are no kids: the activity is built here
-//                  from the target's text, whenever that changes.
-//   Graders        locals.getActivity below, as inputApi.getActivity(); their
-//                  `input` is selectors.value, so already normalized.
+//   Content load   OLX text -> authoring.loadPassage -> passage.parse ->
+//                  passage.buildActivity -> Activity, kept as this block's
+//                  `kids`, which a server sends to the browser as JSON.
+//   Browser        authoring.activityOf(props) -> _TextSelectionInput.tsx. With
+//                  target= there are no kids: the activity is built from the
+//                  target's text, whenever that changes.
+//   Graders        inputApi.getActivity(); their `input` is selectors.value,
+//                  so already normalized.
 //   The answer     field `selections` -> marks.decode -> Marks -> marks.setRange
 //                  -> marks.encode -> field `selections` (useMarks.ts).
 
@@ -28,13 +24,10 @@ import { activityOf, loadPassage, passageAttributes } from './authoring';
 import { decode, normalize, selectedTexts } from './marks';
 import type { Activity, Passage, Selection } from './types';
 
-// Interaction state is state: in fields, so that it is logged and can be
-// reconstructed.
+// Interaction state is in fields too, so that it is logged.
 export const fields = state.fields([
   'selections', // The answer: Selection[], canonical when written
-  // Fields belong to a block type, so this exists without categories= too; it
-  // is then never written.
-  'activeCategory', // Category for new selections
+  'activeCategory', // Category for new selections; never written without categories=
   'gestureAnchor', // Address of the choice a pointer gesture started on, or null
   'view', // 'mark' or 'read'
 ]);
@@ -50,7 +43,6 @@ function selectActivity(reduxState: unknown, props: RuntimeProps): Activity {
 }
 
 // Subscribers compare by identity, so equal inputs must give the same array.
-// A Passage is never mutated, so its identity is a key.
 const NO_SELECTIONS: Selection[] = [];
 const normalizedByPassage = new WeakMap<Passage, WeakMap<object, Selection[]>>();
 
@@ -90,7 +82,6 @@ const TextSelectionInput = core({
       compute: ({ passage }: Activity, stored: unknown) => selectedTexts(passage, decode(passage, stored)),
     },
   },
-  // How a grader gets the activity: inputApi.getActivity().
   locals: {
     getActivity: (props: RuntimeProps, reduxState: unknown) => selectActivity(reduxState, props),
   },

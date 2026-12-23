@@ -8,7 +8,7 @@ import React, { memo, type MouseEvent, type ReactNode } from 'react';
 interface ChoiceControlProps {
   choiceIndex: number;
   selected: boolean;
-  /** Which of the colours: the index of the category among those declared. */
+  /** The index of the category: its colour. */
   tone: number;
   /** During a drag, what release would do to this choice, if anything. */
   preview?: 'select' | 'clear';
@@ -22,8 +22,7 @@ interface ChoiceControlProps {
 
 /**
  * Gives a click on the text to the checkbox. Not left to the label: Firefox
- * drops the click if the mouse moved more than about 2px since the press, as
- * in a drag along one sentence.
+ * drops the click if the mouse moved about 2px since the press.
  */
 function forwardClick(event: MouseEvent<HTMLLabelElement>) {
   const checkbox = event.currentTarget.querySelector('input')!;
@@ -34,11 +33,10 @@ function forwardClick(event: MouseEvent<HTMLLabelElement>) {
   checkbox.click();
 }
 
-// Every checkbox is a tab stop, also in a passage of hundreds of words. That
-// is slow for keyboard users, who have the skip link, but it is the native
-// behaviour that screen readers support.
-// TODO(later): one tab stop for a window of words, with arrow keys inside it.
-// It needs testing with screen readers first.
+// Every checkbox is a tab stop: slow in a long passage, hence the skip link,
+// but it is what screen readers support.
+// TODO(later): one tab stop for a window of words, with arrow keys inside it,
+// once tested with screen readers.
 //
 // Memoized, as a passage can have hundreds and a drag renders at every word.
 export const ChoiceControl = memo(function ChoiceControl({

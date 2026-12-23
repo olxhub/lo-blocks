@@ -11,8 +11,8 @@ const NO_SELECTIONS: Selection[] = [];
 
 /**
  * `edit` takes the arguments of marks.setRange, and starts from the marks as
- * rendered. The store takes a write, and React renders it, in microtasks, so
- * before the browser's next event.
+ * rendered: the store and React handle a write in microtasks, so before the
+ * browser's next event.
  */
 export function useMarks(props: RuntimeProps, passage: Passage) {
   const [selections, setSelections] = useFieldState(props, props.fields.selections, NO_SELECTIONS) as

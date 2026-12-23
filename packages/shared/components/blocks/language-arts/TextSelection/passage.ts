@@ -1,12 +1,11 @@
 // packages/shared/components/blocks/language-arts/TextSelection/passage.ts
 //
-// Source -> tree -> activity. The activity is the one model used by the
-// renderer, the graders and the check*() functions below:
+// Source -> tree (textSelection.pegjs) -> activity, the one model of the
+// renderer and the graders:
 //
 //   blocks -> display text -> pieces -> choices, with roles from the key
 //
-// The source format is defined in textSelection.pegjs. What is here depends on
-// words and choices, not on syntax.
+// The check*() functions report what depends on words and choices, not on syntax.
 
 import * as grammar from './_textSelectionParser';
 import type {
@@ -19,8 +18,7 @@ export function parse(source: string): { tree: Tree; diagnostics: Diagnostic[] }
   try {
     return grammar.parse(source, { recover: true });
   } catch (e) {
-    // Deep nesting overflows the stack of the recursive parser. Any other
-    // exception is a bug in the grammar, so it is not caught.
+    // Deep nesting overflows the parser's stack. Anything else is a bug in the grammar.
     if (!(e instanceof RangeError)) throw e;
     return {
       tree: { prompt: '', passage: null, rules: [], feedback: [] },
@@ -30,9 +28,8 @@ export function parse(source: string): { tree: Tree; diagnostics: Diagnostic[] }
 }
 
 /**
- * `source` as a string is the text of another OLX block (target=): paragraphs,
- * no key. `activity` is null on any error. The diagnostics are those of the
- * model only; a caller that parsed adds the parser's.
+ * A string `source` is the text of another OLX block (target=): paragraphs, no
+ * key. `activity` is null on any error. The parser's diagnostics are not included.
  */
 export function buildActivity(source: Tree | string, options: PassageOptions):
   { activity: Activity | null; diagnostics: Diagnostic[] } {
@@ -66,13 +63,12 @@ export function buildActivity(source: Tree | string, options: PassageOptions):
 
 // --- Tree ---
 
-// Plain text has no authored source. No diagnostic about a node can carry
-// this: such text has no key and no cuts.
+// Plain text has no authored source; having no key or cuts, it gets no diagnostic about a node either.
 const NOWHERE: TextRange = { start: 0, end: 0 };
 
 /** Blank lines separate paragraphs. Everything else is literal, "§" included. */
 function treeOfText(text: string): Tree {
-  // The same line ends as NewLine in the grammar.
+  // Line ends as NewLine in the grammar.
   const blocks = text.replace(/\r\n?/g, '\n').split(/\n(?:[ \t]*\n)+/).map((paragraph): Unplaced<Block> => ({
     type: 'paragraph',
     source: NOWHERE,
@@ -97,10 +93,8 @@ const isLeaf = (node: InlineNode | Unplaced<InlineNode>) => !('children' in node
 // --- Display text ---
 
 /**
- * The display text, and the blocks with their ranges in it.
- *
- * Runs of spaces and tabs collapse, and are dropped at line edges, so that
- * removing "§" from "One. § Two." leaves a single space.
+ * The display text, and the blocks with their ranges in it. Runs of spaces
+ * collapse, and go at line edges, so that "One. § Two." has a single space.
  */
 function layOut(blocks: Unplaced<Block>[]): { text: string; blocks: Block[] } {
   let text = '';
@@ -159,29 +153,23 @@ function place(node: Unplaced<Block> | Unplaced<InlineNode>, at: number, ranges:
 
 // --- Pieces ---
 //
-// The rule of thumb is that a piece is what a reader would point at as one
-// thing. Punctuation, whitespace and emoji are not pieces.
+// A piece is what a reader would point at as one thing; punctuation,
+// whitespace and emoji are not pieces. Stored addresses name words, so a
+// change here can orphan answers: hence explicit regexes, not Intl.Segmenter,
+// whose output varies by runtime.
 //
-// Stored addresses name words, so a change here can orphan answers. Explicit
-// regexes, not Intl.Segmenter, whose output varies by runtime.
-//
-// TODO(later): letters, syllables or punctuation as pieces (piece=). Chinese,
-// Japanese and Thai also need another rule: here an unspaced run of text is
-// one piece.
-//
-// Each *_PATTERN is the source of a regular expression.
+// TODO(later): Chinese, Japanese and Thai need another rule: here an unspaced
+// run of text is one piece.
 
-// A URL or DOI is one piece; the word rule would cut it at every slash and dot.
-// It must end in a letter, digit or slash, which leaves out the sentence's own
-// punctuation.
+// A URL or DOI is one piece. It ends in a letter, digit or slash, which leaves
+// out the sentence's own punctuation.
 const URL_PATTERN = String.raw`https?:\/\/[^\s<>"“”—]*[\p{L}\p{N}\/]`;
 const DOI_PATTERN = String.raw`10\.\p{Nd}{4,9}\/[^\s<>"“”—]*[\p{L}\p{N}]`;
 
 // U.S., e.g., a.m. -- with the final period, even when it also ends a sentence.
 const INITIALISM_PATTERN = String.raw`(?:\p{L}\p{M}*\.){2,}(?![\p{L}\p{N}])`;
 
-// Zero-width (non-)joiners occur inside words in Persian and Indic scripts;
-// a soft hyphen is invisible.
+// Zero-width (non-)joiners occur inside Persian and Indic words; a soft hyphen is invisible.
 const LETTERS_PATTERN = String.raw`[\p{L}\p{N}][\p{L}\p{M}\p{N}\u200C\u200D\u00AD]*`;
 
 // Apostrophes (straight or curly) and hyphens join: don't, climate-related.
@@ -195,10 +183,7 @@ const WORD_PATTERN = String.raw`(?:\p{Sc}(?=\p{N}))?${LETTERS_PATTERN}(?:${JOINE
 
 const PIECE = new RegExp([URL_PATTERN, DOI_PATTERN, INITIALISM_PATTERN, WORD_PATTERN].join('|'), 'gu');
 
-/**
- * Non-overlapping, non-empty, ascending. None contains whitespace: an address
- * joins two pieces with a space, and so no piece crosses a block boundary.
- */
+/** Disjoint, non-empty, ascending. None contains whitespace, which address.ts relies on, so none crosses a block. */
 function findPieces(text: string, blocks: Block[]): Piece[] {
   let block = 0;
   return Array.from(text.matchAll(PIECE), ({ index, 0: word }) => {
@@ -212,7 +197,6 @@ function findPieces(text: string, blocks: Block[]): Piece[] {
 
 const overlaps = (a: TextRange, b: TextRange) => a.start < b.end && b.start < a.end;
 
-/** The run of pieces that a range touches, or null. */
 function runTouching(range: TextRange, pieces: Piece[]): Run | null {
   const touched = pieces.flatMap((piece, i) => (overlaps(piece, range) ? [i] : []));
   return touched.length ? { first: touched[0], last: touched[touched.length - 1] } : null;
@@ -223,7 +207,6 @@ function keyRunOf({ role, id, category, display }: KeyNode, pieces: Piece[]): Ke
   return run && { ...run, role, ...(id && { id }), ...(category && { category }) };
 }
 
-/** The runs that one click takes, with what is displayed as each. */
 function findChoices(
   { text, blocks, pieces, key }: Pick<Passage, 'text' | 'blocks' | 'pieces' | 'key'>, pick: PickRule,
 ): (Run & TextRange)[] {
@@ -238,10 +221,7 @@ function findChoices(
   }
 }
 
-/**
- * The stretches of a block. A line break is a cut too.
- * TODO(later): stretches found by a sentence splitter or an author's pattern.
- */
+/** TODO(later): stretches found by a sentence splitter or an author's pattern. */
 function betweenCuts(block: Block): TextRange[] {
   const cuts = nodesIn([block]).filter(node => node.type === 'cut' || node.type === 'break');
   const starts = [block.display.start, ...cuts.map(cut => cut.display.end)];
@@ -266,13 +246,13 @@ function withPunctuation({ first, last }: Run, within: TextRange, pieces: Piece[
   return { start, end };
 }
 
-/** As overlaps(), for runs: do they share a piece? */
+/** Do the runs share a piece? */
 export const meet = (a: Run, b: Run) => a.first <= b.last && b.first <= a.last;
 
 /**
- * Required wins over decoy, which wins over optional. A choice is optional
- * only if optional runs cover every piece of it. One that mixes required text
- * with text outside the key is still `required`; checkChoices() rejects it.
+ * Required wins over decoy, which wins over optional; and optional runs must
+ * cover every piece. Required text mixed with text outside the key is still
+ * `required`: checkChoices() rejects it.
  */
 function roleOf(choice: Run, key: KeyRun[]): ChoiceRole {
   const touching = key.filter(run => meet(run, choice));

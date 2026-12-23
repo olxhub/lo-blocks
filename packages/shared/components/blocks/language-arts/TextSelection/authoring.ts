@@ -1,11 +1,8 @@
 // packages/shared/components/blocks/language-arts/TextSelection/authoring.ts
 //
-// OLX element -> activity, at content load. TextSelectionInput and
-// SimpleTextSelection share this. The activity is stored as the input's kids,
-// so the renderer and the graders read one parse.
-//
-// With target= the passage is the text of another OLX block, which is known
-// only at run time: activityOf() gives the activity in either case.
+// OLX element -> activity, at content load, for TextSelectionInput and
+// SimpleTextSelection. The activity is stored as the input's kids. With
+// target= the passage is known only at run time: activityOf() covers both.
 
 import { z } from 'zod';
 import { src, z_olx_boolean, z_stateRef } from '@/lib/blocks/attributeSchemas';
@@ -15,15 +12,14 @@ import type { OLXLoadingError } from '@/lib/types/errors';
 import { buildActivity, parse } from './passage';
 import type { Activity, Diagnostic, PassageOptions } from './types';
 
-// Attributes of an earlier format, refused by name so that old content fails
-// with a pointer to the replacement. Delete once course content has been migrated.
+// Attributes of an earlier format, refused with a pointer to the replacement.
+// Delete once course content has been migrated.
 const removed = z.never({
   invalid_type_error: 'no longer exists. Use pick="between-cuts", and cut the text with "§" (it is never displayed).',
 }).optional().describe('Removed: use pick="between-cuts"');
 
 const namesIn = (list?: string) => list?.split(',').map(name => name.trim()) ?? [];
 
-/** The attributes that describe a passage. TextSelectionInput and SimpleTextSelection both have them. */
 export const passageAttributes = {
   ...src,
   piece: z.enum(['word']).default('word').describe('The smallest thing that can be selected'),
@@ -40,10 +36,7 @@ export const passageAttributes = {
   separatorHidden: removed,
 };
 
-/**
- * What a TextSelectionInput entry holds as `kids`. `{ type: 'parsed', parsed }`
- * is the platform's shape for kids that are data and not blocks.
- */
+/** The `kids` of a TextSelectionInput, in the platform's shape for kids that are data. */
 export interface PassageKids {
   type: 'parsed';
   /** Null with target=. */
@@ -53,8 +46,8 @@ export interface PassageKids {
 const optionsOf = ({ piece, pick, categories }: Record<string, any>): PassageOptions =>
   ({ piece, pick, categories: namesIn(categories) });
 
-// Paragraphs are often one long line, so a message shows the text around the
-// problem: this many UTF-16 units before it, and this many in all.
+// A paragraph is often one long line, so a message shows only the text around
+// the problem: this many UTF-16 units before it, and this many in all.
 const EXCERPT_LEAD = 30;
 const EXCERPT_LENGTH = 90;
 
@@ -68,11 +61,9 @@ function formatDiagnostic({ message, source: at }: Diagnostic, source: string): 
 }
 
 /**
- * `ctx` is what the platform gives a child parser. Adds to its `parseDeps`
- * and `errors`.
- *
- * Throws on an authoring error, which parseOLX turns into a visible ErrorNode;
- * warnings go to the load report and leave the block usable.
+ * `ctx` is the platform's child-parser context; adds to its `parseDeps` and
+ * `errors`. Throws on an authoring error, which parseOLX shows in place of the
+ * block; warnings go to the load report.
  */
 export async function loadPassage(ctx: any): Promise<PassageKids> {
   const { definitionKey, tag, attributes, rawKids, provider, source: olxFile, parseDeps, errors } = ctx;
@@ -130,7 +121,6 @@ function activityOfText(text: string, options: PassageOptions): Activity {
 
 /** `targetText` is the value of the target= block, if there is one. */
 export function activityOf(props: RuntimeProps, targetText: unknown): Activity {
-  // The platform types kids as blocks; these are PassageKids (see loadPassage).
   return (props.kids as unknown as PassageKids).parsed
     ?? activityOfText(typeof targetText === 'string' ? targetText : '', optionsOf(props));
 }
