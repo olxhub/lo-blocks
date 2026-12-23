@@ -11,6 +11,7 @@
 // normalize() is idempotent, and decode(encode(marks)) gives the same marks.
 
 import { addressOf, resolveAddress } from './address';
+import { integers } from './passage';
 import { NO_CATEGORY, type Passage, type Run, type Selection, type TextRange } from './types';
 
 /** Opaque: read it with the functions below. */
@@ -63,13 +64,22 @@ function resolveRecords(passage: Passage, records: { span: string; category: str
  * and ends with the last piece of one; then every choice between is marked.
  * Duplicates and overlaps collapse. Exported for grading.correctMarks().
  */
-export function toMarks({ choices }: Passage, runs: CategorizedRun[]): Marks {
+export function toMarks(passage: Passage, runs: CategorizedRun[]): Marks {
   return new Set(runs.flatMap(({ run, category }) => {
-    const from = choices.findIndex(choice => choice.first === run.first);
-    const to = choices.findIndex(choice => choice.last === run.last);
-    if (from < 0 || to < 0) return [];
-    return integers(from, to).map(choiceIndex => markOf(choiceIndex, category));
+    const ends = choiceEndsOf(passage, run);
+    if (!ends) return [];
+    return integers(ends.from, ends.to).map(choiceIndex => markOf(choiceIndex, category));
   }));
+}
+
+/**
+ * The choice that starts with the first piece of the run, and the one that
+ * ends with its last. Null if either is missing.
+ */
+function choiceEndsOf({ choices }: Passage, run: Run): { from: number; to: number } | null {
+  const from = choices.findIndex(choice => choice.first === run.first);
+  const to = choices.findIndex(choice => choice.last === run.last);
+  return from < 0 || to < 0 ? null : { from, to };
 }
 
 /** 5. Grouping: pick="piece" merges neighbours on a line; otherwise one run per choice. */
@@ -108,11 +118,6 @@ function inOrder(passage: Passage, runs: CategorizedRun[]): CategorizedRun[] {
   return [...runs].sort((a, b) => a.run.first - b.run.first || rank(a) - rank(b));
 }
 
-/** Integers from `from` through `to`; none if `to` is less. */
-function integers(from: number, to: number): number[] {
-  return Array.from({ length: Math.max(to - from + 1, 0) }, (_, i) => from + i);
-}
-
 // --- Reading marks ---
 
 /** Null if not selected. If several are stored, the first in declared order. */
@@ -143,8 +148,8 @@ export interface SelectedRange extends TextRange {
 export function selectedRanges(passage: Passage, marks: Marks): SelectedRange[] {
   const { choices, text } = passage;
   return inOrder(passage, groupMarks(passage, marks)).map(({ run, category }) => {
-    const from = choices.findIndex(choice => choice.first === run.first);
-    const to = choices.findIndex(choice => choice.last === run.last);
+    // Never null: groupMarks() makes its runs of choices.
+    const { from, to } = choiceEndsOf(passage, run)!;
     const { start } = choices[from];
     const { end } = choices[to];
     return { from, to, start, end, text: text.slice(start, end), category };

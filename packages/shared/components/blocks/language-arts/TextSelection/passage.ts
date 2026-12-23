@@ -272,6 +272,11 @@ function withPunctuation({ first, last }: Run, within: TextRange, pieces: Piece[
 /** Do the runs share a piece? */
 export const meet = (a: Run, b: Run) => a.first <= b.last && b.first <= a.last;
 
+/** Integers from `from` through `to`; none if `to` is less. */
+export function integers(from: number, to: number): number[] {
+  return Array.from({ length: Math.max(to - from + 1, 0) }, (_, i) => from + i);
+}
+
 /**
  * Required wins over decoy, which wins over optional; and optional runs must
  * cover every piece. Required text mixed with text outside the key is still
@@ -285,8 +290,7 @@ function roleOf(choice: Run, key: KeyRun[]): Choice['role'] {
 }
 
 function isCovered({ first, last }: Run, runs: Run[]): boolean {
-  const pieceIndices = Array.from({ length: last - first + 1 }, (_, i) => first + i);
-  return pieceIndices.every(i => runs.some(run => run.first <= i && i <= run.last));
+  return integers(first, last).every(i => runs.some(run => run.first <= i && i <= run.last));
 }
 
 // --- Validation ---
