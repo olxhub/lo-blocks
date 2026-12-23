@@ -9,6 +9,10 @@
 // No hooks and no state: the same Annotations give the same content. Mark view:
 // a checkbox around each choice, which holds its markup. Read view: the markup,
 // links included, around the highlights.
+//
+// In three parts: what a block is cut into (the two views, the parts of the
+// Mark view), how one range is drawn (annotated() and what it is made of), and
+// the labels in words that follow a range.
 
 import React, { Fragment, type ReactNode } from 'react';
 import type { AnswerRange } from './grading';
@@ -139,7 +143,7 @@ function buildParts({ text, choices }: Passage, { display, children }: Block): M
   return parts;
 }
 
-// --- Annotation ---
+// --- Drawing one range ---
 
 interface AnnotationOptions {
   /** The choice that the range is, if it is one. */
@@ -160,70 +164,101 @@ function annotated(
   content: ReactNode,
   { choiceIndex = null, links = [], labels = true }: AnnotationOptions = {},
 ): ReactNode {
-  const { passage, now, next, answer, inMarkView, t, onToggle } = annotations;
-  // Null is unselected.
-  const categoryIn = ({ marks, ranges }: Marked) => (choiceIndex === null
-    ? ranges.find(selected => covers(selected, range))?.category ?? null
-    : categoryOf(passage, marks, choiceIndex));
-  const categoryNow = categoryIn(now);
-  const categoryNext = categoryIn(next);
-  const tone = toneOf(passage, categoryNext ?? categoryNow ?? NO_CATEGORY);
-  const change = changeOf(categoryNow, categoryNext);
-
-  const role = answer.find(marked => covers(marked, range))?.role;
-  const inner = role
-    ? <span className="lo-text-selection__answer-text" data-role={role}>{content}</span>
-    : content;
-
-  let highlighted = inner;
-  if (choiceIndex !== null) {
-    highlighted = (
-      <ChoiceControl
-        choiceIndex={choiceIndex}
-        selected={categoryNext !== null}
-        tone={tone}
-        preview={change}
-        describedBy={labelIdsOf(annotations, range)}
-        onToggle={onToggle}
-      >
-        {inner}
-      </ChoiceControl>
-    );
-  } else if (categoryNow !== null || categoryNext !== null) {
-    const Highlight = inMarkView ? 'span' : 'mark';
-    highlighted = (
-      <Highlight
-        className={categoryNext === null ? undefined : 'lo-text-selection__selected'}
-        data-tone={tone}
-        data-preview={change}
-      >
-        {inner}
-      </Highlight>
-    );
-  }
+  const look = lookOf(annotations, range, choiceIndex);
+  const text = answerText(annotations, range, content);
   return (
     <Fragment key={`${range.start}-${choiceIndex}`}>
-      {highlighted}
-      {/* Linked text is there to be selected, so what opens a link is beside it. */}
-      {links.map(({ href, display: { start, end } }) => (
-        <a
-          key={start}
-          href={href}
-          className="lo-text-selection__open"
-          aria-label={t('openLink', { text: passage.text.slice(start, end) || href })}
-        >
-          ↗
-        </a>
-      ))}
+      {choiceIndex === null
+        ? highlight(annotations, look, text)
+        : checkbox(annotations, range, choiceIndex, look, text)}
+      {openers(annotations, links)}
       {labels && labelsAfter(annotations, range)}
     </Fragment>
   );
 }
 
-/** What a release of the drag would do to text in these categories, if anything. */
-function changeOf(now: string | null, next: string | null): 'select' | 'clear' | undefined {
-  if (now === next) return undefined;
-  return next === null ? 'clear' : 'select';
+/** How a range shows the selection. */
+interface Look {
+  /** Selected once the drag is released; without a drag, selected. */
+  selected: boolean;
+  /** The colour of its category. */
+  tone: number;
+  /** What a release of the drag would do to it, if anything. */
+  preview?: 'select' | 'clear';
+}
+
+function lookOf(
+  { passage, now, next }: Annotations, range: TextRange, choiceIndex: number | null,
+): Look {
+  // Null is unselected.
+  const categoryIn = ({ marks, ranges }: Marked) => (choiceIndex === null
+    ? ranges.find(selected => covers(selected, range))?.category ?? null
+    : categoryOf(passage, marks, choiceIndex));
+  const before = categoryIn(now);
+  const after = categoryIn(next);
+  return {
+    selected: after !== null,
+    tone: toneOf(passage, after ?? before ?? NO_CATEGORY),
+    preview: changeOf(before, after),
+  };
+}
+
+function changeOf(before: string | null, after: string | null): Look['preview'] {
+  if (before === after) return undefined;
+  return after === null ? 'clear' : 'select';
+}
+
+/** The content, marked with its role if a shown answer covers the range. */
+function answerText({ answer }: Annotations, range: TextRange, content: ReactNode): ReactNode {
+  const role = answer.find(marked => covers(marked, range))?.role;
+  if (!role) return content;
+  return <span className="lo-text-selection__answer-text" data-role={role}>{content}</span>;
+}
+
+function checkbox(
+  annotations: Annotations, choice: TextRange, choiceIndex: number, look: Look, content: ReactNode,
+): ReactNode {
+  return (
+    <ChoiceControl
+      choiceIndex={choiceIndex}
+      selected={look.selected}
+      tone={look.tone}
+      preview={look.preview}
+      describedBy={labelIdsOf(annotations, choice)}
+      onToggle={annotations.onToggle}
+    >
+      {content}
+    </ChoiceControl>
+  );
+}
+
+/** Text that is not a choice: a highlight if it is selected, or was before the drag. */
+function highlight({ inMarkView }: Annotations, look: Look, content: ReactNode): ReactNode {
+  if (!look.selected && !look.preview) return content;
+  const Highlight = inMarkView ? 'span' : 'mark';
+  return (
+    <Highlight
+      className={look.selected ? 'lo-text-selection__selected' : undefined}
+      data-tone={look.tone}
+      data-preview={look.preview}
+    >
+      {content}
+    </Highlight>
+  );
+}
+
+/** Linked text is there to be selected, so what opens a link is beside it. */
+function openers({ passage, t }: Annotations, links: Link[]): ReactNode {
+  return links.map(({ href, display: { start, end } }) => (
+    <a
+      key={start}
+      href={href}
+      className="lo-text-selection__open"
+      aria-label={t('openLink', { text: passage.text.slice(start, end) || href })}
+    >
+      ↗
+    </a>
+  ));
 }
 
 // --- Labels ---
