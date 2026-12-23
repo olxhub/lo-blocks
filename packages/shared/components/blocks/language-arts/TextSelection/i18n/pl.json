@@ -1,6 +1,5 @@
 {
   "correctAnswer": "Poprawna odpowiedź:",
   "numberSelected": "Zaznaczono: {{number}}",
-  "selectByKeyboard": "Strzałki przesuwają, spacja zaznacza.",
-  "selectWordsByKeyboard": "Strzałki przesuwają, spacja zaznacza, Shift ze strzałką zaznacza frazę."
+  "selectByKeyboard": "Strzałki przesuwają, spacja zaznacza."
 }

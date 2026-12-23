@@ -5,29 +5,29 @@
 
 import React, { Fragment, type ReactNode } from 'react';
 import { resolveContentPath } from '@/lib/content/contentPaths';
-import type { Block, InlineNode, Span, TextSelectionModel } from './types';
+import type { Block, InlineNode, Passage as PassageModel, Span } from './types';
 
-/** A unit, or the text between units (`unit: null`). */
-export type Piece = Span & { unit: number | null };
+/** What is displayed as a choice, or the text between choices (`choice: null`). */
+export type Part = Span & { choice: number | null };
 
-type PieceRenderer = (piece: Piece, content: ReactNode) => ReactNode;
+type PartRenderer = (part: Part, content: ReactNode) => ReactNode;
 
 // "#" is <h3>: a passage is embedded in a page (h1) with activity titles (h2).
 const HEADINGS = ['h3', 'h4', 'h5', 'h6'] as const;
 
-export function Passage({ model, renderPiece }: { model: TextSelectionModel; renderPiece: PieceRenderer }) {
-  const contentOf = (block: Block) => piecesOf(model, block).map((piece, i) => {
-    const content = clip(block.children, piece, model.text);
-    return content && <Fragment key={i}>{renderPiece(piece, content)}</Fragment>;
+export function Passage({ passage, renderPart }: { passage: PassageModel; renderPart: PartRenderer }) {
+  const contentOf = (block: Block) => partsOf(passage, block).map((part, i) => {
+    const content = clip(block.children, part, passage.text);
+    return content && <Fragment key={i}>{renderPart(part, content)}</Fragment>;
   });
 
   const elements: ReactNode[] = [];
-  for (let i = 0; i < model.blocks.length; i++) {
-    const block = model.blocks[i];
+  for (let i = 0; i < passage.blocks.length; i++) {
+    const block = passage.blocks[i];
     // dir="auto" on each block: a passage may mix scripts.
     if (block.type === 'listItem') {
       const items: ListItem[] = [];
-      for (let next: Block = block; next?.type === 'listItem'; next = model.blocks[++i]) items.push(next);
+      for (let next: Block = block; next?.type === 'listItem'; next = passage.blocks[++i]) items.push(next);
       i--;
       elements.push(<Fragment key={i}>{renderLists(items, contentOf)}</Fragment>);
     } else if (block.type === 'heading') {
@@ -65,28 +65,27 @@ function renderLists(items: ListItem[], contentOf: (block: Block) => ReactNode):
   return lists;
 }
 
-/** Units of a block and the gaps around them. A gap may be empty of text but hold an image. */
-function piecesOf({ units }: TextSelectionModel, { display }: Block): Piece[] {
-  const pieces: Piece[] = [];
+/** Choices of a block and the gaps around them. A gap may be empty of text but hold an image. */
+function partsOf({ choices }: PassageModel, { display }: Block): Part[] {
+  const parts: Part[] = [];
   let at = display.start;
-  units.forEach((unit, i) => {
-    const { start, end } = unit.display;
-    if (!unit.selectable || start < display.start || end > display.end) return;
-    pieces.push({ start: at, end: start, unit: null }, { start, end, unit: i });
+  choices.forEach(({ start, end }, choice) => {
+    if (start < display.start || end > display.end) return;
+    parts.push({ start: at, end: start, choice: null }, { start, end, choice });
     at = end;
   });
-  pieces.push({ start: at, end: display.end, unit: null });
-  return pieces;
+  parts.push({ start: at, end: display.end, choice: null });
+  return parts;
 }
 
 /**
- * The part of `nodes` within `piece`, or null if there is none. Emphasis that
- * crosses a unit's edge becomes two elements, so that a unit is always one.
+ * What of `nodes` is within `part`, or null if there is none. Emphasis that
+ * crosses a choice's edge becomes two elements, so that a choice is always one.
  */
-function clip(nodes: InlineNode[], piece: Piece, text: string): ReactNode[] | null {
-  const parts = nodes.map((node, i) => {
+function clip(nodes: InlineNode[], part: Part, text: string): ReactNode[] | null {
+  const clipped = nodes.map((node, i) => {
     if ('children' in node) {
-      const content = clip(node.children, piece, text);
+      const content = clip(node.children, part, text);
       if (!content) return null;
       switch (node.type) {
         case 'emphasis': return <em key={i}>{content}</em>;
@@ -94,25 +93,25 @@ function clip(nodes: InlineNode[], piece: Piece, text: string): ReactNode[] | nu
         // OPEN: a link inside something clickable needs its own interaction
         // design, so for now a link is only its text.
         case 'link':
-        case 'annotation': return <Fragment key={i}>{content}</Fragment>;
+        case 'key': return <Fragment key={i}>{content}</Fragment>;
       }
     }
     const { start, end } = node.display;
     const within = start < end
-      ? start < piece.end && piece.start < end
-      // Something with no text, at the edge of a unit, belongs to the gap.
-      : piece.unit === null
-        ? piece.start <= start && start <= piece.end
-        : piece.start < start && start < piece.end;
+      ? start < part.end && part.start < end
+      // Something with no text, at the edge of a choice, belongs to the gap.
+      : part.choice === null
+        ? part.start <= start && start <= part.end
+        : part.start < start && start < part.end;
     if (!within) return null;
     switch (node.type) {
-      case 'text': return text.slice(Math.max(start, piece.start), Math.min(end, piece.end)) || null;
+      case 'text': return text.slice(Math.max(start, part.start), Math.min(end, part.end)) || null;
       case 'break': return <br key={i} />;
-      case 'mark': return null;
+      case 'cut': return null;
       // OPEN: paths resolve as in <Image>, except that they are not yet made
       // relative to the authoring file. An image is never selectable itself.
       case 'image': return <img key={i} src={resolveContentPath(node.src)!} alt={node.alt} />;
     }
   });
-  return parts.some(part => part !== null) ? parts : null;
+  return clipped.some(content => content !== null) ? clipped : null;
 }

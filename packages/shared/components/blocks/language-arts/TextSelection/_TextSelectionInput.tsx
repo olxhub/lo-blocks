@@ -1,6 +1,11 @@
 // packages/shared/components/blocks/language-arts/TextSelection/_TextSelectionInput.tsx
 //
-// Click, tap or keyboard selection of units. No dragging yet.
+// Click, tap or keyboard selection of choices.
+//
+// INTERIM: to be rebuilt to section 5 of the design (native checkboxes,
+// dragging, categories, Read / Mark). Until then `gestureAnchor` and `mode`
+// are not used, and selections go to the active category, which cannot be
+// changed here.
 //
 // ARIA: a labelled group of toggle buttons inside ordinary headings,
 // paragraphs and lists. Not a listbox: that would hide the document structure
@@ -11,48 +16,49 @@
 
 import React, { useId, useRef, useState, type KeyboardEvent, type MouseEvent, type ReactNode } from 'react';
 import RenderMarkdown from '@/components/common/RenderMarkdown';
-import type { HighlightSpan } from '@/lib/highlight';
 import { useBlockTranslation } from '@/lib/i18n/blockI18n';
 import { useInputReadOnly } from '@/lib/player/inputInteraction';
 import { useGraderAnswer } from '@/lib/player/useGraderAnswer';
-import { useFieldState } from '@/lib/state';
+import { useFieldState, useValue } from '@/lib/state';
 import type { RuntimeProps } from '@/lib/types';
-import type { PassageKids } from './authoring';
+import { DisplayError } from '@/lib/util/debug';
+import { activityOf } from './authoring';
+import { count, decode, encode, isSelected, ranges, setRange, texts, type Marks } from './marks';
 import { destination } from './navigation';
-import { Passage, type Piece } from './_Passage';
-import { canonicalizeSelection, selectionToSpans, unitTokens } from './selection';
+import { Passage, type Part } from './_Passage';
+import type { Selection } from './types';
 
-const NOTHING: number[] = [];
+const NOTHING: Selection[] = [];
 
-const covers = (spans: HighlightSpan[], { start, end }: Piece) =>
+const covers = (spans: { offset: number; length: number }[], { start, end }: Part) =>
   spans.some(({ offset, length }) => offset <= start && end <= offset + length);
 
 export default function TextSelectionInput(props: RuntimeProps) {
-  const { fields } = props;
-  const { parsed: model } = props.kids as unknown as PassageKids;
+  const { fields, target } = props;
+  const { value: targetText, error } = useValue(props, { target: target ?? null, fallback: '' });
+  const { prompt, passage } = activityOf(props, targetText);
   const { t } = useBlockTranslation(props);
-  const [selection, setSelection] = useFieldState(props, fields.selections, NOTHING);
+  const [selections, setSelections] = useFieldState(props, fields.selections, NOTHING);
+  const [activeCategory] = useFieldState(props, fields.activeCategory, null);
   const locked = useInputReadOnly(props) || props.readonly;
-  const { showAnswer } = useGraderAnswer(props);
-  const passage = useRef<HTMLDivElement>(null);
+  // The platform takes an input's target= to be its grader. Here it is the passage.
+  const { showAnswer } = useGraderAnswer({ ...props, target: undefined });
+  const container = useRef<HTMLDivElement>(null);
   const id = useId();
   // useState-ok: which unit Tab returns to is not learner data
   const [tabStop, setTabStop] = useState(0);
 
-  const required = model.segments.filter(segment => segment.role === 'required');
-  const selected = selectionToSpans(model, selection);
-  const answer = showAnswer ? selectionToSpans(model, required.flatMap(segment => segment.tokens)) : [];
+  const marks = decode(passage, selections);
+  const active = passage.categories.includes(activeCategory) ? activeCategory : passage.categories[0] ?? '';
+  const selected = ranges(passage, marks);
+  const key = passage.choices.reduce<Marks>((all, { role }, choice) =>
+    (role === 'required' ? setRange(passage, all, choice, choice, active) : all), new Set());
+  const answer = showAnswer ? ranges(passage, key) : [];
 
-  const write = (tokens: number[]) => {
-    const next = canonicalizeSelection(model, tokens);
+  const toggle = (choice: number) => {
+    const next = encode(passage, setRange(passage, marks, choice, choice, isSelected(marks, choice) ? null : active));
     // The platform logs every write, changed or not.
-    if (next.length !== selection.length || next.some((token, i) => token !== selection[i])) setSelection(next);
-  };
-  const toggle = (unit: number) => {
-    const tokens = unitTokens(model, unit);
-    write(tokens.every(token => selection.includes(token))
-      ? selection.filter(token => !tokens.includes(token))
-      : [...selection, ...tokens]);
+    if (JSON.stringify(next) !== JSON.stringify(selections)) setSelections(next);
   };
 
   const unitOf = (element: HTMLElement) => Number(element.dataset.unit);
@@ -62,7 +68,7 @@ export default function TextSelectionInput(props: RuntimeProps) {
     const element = unitElementAt(target);
     // Dragging over text to copy it also ends in a click.
     const native = window.getSelection();
-    const copying = native && !native.isCollapsed && passage.current!.contains(native.anchorNode);
+    const copying = native && !native.isCollapsed && container.current!.contains(native.anchorNode);
     if (element && !copying) toggle(unitOf(element));
   };
 
@@ -74,74 +80,69 @@ export default function TextSelectionInput(props: RuntimeProps) {
       if (!event.repeat) toggle(unitOf(element));
       return;
     }
-    const elements = Array.from(passage.current!.querySelectorAll<HTMLElement>('[data-unit]'));
+    const elements = Array.from(container.current!.querySelectorAll<HTMLElement>('[data-unit]'));
     const from = elements.indexOf(element);
     const to = destination(elements, from, event.key);
     if (to === null) return;
     event.preventDefault();
-    if (event.shiftKey && model.unit === 'word') {
-      // Selects from here to there inclusive. Never deselects: Space does that.
-      const passed = elements.slice(Math.min(from, to), Math.max(from, to) + 1);
-      write([...selection, ...passed.flatMap(e => unitTokens(model, unitOf(e)))]);
-    }
     elements[to].focus();
   };
 
-  const renderPiece = (piece: Piece, content: ReactNode) => {
-    const isSelected = covers(selected, piece);
+  const renderPart = (part: Part, content: ReactNode) => {
+    const highlighted = covers(selected, part);
     const className = [
-      piece.unit !== null && !locked && 'lo-text-selection__unit',
-      isSelected && 'lo-text-selection--selected',
-      covers(answer, piece) && 'lo-text-selection--answer',
+      part.choice !== null && !locked && 'lo-text-selection__unit',
+      highlighted && 'lo-text-selection--selected',
+      covers(answer, part) && 'lo-text-selection--answer',
     ].filter(Boolean).join(' ') || undefined;
 
-    if (piece.unit === null) return className ? <span className={className}>{content}</span> : content;
-    if (locked) return isSelected ? <mark className={className}>{content}</mark> : <span className={className}>{content}</span>;
+    if (part.choice === null) return className ? <span className={className}>{content}</span> : content;
+    if (locked) return highlighted ? <mark className={className}>{content}</mark> : <span className={className}>{content}</span>;
     return (
       <span
         className={className}
         role="button"
-        aria-pressed={isSelected}
-        tabIndex={piece.unit === Math.min(tabStop, model.units.length - 1) ? 0 : -1}
-        data-unit={piece.unit}
-        onFocus={() => setTabStop(piece.unit!)}
+        aria-pressed={highlighted}
+        tabIndex={part.choice === Math.min(tabStop, passage.choices.length - 1) ? 0 : -1}
+        data-unit={part.choice}
+        onFocus={() => setTabStop(part.choice!)}
       >
         {content}
       </span>
     );
   };
 
-  const count = model.units.filter(({ display }) => covers(selected, { ...display, unit: null })).length;
+  if (error) return <DisplayError props={props} title="TextSelectionInput" message={error} />;
 
   return (
     <div className="lo-text-selection">
       <div id={`${id}-prompt`} dir="auto">
-        <RenderMarkdown ns={props.runtime.ns}>{model.prompt}</RenderMarkdown>
+        <RenderMarkdown ns={props.runtime.ns}>{prompt}</RenderMarkdown>
       </div>
       <div
-        ref={passage}
+        ref={container}
         role="group"
-        aria-labelledby={`${id}-prompt`}
+        aria-labelledby={prompt ? `${id}-prompt` : undefined}
         aria-describedby={locked ? undefined : `${id}-hint`}
         className="lo-text-selection__passage rendered-markdown"
         onClick={locked ? undefined : onClick}
         onKeyDown={locked ? undefined : onKeyDown}
       >
-        <Passage model={model} renderPiece={renderPiece} />
+        <Passage passage={passage} renderPart={renderPart} />
       </div>
       {!locked && (
         <div className="lo-text-selection__footer">
-          <span role="status">{t('numberSelected', { number: count })}</span>
+          <span role="status">{t('numberSelected', { number: count(marks) })}</span>
           <span id={`${id}-hint`} className="lo-text-selection__hint">
-            {t(model.unit === 'word' ? 'selectWordsByKeyboard' : 'selectByKeyboard')}
+            {t('selectByKeyboard')}
           </span>
         </div>
       )}
-      {showAnswer && required.length > 0 && (
+      {showAnswer && answer.length > 0 && (
         <div className="lo-text-selection__answer">
           {t('correctAnswer')}
           <ul>
-            {required.map(({ display }, i) => <li key={i} dir="auto">{model.text.slice(display.start, display.end)}</li>)}
+            {texts(passage, key).map((text, i) => <li key={i} dir="auto">{text}</li>)}
           </ul>
         </div>
       )}
