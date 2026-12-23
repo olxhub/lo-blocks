@@ -52,7 +52,7 @@ describe('statistics, score and feedback', () => {
     ['old dog barn', 2, 0, 'correct', 1, 'Both. A noun phrase.'],
     ['The old dog barn', 2, 0, 'correct', 1, 'Both. A noun phrase.'],
     ['old dog', 1, 0, 'partiallyCorrect', 0.5, 'One so far. A noun phrase.'],
-    ['old', 0, 0, 'incorrect', 0, 'Look again. A noun phrase.'],
+    ['old', 0, 0, 'incorrect', 0, 'Look again.'],
     ['The', 0, 0, 'incorrect', 0, 'Look again.'],
     ['old dog barn slept', 2, 1, 'partiallyCorrect', 0.5, 'Look again. A noun phrase.'],
     ['old dog barn slept while', 2, 2, 'incorrect', 0, 'Too many. A noun phrase.'],
@@ -70,7 +70,7 @@ describe('statistics, score and feedback', () => {
 
   it('counts selected choices, apart from what they are worth', () => {
     expect(computeStats(activity.passage, decode(activity.passage, words('The')))).toEqual({
-      selected: 1, required: 2, found: 0, errors: 0, touchedIds: [],
+      selected: 1, required: 2, found: 0, errors: 0, notedIds: [],
     });
   });
 });
@@ -110,7 +110,7 @@ describe('categories', () => {
 });
 
 describe('scoring', () => {
-  const s = (found: number, errors: number) => ({ selected: 1, required: 4, found, errors, touchedIds: [] });
+  const s = (found: number, errors: number) => ({ selected: 1, required: 4, found, errors, notedIds: [] });
 
   it.each([
     ['rightMinusWrong', 3, 1, 0.5], ['rightMinusWrong', 1, 3, 0], ['rightMinusWrong', 4, 0, 1],
@@ -152,6 +152,36 @@ describe('scoring', () => {
       }
     }
   });
+});
+
+describe('the note of an ID', () => {
+  /** The message without the progress summary before it. */
+  const notes = (body: string, list: string, categories: string[] = []) => {
+    const activity = activityFrom(body, 'piece', categories);
+    const records = words(list).map(record => (categories.length ? { ...record, category: categories[0] } : record));
+    return grade(activity, records).message.replace(/^\S+ \S+ ?/, '');
+  };
+
+  it.each([
+    ['solar', ''], ['panels', ''], ['solar panels', 'Renewable.'],
+  ])('of a required run is shown only when all of it is selected: %s', (list, note) =>
+    expect(notes('[solar panels|solar] help\n---\n---\nsolar: Renewable.', list)).toBe(note));
+
+  it('of a required run with a category is shown only in that category', () => {
+    const body = '[solar panels|solar:b] help\n---\n---\nsolar: Renewable.';
+    expect(notes(body, 'solar panels', ['a', 'b'])).toBe('');
+    expect(notes(body, 'solar panels', ['b', 'a'])).toBe('Renewable.');
+  });
+
+  it.each([
+    ['~~coal plants|coal~~ {wind farms|wind} [sun|sun]\n---\n---\ncoal: Fossil.\nwind: Also fine.', 'coal', 'Fossil.'],
+    ['~~coal plants|coal~~ {wind farms|wind} [sun|sun]\n---\n---\ncoal: Fossil.\nwind: Also fine.', 'farms', 'Also fine.'],
+    // Either qualifies: half of the required one does not, part of the decoy does.
+    ['[solar panels|solar] ~~coal plants|coal~~\n---\n---\nsolar & coal: Energy.', 'solar', ''],
+    ['[solar panels|solar] ~~coal plants|coal~~\n---\n---\nsolar & coal: Energy.', 'solar plants', 'Energy.'],
+    ['[solar panels|solar] ~~coal plants|coal~~\n---\n---\nsolar & coal: Energy.', 'solar panels', 'Energy.'],
+  ])('of a decoy or optional run is shown for any part; of several IDs, when either qualifies: %s / %s', (body, list, note) =>
+    expect(notes(body, list)).toBe(note));
 });
 
 it('feedback uses the first rule that holds', () => {

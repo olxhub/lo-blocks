@@ -23,8 +23,8 @@ export interface Stats {
   found: number;
   /** Wrong choices selected; one error each, in however many categories. */
   errors: number;
-  /** IDs of the runs of which any part is selected. */
-  touchedIds: string[];
+  /** IDs of the runs whose note is shown: a required run when found, any other when any part is selected. */
+  notedIds: string[];
 }
 
 export function computeStats(passage: Passage, marks: Marks): Stats {
@@ -45,8 +45,9 @@ export function computeStats(passage: Passage, marks: Marks): Stats {
     required: required.length,
     found: required.filter(isFound).length,
     errors: passage.choices.filter((_, choiceIndex) => isSelected(marks, choiceIndex) && isWrong(choiceIndex)).length,
-    touchedIds: passage.key.flatMap(run =>
-      (run.id && choicesOf(passage, run).some(choiceIndex => isSelected(marks, choiceIndex)) ? [run.id] : [])),
+    // A note on a required phrase usually affirms it, so it must not appear for half the phrase.
+    notedIds: passage.key.flatMap(run => (run.id && (run.role === 'required'
+      ? isFound(run) : choicesOf(passage, run).some(choiceIndex => isSelected(marks, choiceIndex))) ? [run.id] : [])),
   };
 }
 
@@ -93,13 +94,13 @@ function holds(condition: Condition, { required, found, errors }: Stats): boolea
 }
 
 /**
- * The feedback of the first rule that holds, then that of each ID touched,
+ * The feedback of the first rule that holds, then the note of each ID in `notedIds`,
  * joined by spaces. If no rule holds and something is required, a summary of
  * progress stands in for it: `t` translates its i18n key.
  */
 export function feedbackFor({ rules, feedback }: Activity, stats: Stats, t: (key: string, counts: Stats) => string): string {
   const rule = rules.find(({ conditions }) => conditions.every(condition => holds(condition, stats)));
   const progress = stats.required === 0 ? '' : t(stats.errors > 0 ? 'foundOfRequiredWithErrors' : 'foundOfRequired', stats);
-  const touched = feedback.filter(({ ids }) => ids.some(id => stats.touchedIds.includes(id)));
-  return [rule ? rule.feedback : progress, ...touched.map(entry => entry.text)].filter(Boolean).join(' ');
+  const notes = feedback.filter(({ ids }) => ids.some(id => stats.notedIds.includes(id)));
+  return [rule ? rule.feedback : progress, ...notes.map(entry => entry.text)].filter(Boolean).join(' ');
 }

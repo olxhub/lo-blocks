@@ -81,8 +81,10 @@ holds, the learner sees a count instead: "1 of 2 found, 1 incorrect".
 
 ### Properties by ID
 
-`id: feedback`, shown when the learner selects any part of the text with that
-ID. `a & b: feedback` is shown for either.
+`id: feedback`, a note on the text with that ID. For required text it is shown
+when all of it is selected, in its category if it has one; for a decoy or
+optional text, when any part is. `a & b: feedback` is shown when either
+qualifies.
 
 ## Attributes
 

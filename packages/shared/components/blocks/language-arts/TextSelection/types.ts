@@ -99,7 +99,7 @@ interface ScoringRule {
 }
 
 interface FeedbackById {
-  /** Applies when any of these is touched. */
+  /** Applies when any of these is in Stats.notedIds. */
   ids: string[];
   text: string;
 }
