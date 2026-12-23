@@ -41,7 +41,7 @@ export default function TextSelectionInput(props: RuntimeProps) {
   const { value: targetText, error } = useValue(props, { target: target ?? null, fallback: '' });
   // useMemo, for a stable identity: `parts` below is built per passage, and with
   // target= every render would otherwise build a new one. Benchmark: building a
-  // 2,000-word passage takes 1.4 ms. Replay: derived from content, attributes
+  // 2,000-word passage takes 1.7 ms. Replay: derived from content, attributes
   // and the target's value, all of which a replay has.
   const { prompt, passage } = useMemo(
     () => activityOf(parsed, targetText, pick, declared),

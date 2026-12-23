@@ -120,7 +120,7 @@ export const parsedOf = (props: RuntimeProps) => (props.kids as unknown as Passa
  * `parsed`, or with target= the activity of `targetText`, the value of the
  * target block. `pick` and `categories` are the attributes as authored.
  *
- * Built anew at each call: about 1.4 ms for 2,000 words. Whoever needs the
+ * Built anew at each call: about 1.7 ms for 2,000 words. Whoever needs the
  * same object for the same text keeps it in a useMemo on these arguments.
  */
 export function activityOf(
