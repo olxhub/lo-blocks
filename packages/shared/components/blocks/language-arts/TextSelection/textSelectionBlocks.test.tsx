@@ -282,6 +282,8 @@ describe('authoring errors', () => {
     ['TextSelectionGrader', 'penalty="-1"'],
     ['TextSelectionGrader', 'scoring="lenient"'],
     ['TextSelectionCountGrader', 'min="3" max="2"'],
+    ['TextSelectionCountGrader', 'min="0"'],
+    ['TextSelectionCountGrader', 'max="0"'],
   ])('%s refuses %s', async (tag, attributes) => {
     expect(await errorsIn(`<${tag} id="refused" ${attributes}></${tag}>`)).toContain('refused');
   });

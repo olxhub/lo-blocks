@@ -16,7 +16,7 @@ import { selectionsSchema } from './TextSelectionInput';
 
 export const fields = state.fields(state.graderFields());
 
-export function gradeCount(selected: number, min = 0, max = Infinity): RawGraderResult {
+export function gradeCount(selected: number, min = 1, max = Infinity): RawGraderResult {
   // As in TextSelectionGrader, a blank answer is not yet an answer.
   if (selected === 0) return { correct: correctness.unsubmitted, message: '' };
   if (min <= selected && selected <= max) return { correct: correctness.correct, message: '' };
@@ -39,7 +39,8 @@ function gradeFromInput({ min, max }: RuntimeProps, { input, inputApi }): RawGra
   return gradeCount(countSelected(decode(inputApi.getActivity().passage, input)), min, max);
 }
 
-const limit = z.coerce.number().int().min(0).optional();
+// At least 1: selecting nothing is unsubmitted, so a limit of 0 could never be met.
+const limit = z.coerce.number().int().min(1).optional();
 
 const TextSelectionCountGrader = blocks.core({
   ...parsers.blocks.allowHTML(),

@@ -24,6 +24,7 @@ Selecting nothing is unanswered.
 
 ## Attributes
 
-- `min`, `max`: how many choices may be selected. Either can be left out. With
-  `pick="piece"`, every word counts, also within a phrase.
+- `min`, `max`: how many choices may be selected, each at least 1. Either can
+  be left out. Selecting nothing is unanswered, so "exactly zero" cannot be
+  asked for. With `pick="piece"`, every word counts, also within a phrase.
 - `target`: ID of the TextSelectionInput, if it is not inside the grader
