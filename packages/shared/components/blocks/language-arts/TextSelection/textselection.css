@@ -81,7 +81,7 @@
   cursor: pointer;
 }
 
-/* The checkbox is invisible and lies over the first line of its text. It is
+/* The checkbox is invisible and lies over its text, on the first line. It is
  * not clipped to a pixel: a phone's screen reader finds a control by where the
  * finger is, and has to find the checkbox there, not unnamed text.
  * 1.2em is about the height of a line's text; the box is one line high around it. */
@@ -89,7 +89,7 @@
   position: absolute;
   inset-block-start: calc((1.2em - 1lh) / 2);
   inset-inline-start: 0;
-  inline-size: 100%;
+  inline-size: 24px;
   block-size: 1lh;
   margin: 0;
   font: inherit;
@@ -97,9 +97,10 @@
   cursor: pointer;
 }
 
-/* 100% is right for a choice on one line. For one that wraps it is the distance
- * from where the choice starts to where it ends, which can be nothing; an
- * anchor gives the end of the first line. */
+/* As wide as the first line, whose end only an anchor gives: 100% would be the
+ * distance from where the choice starts to where it ends, which can be nothing
+ * for one that wraps. Without anchors the box is only at the start of the text;
+ * the rest is still its label. */
 @supports (anchor-scope: --choice) {
   .lo-text-selection__choice {
     anchor-name: --choice;
@@ -165,6 +166,8 @@
 }
 
 .lo-text-selection__open {
+  /* Above the checkbox of a very short choice before it. */
+  position: relative;
   padding-inline: 0.3em;
 }
 
