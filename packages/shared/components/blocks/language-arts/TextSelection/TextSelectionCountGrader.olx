@@ -1,0 +1,12 @@
+<CapaProblem id="text_selection_count" title="Two questions to discuss">
+  <TextSelectionCountGrader min="2" max="2">
+    <TextSelectionInput pick="between-cuts"><![CDATA[
+Select the two questions you would most like to discuss.
+---
+When does help become a crutch?
+Can a group know something that none of its members knows?
+Is it possible to teach curiosity?
+What makes a mistake useful?
+]]></TextSelectionInput>
+  </TextSelectionCountGrader>
+</CapaProblem>

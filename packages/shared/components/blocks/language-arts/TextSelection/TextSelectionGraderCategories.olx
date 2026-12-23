@@ -1,0 +1,14 @@
+<CapaProblem id="text_selection_categories" title="Claim or evidence?">
+  <TextSelectionGrader scoring="weighted" penalty="0.5">
+    <TextSelectionInput categories="claim, evidence" pick="between-cuts"><![CDATA[
+Mark the claim. (`claim` is the active category.)
+---
+[Explaining an idea to someone else helps you learn it.|main:claim] § Many classrooms are arranged in rows. § {In one study group, those who explained their answers remembered more a week later.|:evidence}
+---
+all: Yes. The rest is background, or evidence for it.
+: Which sentence could somebody disagree with?
+---
+main: This sentence says something that needs support.
+]]></TextSelectionInput>
+  </TextSelectionGrader>
+</CapaProblem>

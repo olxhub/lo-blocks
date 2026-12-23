@@ -1,4 +1,4 @@
-<SimpleTextSelection id="text_selection_transcript" title="Scaffolding in talk" unit="paragraph" mode="graded"><![CDATA[
+<SimpleTextSelection id="text_selection_transcript" title="Scaffolding in talk" pick="block" mode="graded"><![CDATA[
 A tutor and a learner are balancing a ruler. Select each turn where the tutor gives support but leaves the thinking to the learner.
 ---
 [**Tutor:** What do you notice when you move the coin outwards?|question]
@@ -9,7 +9,7 @@ A tutor and a learner are balancing a ruler. Select each turn where the tutor gi
 
 **Learner:** I could move the other one out too.
 
-<<**Tutor:** Weight times distance has to be equal. Put it at ten centimetres.|told>>
+~~**Tutor:** Weight times distance has to be equal. Put it at ten centimetres.|told~~
 ---
 all: Both turns direct attention and leave the next step open.
 found=1, errors=0: That is one. There is another.

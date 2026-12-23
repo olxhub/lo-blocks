@@ -1,7 +1,7 @@
 # SimpleTextSelection
 
-Learners select words, sentences or paragraphs in a passage. The answer key is
-marked in the passage itself.
+Learners select words, phrases, sentences or paragraphs in a passage. The answer
+key is marked in the passage itself.
 
 ```olx:playground
 <SimpleTextSelection id="verb" title="Verbs"><![CDATA[
@@ -17,74 +17,76 @@ all: Yes.
 ## Source format
 
 Up to four sections, separated by lines of `---`: prompt, passage, scoring
-rules, targeted feedback. Only the first two are required. Put the source in
+rules, properties by ID. Only the first two are required. Put the source in
 CDATA, or in a file: `<SimpleTextSelection src="verbs.textSelectionpeg" />`.
 
 ### Passage
 
 A small subset of Markdown: `#` headings, paragraphs, `-` and `1.` lists, `>`
-quotes, `*emphasis*`, `**strong**`, links and images. A line break in the source
-is a line break on the page. In addition:
+quotes, `*emphasis*`, `**strong**`, `[links](url)` and `![images](url)`. A line
+break in the source is a line break on the page.
+
+The answer key is in the shape of the brackets:
 
 | Source | Meaning |
 |---|---|
-| `[text]` | Required: part of the answer |
-| `{text}` | Optional: neither required nor wrong |
-| `<<text>>` | Decoy: a wrong answer worth its own feedback |
-| `[text\|label]` | A label, for targeted feedback. Works on all three. |
-| `§` | Ends a sentence unit. Never displayed. |
-| `\[` | A literal bracket. Any punctuation can be escaped. |
+| `[text]` | Required |
+| `{text}` | Optional: no credit, no penalty |
+| `~~text~~` | Decoy: tempting and wrong |
+| no brackets | Wrong if selected |
+
+After a bar, brackets can have an ID, a category, or both. Names are letters,
+digits, `_` and `-`.
+
+| Source | Meaning |
+|---|---|
+| `[asks\|verb]` | The ID `verb`, for feedback, and to keep answers when the text changes |
+| `[The sky is blue.\|:claim]` | Has to be selected as `claim` to count |
+| `[The sky is blue.\|c1:claim]` | Both |
+
+`§` cuts the text for `pick="between-cuts"`. It is never displayed.
+
+Where notations meet:
+
+- `[text](url)` is always a link. For a required phrase before a parenthesis,
+  write `[text] (aside)` or `[text]\(aside)`.
+- `[[text](url)]` is a required link. Otherwise, brackets cannot be nested.
+- A backslash makes any punctuation literal: `\[`, `\|`, `\§`.
 
 Links are shown as plain text for now.
 
 ### Scoring rules
 
-`condition: feedback`, one per line. The first that matches is shown.
+`condition: feedback`, one per line. The first that holds is shown.
 
 - `all`: everything required, and no errors
 - `found`, `errors`: compared with `>`, `<`, `>=`, `<=` or `=`. Combine with
-  commas: `found>0, errors=0: Keep going.` (`incorrect` means `errors`.)
+  commas: `found>0, errors=0: Keep going.`
 - nothing before the colon: any other selection
 
-### Targeted feedback
+### Properties by ID
 
-`label: feedback`, shown when the learner selects any part of a segment with
-that label. `a & b: feedback` serves both labels.
+`id: feedback`, shown when the learner selects any part of the text with that
+ID. `a & b: feedback` is shown for either.
 
 ## Attributes
 
-- `unit`: what one click selects.
-  - `word` (default)
-  - `sentence`: up to a `§` or the end of a line or block. Sentences are not
-    detected automatically.
-  - `paragraph`: a whole paragraph, heading or list item
 - `mode`
   - `immediate` (default): feedback as the learner selects
   - `graded`: feedback on Check
   - `selfcheck`: as `graded`, with Show Answer always available
-- `src`: a file with the source, in place of inline text
+- `pick`, `categories`, `src`, `target`, `readonly`: as in TextSelectionInput
 - `title`, `maxAttempts`, `showanswer`, `submitLabel`: as in CapaProblem
 
-## Scoring
+The score is right minus wrong, as described in TextSelectionGrader. For another
+scoring, compose the problem with that block.
 
-Provisional, and likely to change. The score is (found − errors) / required,
-between 0 and 1.
+## Choosing what one click selects
 
-- A required segment is found when all of it is selected. Selecting part of one
-  is not an error.
-- Each decoy touched is one error. So is each run of adjacent wrong units: a
-  wrong phrase is one mistake, however long.
-
-A passage with nothing required is not graded.
-
-## Choosing a unit
-
-Use `word` when the boundary is part of the question, and mark the words you
-would forgive as optional. Use `sentence` or `paragraph` when the question is
-about meaning, so that learners do not lose credit for a missed word.
-
-Editing a passage after learners have answered changes what their stored answers
-refer to, since selections are stored as word positions.
+Use words when the boundary is part of the question, and mark the words you
+would forgive as optional. Use `pick="between-cuts"` or `pick="block"` when the
+question is about meaning, so that learners do not lose credit for a missed
+word. Use `pick="bracketed"` to offer a few candidates.
 
 ## Generated structure
 
@@ -92,12 +94,8 @@ refer to, since selections are stored as word positions.
 `{id}_input` (TextSelectionInput). To use a selection elsewhere, refer to the
 input: `@verb_input.selectedSegments`.
 
-## Not supported yet
-
-Dragging, automatic sentence detection, units smaller than a word, punctuation
-as an answer, several categories at once, and regions that cannot be selected.
-
 ## Related blocks
 
 - **TextSelectionInput**: the passage alone, to collect a selection
 - **TextSelectionGrader**: to compose a problem by hand
+- **TextSelectionCountGrader**: to check only how many were selected

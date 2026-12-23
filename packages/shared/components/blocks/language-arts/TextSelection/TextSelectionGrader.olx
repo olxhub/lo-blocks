@@ -1,6 +1,6 @@
 <CapaProblem id="text_selection_composed" title="Open questions">
   <TextSelectionGrader>
-    <TextSelectionInput unit="sentence"><![CDATA[
+    <TextSelectionInput pick="between-cuts"><![CDATA[
 Select the open question.
 ---
 Is seven a prime number? § [How could you convince a friend that seven is prime?] § Seven is prime.

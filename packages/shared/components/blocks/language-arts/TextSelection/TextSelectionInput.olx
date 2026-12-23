@@ -1,5 +1,5 @@
 <Vertical id="text_selection_collect" title="Collecting passages">
-  <TextSelectionInput id="text_selection_ideas" unit="sentence"><![CDATA[
+  <TextSelectionInput id="text_selection_ideas" pick="between-cuts"><![CDATA[
 Select the sentences you would like to discuss.
 ---
 Dialogue is more than taking turns. § Each person has to be willing to change their mind. § A teacher who asks only questions with known answers is not yet in dialogue.

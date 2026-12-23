@@ -1,0 +1,8 @@
+<SimpleTextSelection id="text_selection_bracketed" title="Whose goal?" pick="bracketed" mode="graded"><![CDATA[
+Some phrases can be selected. Choose the one that says the learner, not the teacher, sets the direction.
+---
+In the workshop, ~~the plan was posted on the wall~~. Even so, [each learner chose what to build] and ~~asked for help when stuck~~.
+---
+all: Yes. Choosing what to build is choosing the goal.
+: Asking for help, or following a plan, can serve someone else's goal.
+]]></SimpleTextSelection>

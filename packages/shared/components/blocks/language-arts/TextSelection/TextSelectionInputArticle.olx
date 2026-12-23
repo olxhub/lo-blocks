@@ -1,4 +1,4 @@
-<TextSelectionInput id="text_selection_article" unit="sentence"><![CDATA[
+<TextSelectionInput id="text_selection_article" pick="between-cuts"><![CDATA[
 Select the two or three sentences that carry the main argument.
 ---
 # Fading support

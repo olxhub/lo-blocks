@@ -1,12 +1,13 @@
 # TextSelectionInput
 
-A passage in which learners select words, sentences or paragraphs. Alone, it
-collects a selection for use elsewhere. Under a TextSelectionGrader, it is
-graded. The source format is described in SimpleTextSelection.
+A passage in which learners select words, phrases, sentences or paragraphs,
+optionally in categories. Alone, it collects a selection for use elsewhere. It
+can be graded by a TextSelectionGrader or a TextSelectionCountGrader. The source
+format is described in SimpleTextSelection.
 
 ```olx:playground
 <Vertical id="collect">
-  <TextSelectionInput id="ideas" unit="sentence"><![CDATA[
+  <TextSelectionInput id="ideas" pick="between-cuts"><![CDATA[
 Select what you would like to discuss.
 ---
 Dialogue is more than taking turns. § Each person has to be willing to change their mind.
@@ -17,27 +18,51 @@ Dialogue is more than taking turns. § Each person has to be willing to change t
 
 ## Attributes
 
-- `unit`: `word` (default), `sentence` or `paragraph`
+- `pick`: what one click selects
+  - `piece` (default): a word
+  - `between-cuts`: a stretch between cuts. `§` is a cut, and so is the end of
+    a line or block, so a passage typed one item per line needs no `§`.
+    Sentences are not detected automatically.
+  - `block`: a paragraph, heading or list item. A speaker's turn typed as
+    several lines is one block.
+  - `bracketed`: only what the author put in brackets; other text cannot be
+    selected
+- `piece`: the smallest thing that can be selected. Only `word` for now.
+- `categories`: names, separated by commas, that the learner can assign to a
+  selection. The first is active at the start. *For now, there is no way to
+  switch to another.*
 - `src`: a file with the source, in place of inline text
+- `target`: ID of another block, such as a TextArea, whose text is the passage.
+  It has no prompt and no answer key, and nothing in it is markup.
 - `readonly`: show the selection, but do not let the learner change it. With
   `<Use ref="ideas" readonly="true" />`, a later page can show what was chosen.
 
 ## Values
 
-- `@id.selectedSegments`: the selected text as a list of strings. In word mode,
-  adjacent words form one string. Otherwise, there is one per sentence or
-  paragraph.
-- `@id.value`: the stored word positions. `@id.value.length` counts words, even
-  when the unit is a sentence.
+- `@id.selectedSegments`: the selected text as a list of strings. With
+  `pick="piece"`, neighbouring words on a line form one string.
+- `@id.value`: the selection as it is stored, for example
+  `[{ "span": "sky blue", "category": "claim" }]`. `category` is present only if
+  there are `categories`.
+
+A `span` is an address, not a quotation. `went` is the first "went" and
+`went.1` the second; `sky blue` runs from the first "sky" to the first "blue";
+`#verb` is what the author marked as `[…|verb]`.
+
+## Changing a passage
+
+A stored selection whose words are gone is ignored. After other changes, it may
+refer to a different occurrence of the same word. Give an ID to text that has to
+keep its answers: `[went|verb]` can be reworded freely. This protects a selection
+of exactly that text.
 
 ## Keyboard
 
-The passage is one tab stop.
+The passage is one tab stop. Arrow keys, Home and End move; Space and Enter
+select or deselect.
 
-| Key | Action |
-|---|---|
-| Left, Right | Previous or next unit, following the direction of the text |
-| Up, Down | Nearest unit on the line above or below |
-| Home, End | First or last unit of the passage |
-| Space, Enter | Select or deselect |
-| Shift with any of the movement keys | In word mode, also select every word passed. Never deselects. |
+## Not supported yet
+
+Dragging, switching category, selecting a range with Shift, automatic sentence
+detection, pieces smaller than a word, punctuation as an answer, and tables or
+code in a passage.
