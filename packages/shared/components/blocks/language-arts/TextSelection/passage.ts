@@ -5,14 +5,17 @@
 //
 //   blocks -> display text -> pieces -> choices, with roles from the key
 //
-// The check*() functions report what depends on words and choices, not on syntax.
+// What is wrong with the result is validation.ts's to say.
 
 import { namesOf } from './address';
 import * as grammar from './_textSelectionParser';
+import { intersect, isCovered, meet } from './ranges';
+import { isKey, nodesIn, NOWHERE, type KeyNode } from './tree';
 import type {
-  Activity, Block, Choice, ContainerNode, Diagnostic, InlineNode, KeyRun, LeafNode, Passage,
+  Activity, Block, Choice, Diagnostic, InlineNode, KeyRun, LeafNode, Passage,
   PassageOptions, PickRule, Piece, Run, TextRange, Tree, Unplaced,
 } from './types';
+import { error, validate } from './validation';
 
 /** Syntax only. Never throws: mistakes become diagnostics. */
 export function parse(source: string): { tree: Tree; diagnostics: Diagnostic[] } {
@@ -48,13 +51,7 @@ export function buildActivity(source: Tree | string, options: PassageOptions):
     text, blocks, pick: options.pick, pieces, choices, key, categories: options.categories,
   };
 
-  const diagnostics = [
-    ...checkPieces(passage, keyNodes),
-    ...checkKey(passage, keyNodes),
-    ...checkChoices(passage, keyNodes),
-    ...checkPick(passage, typeof source === 'string' ? null : tree.passage),
-    ...checkFeedback(tree, keyNodes),
-  ];
+  const diagnostics = validate(passage, keyNodes, typeof source === 'string' ? null : tree);
   if (diagnostics.some(d => d.severity === 'error')) return { activity: null, diagnostics };
   return {
     activity: {
@@ -68,10 +65,6 @@ export function buildActivity(source: Tree | string, options: PassageOptions):
 }
 
 // --- Tree ---
-
-// Plain text has no authored source; having no key or cuts, it gets no
-// diagnostic about a node either.
-const NOWHERE: TextRange = { start: 0, end: 0 };
 
 /** Blank lines separate paragraphs. Everything else is literal, "§" included. */
 function treeOfText(text: string): Tree {
@@ -88,16 +81,6 @@ function treeOfText(text: string): Tree {
   return { prompt: '', passage: { blocks, source: NOWHERE }, rules: [], feedback: [] };
 }
 
-/** Every inline node, containers before their contents. */
-function nodesIn<N extends { type: string; children?: any[] }>(
-  nodes: readonly { children: N[] }[],
-): N[] {
-  return nodes.flatMap(node => node.children.flatMap(child =>
-    [child, ...(child.children ? nodesIn<N>([child as { children: N[] }]) : [])]));
-}
-
-type KeyNode = Extract<ContainerNode, { type: 'key' }>;
-const isKey = (node: InlineNode): node is KeyNode => node.type === 'key';
 const isLeaf = (node: InlineNode | Unplaced<InlineNode>) => !('children' in node);
 
 // --- Display text ---
@@ -220,10 +203,8 @@ function findPieces(text: string, blocks: Block[]): Piece[] {
 
 // --- Choices ---
 
-const overlaps = (a: TextRange, b: TextRange) => a.start < b.end && b.start < a.end;
-
 function runTouching(range: TextRange, pieces: Piece[]): Run | null {
-  const touched = pieces.flatMap((piece, i) => (overlaps(piece, range) ? [i] : []));
+  const touched = pieces.flatMap((piece, i) => (intersect(piece, range) ? [i] : []));
   return touched.length ? { first: touched[0], last: touched[touched.length - 1] } : null;
 }
 
@@ -272,14 +253,6 @@ function withPunctuation({ first, last }: Run, within: TextRange, pieces: Piece[
   return { start, end };
 }
 
-/** Do the runs share a piece? */
-export const meet = (a: Run, b: Run) => a.first <= b.last && b.first <= a.last;
-
-/** Integers from `from` through `to`; none if `to` is less. */
-export function integers(from: number, to: number): number[] {
-  return Array.from({ length: Math.max(to - from + 1, 0) }, (_, i) => from + i);
-}
-
 /**
  * Required wins over decoy, which wins over optional; and optional runs must
  * cover every piece. Required text mixed with text outside the key is still
@@ -290,137 +263,4 @@ function roleOf(choice: Run, key: KeyRun[]): Choice['role'] {
   if (touching.some(run => run.role === 'required')) return 'required';
   if (touching.some(run => run.role === 'decoy')) return 'decoy';
   return isCovered(choice, touching) ? 'optional' : 'neutral';
-}
-
-function isCovered({ first, last }: Run, runs: Run[]): boolean {
-  return integers(first, last).every(i => runs.some(run => run.first <= i && i <= run.last));
-}
-
-// --- Validation ---
-
-const problem = (severity: Diagnostic['severity']) =>
-  (code: string, message: string, source: TextRange): Diagnostic => ({ severity, code, message, source });
-const error = problem('error');
-const warning = problem('warning');
-
-function checkPieces({ text, blocks, pieces }: Passage, keyNodes: KeyNode[]): Diagnostic[] {
-  const pieceSplitAt = (offset: number) =>
-    pieces.find(({ start, end }) => start < offset && offset < end);
-  const check = (node: InlineNode, offsets: number[]) => {
-    const [piece] = offsets.flatMap(offset => pieceSplitAt(offset) ?? []);
-    if (!piece) return [];
-    const word = text.slice(piece.start, piece.end);
-    return [error(
-      'split-piece',
-      `This falls inside "${word}", which can only be selected whole.`,
-      node.source,
-    )];
-  };
-  const cuts = nodesIn(blocks).filter(node => node.type === 'cut');
-  return [
-    ...cuts.flatMap(node => check(node, [node.display.start])),
-    ...keyNodes.flatMap(node => check(node, [node.display.start, node.display.end])),
-  ];
-}
-
-function checkKey({ pieces, categories }: Passage, keyNodes: KeyNode[]): Diagnostic[] {
-  return keyNodes.flatMap((node, i) => {
-    const { id, category, role, source } = node;
-    const found: Diagnostic[] = [];
-    if (id && keyNodes.findIndex(other => other.id === id) < i) {
-      found.push(error('duplicate-id', `The ID "${id}" is already used in this passage.`, source));
-    }
-    if (category && !categories.includes(category)) {
-      found.push(error(
-        'undeclared-category',
-        `"${category}" is not one of the categories in categories="${categories.join(', ')}".`,
-        source,
-      ));
-    }
-    if (!keyRunOf(node, pieces)) {
-      // A required run without words could never be found. The others are inert.
-      const report = role === 'required' ? error : warning;
-      found.push(report(
-        'empty-run',
-        'There are no words in these brackets, so this cannot be selected. ' +
-        'Punctuation needs no brackets.',
-        source,
-      ));
-    }
-    return found;
-  });
-}
-
-/** Each problem once per choice, however many runs are in it. */
-function checkChoices({ pieces, choices, key }: Passage, keyNodes: KeyNode[]): Diagnostic[] {
-  const nodes = keyNodes.filter(node => keyRunOf(node, pieces)); // one for each of `key`
-  return choices.filter(choice => choice.role === 'required').flatMap(choice => {
-    const touching = key.flatMap((run, i) =>
-      (meet(run, choice) ? [{ ...run, source: nodes[i].source }] : []));
-    const required = touching.filter(run => run.role === 'required');
-    const [first, ...others] = required.filter(run => run.category);
-    const conflict = others.find(run => run.category !== first.category);
-    const found: Diagnostic[] = [];
-    if (!isCovered(choice, touching.filter(run => run.role !== 'decoy'))) {
-      found.push(error(
-        'unanswerable',
-        'One click selects this required text together with text that counts against the ' +
-        'learner, so no answer could be fully right. Bracket all of it, or cut around it ' +
-        'with "§".',
-        required[0].source,
-      ));
-    }
-    if (conflict) {
-      found.push(error(
-        'two-categories',
-        'One click selects this together with text required in another category, but a ' +
-        'selection has only one category. Cut between them with "§".',
-        conflict.source,
-      ));
-    }
-    return found;
-  });
-}
-
-/** `authored` is null for the text of another OLX block, which may well be empty. */
-function checkPick({ blocks, pick, pieces, key }: Passage, authored: Tree['passage']): Diagnostic[] {
-  const [cut] = nodesIn(blocks).filter(node => node.type === 'cut');
-  const noBrackets = pick === 'bracketed' && !key.length;
-  const found: Diagnostic[] = [];
-  if (cut && pick !== 'between-cuts') {
-    found.push(warning(
-      'ignored-cut',
-      `"§" has no effect when pick="${pick}". Use pick="between-cuts", or write "\\§" to show it.`,
-      cut.source,
-    ));
-  }
-  if (noBrackets) {
-    found.push(error(
-      'no-brackets',
-      'pick="bracketed" needs something in brackets: [required], {optional} or ~~decoy~~.',
-      authored?.source ?? NOWHERE,
-    ));
-  }
-  if (authored && !pieces.length && !noBrackets) {
-    found.push(error('empty-passage', 'The passage has nothing to select.', authored.source));
-  }
-  return found;
-}
-
-function checkFeedback({ rules, feedback }: Tree, keyNodes: KeyNode[]): Diagnostic[] {
-  const fallback = rules.findIndex(rule => !rule.conditions.length);
-  const known = new Set(keyNodes.map(node => node.id));
-  const unreachable = fallback < 0 ? [] : rules.slice(fallback + 1);
-  return [
-    ...unreachable.map(({ source }) => warning(
-      'unreachable-rule',
-      'This rule is never used: an earlier rule has no condition, so it always holds.',
-      source,
-    )),
-    ...feedback.flatMap(({ ids, source }) => ids.filter(id => !known.has(id)).map(id => error(
-      'unknown-id',
-      `Nothing in the passage has the ID "${id}", so this feedback would never appear.`,
-      source,
-    ))),
-  ];
 }

@@ -10,8 +10,8 @@
 // kept whole or ignored whole: nothing is guessed, and nothing throws.
 // normalize() is idempotent, and decode(encode(marks)) gives the same marks.
 
+import { integers } from '@/lib/util';
 import { addressOf, resolveAddress } from './address';
-import { integers } from './passage';
 import { NO_CATEGORY, type Passage, type Run, type Selection, type TextRange } from './types';
 
 /** Opaque: read it with the functions below. */

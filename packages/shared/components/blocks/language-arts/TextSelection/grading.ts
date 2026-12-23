@@ -11,7 +11,7 @@
 import {
   countSelected, isSelected, selectedRanges, toMarks, type Marks, type SelectedRange,
 } from './marks';
-import { meet } from './passage';
+import { meet } from './ranges';
 import {
   NO_CATEGORY, type Activity, type Choice, type Condition, type KeyRun, type Passage, type Run,
 } from './types';
