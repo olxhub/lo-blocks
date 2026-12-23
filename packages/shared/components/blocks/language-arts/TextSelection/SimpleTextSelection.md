@@ -23,8 +23,17 @@ CDATA, or in a file: `<SimpleTextSelection src="verbs.textSelectionpeg" />`.
 ### Passage
 
 A small subset of Markdown: `#` headings, paragraphs, `-` and `1.` lists, `>`
-quotes, `*emphasis*`, `**strong**`, `[links](url)` and `![images](url)`. A line
-break in the source is a line break on the page.
+quotes, `*emphasis*`, `**strong**`, `[links](url)` and `![images](url)`.
+
+Passages are often transcripts and summaries typed one line per turn or
+finding, so some things differ from other Markdown:
+
+- A line break in the source is a line break on the page.
+- Any line can start a list or a quote, and an unindented line ends one. An
+  item indented further than the one above is nested in it.
+- `*`, `+` and `•` mark list items too. A number before `.` or `)` has at most
+  three digits: `1984. It began` is prose.
+- There is no strikethrough: `~~` marks a decoy.
 
 The answer key is in the shape of the brackets:
 
@@ -44,13 +53,15 @@ digits, `_` and `-`.
 | `[The sky is blue.\|:claim]` | Has to be selected as `claim` to count |
 | `[The sky is blue.\|c1:claim]` | Both |
 
-`§` cuts the text for `pick="between-cuts"`. It is never displayed.
+`§` cuts the text for `pick="between-cuts"`: `I § went § [to school|:pp]`. It is
+never displayed. The end of a line is a cut too.
 
 Where notations meet:
 
 - `[text](url)` is always a link. For a required phrase before a parenthesis,
   write `[text] (aside)` or `[text]\(aside)`.
 - `[[text](url)]` is a required link. Otherwise, brackets cannot be nested.
+- Brackets close in the paragraph, heading or list item they open in.
 - A backslash makes any punctuation literal: `\[`, `\|`, `\§`.
 - `<<text>>`, the old notation for a decoy, is an error. Write `~~text~~`, or
   `\<<` to show it.
