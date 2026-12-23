@@ -26,9 +26,17 @@ const MODES = {
 
 /**
  * Passed on to the generated input. Not `src`: the passage is loaded here and
- * handed over as kids.
+ * handed over as kids. Not `target`: see NO_TARGET.
  */
-const INPUT_ATTRIBUTES = ['pick', 'categories', 'target', 'readonly'];
+const INPUT_ATTRIBUTES = ['pick', 'categories', 'readonly'];
+
+// The text of another block has no answer key, so the generated grader could
+// never score it. In the schema, and not left to strict(), for the message.
+const NO_TARGET = z.string().optional().refine(
+  target => target === undefined,
+  'SimpleTextSelection grades against the key in its own passage, and the text of another ' +
+  'block has none. To select from another block\'s text, use <TextSelectionInput target="…">.',
+);
 
 /** Attributes for the generated problem. The rest (when, class, …) stay on this block. */
 const problemSchema = {
@@ -86,6 +94,7 @@ const SimpleTextSelection = dev({
   fields: state.fields([]),
   attributes: z.object({
     ...passageAttributes,
+    target: NO_TARGET,
     ...problemSchema,
     mode: z.enum(['immediate', 'graded', 'selfcheck']).default('immediate')
       .describe('immediate: graded as the learner selects; graded: on Check; ' +

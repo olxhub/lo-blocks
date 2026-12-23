@@ -90,7 +90,9 @@ qualifies.
   - `immediate` (default): feedback as the learner selects
   - `graded`: feedback on Check
   - `selfcheck`: as `graded`, with Show Answer always available
-- `pick`, `categories`, `src`, `target`, `readonly`: as in TextSelectionInput
+- `pick`, `categories`, `src`, `readonly`: as in TextSelectionInput. Not
+  `target`: the text of another block has no answer key to grade against. To
+  select from it, use TextSelectionInput.
 - `title`, `maxAttempts`, `showAnswer`, `submitLabel`: as in CapaProblem
 
 The score is right minus wrong, as described in TextSelectionGrader. For another

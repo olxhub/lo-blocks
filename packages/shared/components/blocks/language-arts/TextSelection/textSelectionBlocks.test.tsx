@@ -289,6 +289,11 @@ describe('authoring errors', () => {
     expect(await errorsIn(`<${tag} id="refused" ${attributes}></${tag}>`)).toContain('refused');
   });
 
+  it('SimpleTextSelection refuses target=, and names the block to use', async () => {
+    expect(await errorsIn('<SimpleTextSelection id="aimed" target="essay"/>'))
+      .toContain('use <TextSelectionInput target="…">');
+  });
+
   it('shows the error in place of the block', async () => {
     const { container } = await mount(inputOlx('broken', 'The [dog sat.'), 'broken');
     expect(container.querySelector('.lo-display-error')?.textContent).toContain('The [dog sat.');
