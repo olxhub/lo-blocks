@@ -58,9 +58,9 @@ of exactly that text.
 
 ## Selecting
 
-- **Mouse or pen**: click to select or deselect. Drag to do so for a range: it is
+- **Mouse**: click to select or deselect. Drag to do so for a range: it is
   selected if it began on unselected text, and otherwise deselected.
-- **Touch**, also with a pen: tap. Dragging scrolls the page.
+- **Touch or pen**: tap. Dragging does not select.
 - **Keyboard and screen reader**: each choice is a checkbox, named by its text.
   Tab moves and Space toggles. A link before the passage skips it. In a long
   passage with `pick="piece"`, every word is a tab stop, so prefer larger choices
@@ -76,6 +76,6 @@ This has not been tested with screen readers yet.
 
 ## Not supported yet
 
-Dragging by touch, selecting a range from the keyboard, automatic sentence
+Dragging by touch or with a pen, selecting a range from the keyboard, automatic sentence
 detection, pieces smaller than a word, punctuation as an answer, and tables or
 code in a passage.

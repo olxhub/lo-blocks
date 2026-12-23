@@ -181,6 +181,35 @@ describe('mouse', () => {
     expect(checked()).toEqual(['One', 'two', 'three']);
   });
 
+  it.each([
+    ['on another choice than the last move', ['two'], 'three', 'One three'],
+    ['with no move before it', [], 'two', 'One two'],
+    ['back on a choice nearer than the last move', ['three'], 'two', 'One two'],
+  ])('release %s ends the range there', async (name, path, end, span) => {
+    const id = `end${span.length}${path.length}`;
+    const { choice, stored, writes } = await mount(inputOlx(id, 'One two three.'), id);
+    pointer.down(choice('One'));
+    for (const word of path) pointer.move(choice(word));
+    pointer.up(choice(end));
+    await settle();
+    expect(stored()).toEqual([{ span }]);
+    expect(writes()).toEqual([['gestureAnchor', 'One'], ['selections', [{ span }]], ['gestureAnchor', null]]);
+  });
+
+  it('a press during a gesture starts no other', async () => {
+    const { choice, stored, writes } = await mount(inputOlx('second', 'One two three four.'), 'second');
+    pointer.down(choice('One'));
+    for (const other of [{ pointerId: 2, pointerType: 'pen' }, { pointerId: 3 }]) {
+      pointer.down(choice('four'), other);
+      pointer.cancel(other);
+    }
+    pointer.move(choice('two'));
+    pointer.up();
+    await settle();
+    expect(stored()).toEqual([{ span: 'One two' }]);
+    expect(writes()).toEqual([['gestureAnchor', 'One'], ['selections', [{ span: 'One two' }]], ['gestureAnchor', null]]);
+  });
+
   it('ignores the other buttons', async () => {
     const { choice, writes } = await mount(inputOlx('right', 'One two.'), 'right');
     pointer.down(choice('One'), { button: 2 });
@@ -194,6 +223,22 @@ describe('mouse', () => {
     pointer.move(choice('went'));
     pointer.up();
     await waitFor(() => expect(stored()).toEqual([{ span: 'went' }, { span: 'right' }, { span: 'home' }]));
+  });
+});
+
+// Both are captured by what they press, and their click goes there.
+describe.each(['pen', 'touch'])('%s', pointerType => {
+  it('taps, and does not drag', async () => {
+    const { choice, stored, writes } = await mount(inputOlx(pointerType, 'One two three.'), pointerType);
+    pointer.down(choice('One'), { pointerId: 5, pointerType });
+    pointer.up(choice('One'), { pointerId: 5 });
+    await settle();
+    expect(stored()).toEqual([{ span: 'One' }]);
+    pointer.down(choice('two'), { pointerId: 5, pointerType });
+    pointer.move(choice('three'), { pointerId: 5 });
+    pointer.up(choice('three'), { pointerId: 5 });
+    await settle();
+    expect(writes()).toEqual([['selections', [{ span: 'One' }]], ['selections', [{ span: 'One two' }]]]);
   });
 });
 
@@ -214,6 +259,34 @@ describe('a gesture ends with what it started on', () => {
     await settle();
     expect(checked()).toEqual([]);
     expect(writes()).toEqual([['gestureAnchor', 'two'], ['gestureAnchor', null]]);
+  });
+
+  it('but not when equal content is built again', async () => {
+    // More target passages than authoring.ts keeps.
+    const others = Array.from({ length: 25 }, (_, i) => `other${i}`);
+    const { container, choice, stored, writes, writeElsewhere } = await mount(
+      `<Vertical id="equal_all">${essay('equal')}${others.map(essay).join('')}</Vertical>`, 'equal');
+    fireEvent.change(container.querySelector('textarea')!, { target: { value: 'One two.' } });
+    await waitFor(() => expect(choice('two')).toBeTruthy());
+    pointer.down(choice('One'));
+    act(() => { for (const id of others) writeElsewhere('value', `Text of ${id}.`, `${id}_essay`); });
+    await waitFor(() => expect(choice(others.at(-1)!)).toBeTruthy());
+    pointer.move(choice('two'));
+    await settle();
+    pointer.up();
+    await settle();
+    expect(stored()).toEqual([{ span: 'One two' }]);
+    expect(writes()).toEqual([['gestureAnchor', 'One'], ['selections', [{ span: 'One two' }]], ['gestureAnchor', null]]);
+  });
+
+  it('when the block is unmounted', async () => {
+    const { choice, unmount, writes } = await mount(inputOlx('gone', 'One two.'), 'gone');
+    pointer.down(choice('One'));
+    pointer.move(choice('two'));
+    unmount();
+    await settle();
+    pointer.up(document.body);
+    expect(writes()).toEqual([['gestureAnchor', 'One'], ['gestureAnchor', null]]);
   });
 
   it('when the Mark view is left', async () => {

@@ -51,7 +51,6 @@ export async function mount(olx: string, inputId: string) {
 
 // jsdom has no layout, nor what a PointerEvent adds to a MouseEvent. The
 // helpers find choices by [data-choice], as useGesture.ts does.
-let pressed: Element | null = null;
 let under: Element = document.body;
 export function installPointer() {
   window.PointerEvent = class extends MouseEvent {
@@ -65,27 +64,45 @@ export function installPointer() {
 
 const MOUSE = { pointerId: 1, pointerType: 'mouse', isPrimary: true, button: 0, buttons: 1 };
 
+/** By pointerId: what each pointer that is down was pressed on, and as what. */
+const presses = new Map<number, { element: Element; init: typeof MOUSE }>();
+
+/** Fires an event of a pointer, by default the mouse, over an element. */
+function fire(type: 'pointerMove' | 'pointerUp' | 'pointerCancel', over: Element, options: Partial<typeof MOUSE>) {
+  under = over;
+  const press = presses.get(options.pointerId ?? MOUSE.pointerId);
+  const init = { ...MOUSE, ...press?.init, ...options };
+  // A browser captures every pointer but a mouse: its events go to what was pressed.
+  const captured = press && init.pointerType !== 'mouse';
+  fireEvent[type](captured ? press.element : over, init);
+  return { press, captured };
+}
+
+/** `options` say which pointer it is, if not the mouse; after down(), its pointerId is enough. */
 export const pointer = {
-  down: (element: Element, options = {}) => {
+  down: (element: Element, options: Partial<typeof MOUSE> = {}) => {
     under = element;
     const init = { ...MOUSE, ...options };
-    pressed = init.button === 0 ? element : null;
+    presses.set(init.pointerId, { element, init });
     fireEvent.pointerDown(element, init);
   },
-  move: (over: Element, options = {}) => {
-    under = over;
-    fireEvent.pointerMove(over, { ...MOUSE, ...options });
+  move: (over: Element, options: Partial<typeof MOUSE> = {}) => { fire('pointerMove', over, options); },
+  cancel: (options: Partial<typeof MOUSE> = {}) => {
+    const { press } = fire('pointerCancel', under, options);
+    if (press) presses.delete(press.init.pointerId);
   },
-  cancel: () => {
-    pressed = null;
-    fireEvent.pointerCancel(under, MOUSE);
-  },
-  /** And the click that a browser then makes, on what is around both elements. */
-  up: () => {
-    fireEvent.pointerUp(under, { ...MOUSE, buttons: 0 });
-    let target: Element | null = pressed?.isConnected ? pressed : null;
-    while (target && !target.contains(under)) target = target.parentElement;
-    pressed = null;
+  /**
+   * Released over `over`, by default where the last event was. And the click
+   * that a browser then makes: on what was pressed if the pointer was captured,
+   * and otherwise on what is around both elements.
+   */
+  up: (over: Element = under, options: Partial<typeof MOUSE> = {}) => {
+    const { press, captured } = fire('pointerUp', over, { buttons: 0, ...options });
+    if (!press) return;
+    presses.delete(press.init.pointerId);
+    if (press.init.button !== 0 || !press.element.isConnected) return;
+    let target: Element | null = press.element;
+    while (!captured && target && !target.contains(over)) target = target.parentElement;
     if (target) fireEvent.click(target);
   },
 };
