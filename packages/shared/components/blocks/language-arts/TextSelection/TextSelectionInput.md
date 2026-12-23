@@ -75,7 +75,7 @@ Each is a write of one field of the input, with the whole new value.
 | Event | When |
 |---|---|
 | `UPDATE_SELECTIONS` | The answer changed |
-| `UPDATE_TARGET_TEXT_FINGERPRINT` | With `target` only, just after each `UPDATE_SELECTIONS`: the fingerprint of the text the answer is on |
+| `UPDATE_TARGET_TEXT_FINGERPRINT` | With `target` only, just after an `UPDATE_SELECTIONS` that is the first on this text: its fingerprint. Later answers on the same text do not repeat it |
 | `UPDATE_GESTURE_ANCHOR` | A pointer was pressed on a choice (its address), and released (null) |
 | `UPDATE_ACTIVE_CATEGORY` | A category was chosen for new selections |
 | `UPDATE_VIEW` | *Read* or *Mark* was chosen |

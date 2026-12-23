@@ -27,13 +27,17 @@
 //      It costs the log the path of the drag; the answer still replays exactly.
 //      Which control has the focus is not in the log either (_Controls.tsx).
 //   6. With target=, an answer is valid only on exactly the text it was made on.
-//      Field `targetTextFingerprint` names that text. It is written just after
-//      `selections`, in the same handler, so that a new answer beside an old
-//      fingerprint reads as empty and never as an answer on the wrong text. Where it is not the fingerprint of the
-//      target's current text, or is missing, the stored answer is read as no
-//      selections by everything (standingAnswerOf), and stays stored. When the
-//      text is that text again, so is the answer. An authored passage has no
-//      such field: its answer is checked against the passage alone (3).
+//      Field `targetTextFingerprint` names that text. Where it is not the
+//      fingerprint of the target's current text, or is missing, the stored
+//      answer is read as no selections by everything (standingAnswerOf), and
+//      stays stored. When the text is that text again, so is the answer.
+//      The field is written only when an answer is made on another text than
+//      the stored one, so not at every change of the answer: just after
+//      `selections`, in the same handler. Between the two writes a new answer
+//      is beside the fingerprint of another text, and reads as empty, never as
+//      an answer on the wrong text. An answer on the same text needs no second
+//      write: the fingerprint beside it is already right. An authored passage
+//      has no such field: its answer is checked against the passage alone (3).
 
 import { z } from 'zod';
 import { core, input } from '@/lib/blocks';

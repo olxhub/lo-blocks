@@ -58,6 +58,8 @@ export default function TextSelectionInput(props: RuntimeProps) {
   // As the block's selector gives it: what the passage supports, and with
   // target= nothing unless it was made on this text.
   const [selections, setSelections] = useFieldState(props, fields.selections, NO_SELECTIONS);
+  // With target= only: the fingerprint of the text the stored answer was made on.
+  const [answeredOn, setAnsweredOn] = useFieldState(props, fields.targetTextFingerprint, null);
   const [storedCategory, setActiveCategory] = useFieldState(props, fields.activeCategory, null);
   const [view, setView] = useFieldState(props, fields.view, 'mark');
   const readOnly = useInputReadOnly(props) || props.readonly;
@@ -82,9 +84,11 @@ export default function TextSelectionInput(props: RuntimeProps) {
     // equal answers are equal as JSON.
     if (JSON.stringify(next) === JSON.stringify(selections)) return;
     setSelections(next);
-    // Then which text the answer is on (TextSelectionInput.ts, invariant 6).
-    // In this order the state between the two writes reads as no selections.
-    if (target) updateField(props, fields.targetTextFingerprint, fingerprintOf(targetText));
+    // Then which text the answer is on, if the stored answer was on another
+    // (TextSelectionInput.ts, invariant 6). In this order the state between
+    // the two writes reads as no selections.
+    const answeringOn = fingerprintOf(targetText);
+    if (target && answeredOn !== answeringOn) setAnsweredOn(answeringOn);
   };
 
   // A press toggles: it clears a choice that is selected in any category, and

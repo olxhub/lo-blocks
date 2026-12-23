@@ -149,6 +149,30 @@ describe('target=', () => {
     await waitFor(() => expect(container.textContent).toContain('✅'));
     expect(checked()).toEqual(['Because.']);
     expect(writes()).toHaveLength(2);
+
+    // The answer that is back is on this text already: changing it is one write.
+    fireEvent.click(box('I think so. § [Yes]'));
+    await waitFor(() => expect(checked()).toEqual(['I think so. § [Yes]', 'Because.']));
+    expect(writes().slice(2)).toEqual([['selections', [{ span: 'I Yes' }, { span: 'Because' }]]]);
+    expect(fingerprint()).toBe(fingerprintOf(FIRST));
+  });
+
+  it('writes the fingerprint once for a text, not with every answer on it', async () => {
+    const { box, choice, checked, write, fingerprint, writes } = await mountPage('repeated');
+    write(FIRST);
+    await waitFor(() => expect(choice('Because.')).toBeTruthy());
+    fireEvent.click(box('Because.'));
+    await waitFor(() => expect(checked()).toEqual(['Because.']));
+    fireEvent.click(box('I think so. § [Yes]'));
+    await waitFor(() => expect(checked()).toEqual(['I think so. § [Yes]', 'Because.']));
+    fireEvent.click(box('Because.'));
+    await waitFor(() => expect(checked()).toEqual(['I think so. § [Yes]']));
+    fireEvent.click(box('I think so. § [Yes]'));
+    await waitFor(() => expect(checked()).toEqual([]));
+    expect(writes().map(([field]) => field)).toEqual([
+      'selections', 'targetTextFingerprint', 'selections', 'selections', 'selections',
+    ]);
+    expect(fingerprint()).toBe(fingerprintOf(FIRST));
   });
 
   it('starts the next answer from nothing, on the new text', async () => {
@@ -167,6 +191,23 @@ describe('target=', () => {
     expect(writes().slice(2)).toEqual([
       ['selections', [{ span: 'I so' }]], ['targetTextFingerprint', fingerprintOf(EDITED)],
     ]);
+  });
+
+  it('writes both for the same words selected again on a changed text', async () => {
+    const { box, choice, checked, write, fingerprint, writes } = await mountPage('same');
+    write(FIRST);
+    await waitFor(() => expect(choice('Because.')).toBeTruthy());
+    fireEvent.click(box('Because.'));
+    await waitFor(() => expect(checked()).toEqual(['Because.']));
+    write(EDITED);
+    await waitFor(() => expect(choice('I think so!')).toBeTruthy());
+    expect(checked()).toEqual([]);
+    fireEvent.click(box('Because.'));
+    await waitFor(() => expect(checked()).toEqual(['Because.']));
+    expect(writes().slice(2)).toEqual([
+      ['selections', [{ span: 'Because' }]], ['targetTextFingerprint', fingerprintOf(EDITED)],
+    ]);
+    expect(fingerprint()).toBe(fingerprintOf(EDITED));
   });
 
   it('reads a stored answer without a fingerprint, or with another, as empty', async () => {
