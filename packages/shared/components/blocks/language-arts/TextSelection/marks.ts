@@ -6,9 +6,6 @@
 //   normalize = readRecords -> checkCategories -> resolveRecords -> toMarks    (decode)
 //               -> groupMarks -> writeRecords                                  (encode)
 //
-// decode() to read an answer, encode() after changing one, normalize() to
-// clean a stored value.
-//
 // Any stored value decodes to marks that the passage supports. A record is
 // kept whole or ignored whole: nothing is guessed, and nothing throws.
 // normalize() is idempotent, and decode(encode(marks)) gives the same marks.
@@ -19,11 +16,7 @@ import { NO_CATEGORY, type Passage, type Run, type Selection, type TextRange } f
 /** Opaque: read it with the functions below. */
 export type Marks = ReadonlySet<string>;
 
-/** A run and its category. */
-export interface CategorizedRun {
-  run: Run;
-  category: string;
-}
+type CategorizedRun = { run: Run; category: string };
 
 // Names of categories contain no colon: authoring.ts checks the attribute.
 const markOf = (choiceIndex: number, category: string) => `${choiceIndex}:${category}`;
@@ -47,12 +40,12 @@ export function encode(passage: Passage, marks: Marks): Selection[] {
 // --- The stages of normalize ---
 
 /** 1. Shape: anything -> records with a string span. */
-export function readRecords(stored: unknown): { span: string; category?: unknown }[] {
+function readRecords(stored: unknown): { span: string; category?: unknown }[] {
   return Array.isArray(stored) ? stored.filter(record => typeof record?.span === 'string') : [];
 }
 
 /** 2. Categories: drop undeclared ones; ignore them when none are declared. */
-export function checkCategories(
+function checkCategories(
   { categories }: Passage, records: { span: string; category?: unknown }[],
 ): { span: string; category: string }[] {
   if (!categories.length) return records.map(({ span }) => ({ span, category: NO_CATEGORY }));
@@ -61,7 +54,7 @@ export function checkCategories(
 }
 
 /** 3. Addresses: drop what does not resolve. */
-export function resolveRecords(passage: Passage, records: { span: string; category: string }[]): CategorizedRun[] {
+function resolveRecords(passage: Passage, records: { span: string; category: string }[]): CategorizedRun[] {
   return records.flatMap(({ span, category }) => {
     const run = resolveAddress(passage, span);
     return run ? [{ run, category }] : [];
@@ -70,8 +63,8 @@ export function resolveRecords(passage: Passage, records: { span: string; catego
 
 /**
  * 4. Choices: a run counts only if it starts with the first piece of a choice
- * and ends with the last piece of one; then every choice from the one to the
- * other is marked. Duplicates and overlaps collapse.
+ * and ends with the last piece of one; then every choice between is marked.
+ * Duplicates and overlaps collapse. Exported for grading.correctMarks().
  */
 export function toMarks({ choices }: Passage, runs: CategorizedRun[]): Marks {
   return new Set(runs.flatMap(({ run, category }) => {
@@ -82,7 +75,7 @@ export function toMarks({ choices }: Passage, runs: CategorizedRun[]): Marks {
 }
 
 /** 5. Grouping: pick="piece" merges neighbours on a line; otherwise one run per choice. */
-export function groupMarks(passage: Passage, marks: Marks): CategorizedRun[] {
+function groupMarks(passage: Passage, marks: Marks): CategorizedRun[] {
   return [NO_CATEGORY, ...passage.categories].flatMap(category => {
     const runs: CategorizedRun[] = [];
     passage.choices.forEach(({ first, last }, choiceIndex) => {
@@ -103,7 +96,7 @@ function extendsRun({ pick, pieces, text }: Passage, { last }: Run, next: number
 }
 
 /** 6. Writing: canonical addresses, in passage order. */
-export function writeRecords(passage: Passage, runs: CategorizedRun[]): Selection[] {
+function writeRecords(passage: Passage, runs: CategorizedRun[]): Selection[] {
   return inOrder(passage, runs).map(({ run, category }) => ({
     span: addressOf(passage, run),
     ...(passage.categories.length && { category }),
