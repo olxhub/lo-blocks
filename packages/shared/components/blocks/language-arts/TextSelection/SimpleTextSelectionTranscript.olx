@@ -1,0 +1,19 @@
+<SimpleTextSelection id="text_selection_transcript" title="Scaffolding in talk" unit="paragraph" mode="graded"><![CDATA[
+A tutor and a learner are balancing a ruler. Select each turn where the tutor gives support but leaves the thinking to the learner.
+---
+[**Tutor:** What do you notice when you move the coin outwards?|question]
+
+**Learner:** That side goes down. But it's the same coin!
+
+[**Tutor:** Same coin, different place. What could you change on the other side to test that?|prompt]
+
+**Learner:** I could move the other one out too.
+
+<<**Tutor:** Weight times distance has to be equal. Put it at ten centimetres.|told>>
+---
+all: Both turns direct attention and leave the next step open.
+found=1, errors=0: That is one. There is another.
+: Look for turns that the learner has to answer by thinking or trying something.
+---
+told: The last turn gives the rule and the answer, so there is nothing left to work out.
+]]></SimpleTextSelection>

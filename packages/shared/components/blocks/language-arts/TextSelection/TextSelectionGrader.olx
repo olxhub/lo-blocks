@@ -1,0 +1,13 @@
+<CapaProblem id="text_selection_composed" title="Open questions">
+  <TextSelectionGrader>
+    <TextSelectionInput unit="sentence"><![CDATA[
+Select the open question.
+---
+Is seven a prime number? § [How could you convince a friend that seven is prime?] § Seven is prime.
+---
+all: Yes. It has many good answers.
+: Which one could be answered in several ways?
+]]></TextSelectionInput>
+    <Explanation>An open question asks for reasoning, so different learners can answer it differently.</Explanation>
+  </TextSelectionGrader>
+</CapaProblem>

@@ -1,0 +1,10 @@
+<SimpleTextSelection id="text_selection_phrase" title="Who does it?" mode="graded" maxAttempts="3"><![CDATA[
+Select the subject of the sentence. A phrase is fine, as long as it includes the main noun.
+---
+{The} {patient} [tutor|tutor] {beside her} waited before offering <<a hint|hint>>.
+---
+all: Yes. The rest of the phrase describes the tutor.
+: Ask who waited.
+---
+hint: The hint is what was offered, not who offered it.
+]]></SimpleTextSelection>

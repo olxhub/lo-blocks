@@ -1,0 +1,9 @@
+<SimpleTextSelection id="text_selection_word" title="Verbs"><![CDATA[
+Select every verb in this sentence.
+---
+Learners [construct] new ideas and [connect] them to old ones.
+---
+all: Both verbs found.
+found>0, errors=0: That is one of them. There is another.
+errors>0: At least one of your words is not a verb. Look for what the learners *do*.
+]]></SimpleTextSelection>

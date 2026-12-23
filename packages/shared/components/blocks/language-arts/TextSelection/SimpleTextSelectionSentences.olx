@@ -1,0 +1,8 @@
+<SimpleTextSelection id="text_selection_sentences" title="Claim and evidence" unit="sentence" mode="graded"><![CDATA[
+Select the sentence that reports **evidence**, rather than a claim or advice.
+---
+Feedback helps most when learners can act on it. § [In one class, students who revised after comments improved more than those who only received marks.] § Teachers should therefore leave time for revision.
+---
+all: Yes. It reports what was observed.
+errors>0: A claim says what is true, and advice says what to do. Which sentence says what somebody saw?
+]]></SimpleTextSelection>

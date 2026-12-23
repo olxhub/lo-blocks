@@ -1,0 +1,21 @@
+<TextSelectionInput id="text_selection_article" unit="sentence"><![CDATA[
+Select the two or three sentences that carry the main argument.
+---
+# Fading support
+
+*A short summary*
+
+Support for a learner is meant to be temporary. § It lets them take part in something they could not yet do alone. § If it never fades, they may learn to depend on it.
+
+## What fading looks like
+
+1. The tutor does the hard part while the learner watches.
+2. They do it together.
+3. The learner does it, and the tutor only **asks questions**.
+
+> I knew it was working when they stopped looking at me.
+
+## A caution
+
+Fading on a fixed schedule misses the point. § The signal to step back is what the learner *can now do*.
+]]></TextSelectionInput>

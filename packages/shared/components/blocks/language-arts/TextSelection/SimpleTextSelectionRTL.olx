@@ -1,0 +1,18 @@
+<Vertical id="text_selection_rtl" title="Right-to-left text">
+  <SimpleTextSelection id="text_selection_hebrew" title="פועל"><![CDATA[
+בחרו את הפועל במשפט.
+---
+הילדה [שואלת] שאלה חדשה.
+---
+all: נכון.
+: מה הילדה עושה?
+]]></SimpleTextSelection>
+  <SimpleTextSelection id="text_selection_arabic" title="الفعل"><![CDATA[
+اختر الفعل في الجملة.
+---
+[تسأل] الطالبة سؤالا جديدا.
+---
+all: صحيح.
+: ماذا تفعل الطالبة؟
+]]></SimpleTextSelection>
+</Vertical>
