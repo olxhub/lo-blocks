@@ -58,23 +58,41 @@ description: A passage in which learners select words, phrases, sentences or par
   function keyNode(role, open, content, suffix, closed) {
     closer = open.outer;
     if (!closed) {
-      report('error', 'unclosed-bracket', `"${open.text}" has no matching "${CLOSER[open.text]}" in the same block. Close it, or escape it with a backslash.`, open.source);
+      report(
+        'error',
+        'unclosed-bracket',
+        `"${open.text}" has no matching "${CLOSER[open.text]}" in the same block. ` +
+        'Close it, or escape it with a backslash.',
+        open.source
+      );
       return [literal(open.text, open.source), content];
     }
     const children = inline(content);
     for (const { source } of keyNodesIn(children)) {
-      report('error', 'nested-brackets', 'Key brackets cannot be nested. Mark adjacent parts separately: {the} [dog].', source);
+      report(
+        'error',
+        'nested-brackets',
+        'Key brackets cannot be nested. Mark adjacent parts separately: {the} [dog].',
+        source
+      );
     }
     return { type: 'key', role, ...suffix, children, source: here() };
   }
   /** The outermost ones only: each reports what is directly inside it. */
-  const keyNodesIn = nodes => nodes.flatMap(node => (node.type === 'key' ? [node] : keyNodesIn(node.children ?? [])));
+  function keyNodesIn(nodes) {
+    return nodes.flatMap(node => (node.type === 'key' ? [node] : keyNodesIn(node.children ?? [])));
+  }
 
   function emphasis(type, marker, content, closed) {
     if (closed) return { type, children: inline(content), source: here() };
     const { start } = here();
     const source = { start, end: start + marker.length };
-    report('warning', 'unclosed-emphasis', `"${marker}" is shown literally because it is never closed. Escape it if that is intended.`, source);
+    report(
+      'warning',
+      'unclosed-emphasis',
+      `"${marker}" is shown literally because it is never closed. Escape it if that is intended.`,
+      source
+    );
     return [literal(marker, source), content];
   }
 }
@@ -87,28 +105,44 @@ TextSelection
     rules:(Separator @ScoringRules)?
     feedback:(Separator @Properties)?
     ExtraSections? {
-      if (!passage) report('error', 'no-passage', 'Expected a prompt, a line containing only "---", then the passage.');
+      if (!passage) {
+        report(
+          'error',
+          'no-passage',
+          'Expected a prompt, a line containing only "---", then the passage.'
+        );
+      }
       const failure = diagnostics.find(d => d.severity === 'error');
       if (failure && !options.recover) {
         const { source: { start, end }, message } = failure;
         // In a Peggy location, `source` names the file. It is not known here.
         error(message, { source: undefined, start: position(start), end: position(end) });
       }
-      return { tree: { prompt, passage, rules: rules ?? [], feedback: feedback ?? [] }, diagnostics };
+      const tree = { prompt, passage, rules: rules ?? [], feedback: feedback ?? [] };
+      return { tree, diagnostics };
     }
 
 Separator "a line containing only ---" = Indent "---" &LineEnd
 Prompt "prompt" = RawLines { return text().trim(); }
 ExtraSections = Separator ExtraSection (Separator RawLines)*
 ExtraSection
-  = RawLines { report('error', 'extra-section', 'At most four sections: prompt, passage, scoring rules, properties by ID.'); }
+  = RawLines {
+      report(
+        'error',
+        'extra-section',
+        'At most four sections: prompt, passage, scoring rules, properties by ID.'
+      );
+    }
 RawLines = (!Separator RawLine)*
 RawLine = [^\r\n]* NewLine / [^\r\n]+
 
 // ─── Passage: blocks ────────────────────────────────────────────────────────
 
 Passage "passage"
-  = lines:(EmptyLine { return null; } / !Separator @Block)* {
+  = lines:(
+      EmptyLine { return null; }
+      / !Separator @Block
+    )* {
       const blocks = lines.filter(Boolean);
       const { start, end } = here();
       return { blocks, source: { start: blocks[0]?.source.start ?? start, end } };
@@ -120,13 +154,18 @@ Block
   = indent:Indent start:Offset kind:(Heading / Blockquote / ListItem / Paragraph)
     &{ block = { ...kind, indent: indent.length }; return true; }
     content:Inline+ end:Offset LineEnd {
-      return { ...(kind.type === 'listItem' ? block : kind), children: inline(content), source: { start, end } };
+      const head = kind.type === 'listItem' ? block : kind;
+      return { ...head, children: inline(content), source: { start, end } };
     }
 
-Heading "heading (# to ######)" = hashes:$"#"|1..6| Blank+ !LineEnd { return { type: 'heading', level: hashes.length }; }
-Blockquote "quote (>)" = QuoteMarker !LineEnd { return { type: 'blockquote' }; }
-ListItem "list item (-, *, +, • or 1.)" = ordinal:ListMarker Blank+ !LineEnd { return { type: 'listItem', ordinal }; }
-Paragraph "paragraph" = !LineEnd { return { type: 'paragraph' }; }
+Heading "heading (# to ######)"
+  = hashes:$"#"|1..6| Blank+ !LineEnd { return { type: 'heading', level: hashes.length }; }
+Blockquote "quote (>)"
+  = QuoteMarker !LineEnd { return { type: 'blockquote' }; }
+ListItem "list item (-, *, +, • or 1.)"
+  = ordinal:ListMarker Blank+ !LineEnd { return { type: 'listItem', ordinal }; }
+Paragraph "paragraph"
+  = !LineEnd { return { type: 'paragraph' }; }
 ListMarker
   = [-*+•] { return null; }
   / digits:$[0-9]|1..3| [.)] { return Number(digits); }
@@ -163,7 +202,9 @@ Escape "backslash escape" = character:EscapedCharacter { return literal(characte
 EscapedCharacter = "\\" @[!-/:-@\[-`{-~§]
 Cut "cut (§)" = "§" { return { type: 'cut', source: here() }; }
 Image "image: ![alt](url)"
-  = "![" alt:(EscapedCharacter / [^\]\r\n])* "](" src:Url ")" { return { type: 'image', alt: alt.join(''), src, source: here() }; }
+  = "![" alt:(EscapedCharacter / [^\]\r\n])* "](" src:Url ")" {
+      return { type: 'image', alt: alt.join(''), src, source: here() };
+    }
 
 // One rule: whether "[" opens a key run or a link is known only at the other end.
 RequiredOrLink "[required] or [link](url)"
@@ -172,7 +213,13 @@ RequiredOrLink "[required] or [link](url)"
       closer = open.outer;
       const { href, end } = close.link;
       if (!href || suffix) {
-        report('error', 'bad-link', 'Text of the form [..](..) is a link, and this is not a valid one. To mark a required phrase before a parenthesis, write "\\(".', { start: open.source.start, end });
+        report(
+          'error',
+          'bad-link',
+          'Text of the form [..](..) is a link, and this is not a valid one. ' +
+          'To mark a required phrase before a parenthesis, write "\\(".',
+          { start: open.source.start, end }
+        );
       }
       return { type: 'link', href, children: inline(content), source: here() };
     }
@@ -186,10 +233,14 @@ LinkTarget
 Url "URL without spaces or parentheses" = $[^\r\n\t\v\f\uFEFF\p{Z}()]u+
 
 Optional "{optional}"
-  = open:OpenCurly content:Inline* suffix:Suffix? close:"}"? { return keyNode('optional', open, content, suffix, close); }
+  = open:OpenCurly content:Inline* suffix:Suffix? close:"}"? {
+      return keyNode('optional', open, content, suffix, close);
+    }
 OpenCurly = "{" { return openBracket(); }
 Decoy "~~decoy~~"
-  = open:OpenTildes content:Inline* suffix:Suffix? close:"~~"? { return keyNode('decoy', open, content, suffix, close); }
+  = open:OpenTildes content:Inline* suffix:Suffix? close:"~~"? {
+      return keyNode('decoy', open, content, suffix, close);
+    }
 // The one delimiter that opens and closes alike.
 OpenTildes = &{ return closer !== '~~'; } "~~" { return openBracket(); }
 
@@ -204,27 +255,48 @@ InnermostCloser = bracket:ClosingBracket &{ return bracket === closer; }
 // Emphasis opens before, and closes after, something other than a space. It
 // cannot outlast an enclosing bracket: no Inline matches the closer.
 Strong "**strong**"
-  = marker:"**" !Whitespace content:(Inline (!"**" @Inline)*)? close:"**"? { return emphasis('strong', marker, content, close); }
+  = marker:"**" !Whitespace content:(Inline (!"**" @Inline)*)? close:"**"? {
+      return emphasis('strong', marker, content, close);
+    }
 Emphasis "*emphasis*"
-  = marker:$("*" !"*") !Whitespace content:(Inline (!"*" @Inline)*)? close:"*"? { return emphasis('emphasis', marker, content, close); }
+  = marker:$("*" !"*") !Whitespace content:(Inline (!"*" @Inline)*)? close:"*"? {
+      return emphasis('emphasis', marker, content, close);
+    }
 
 // Recovery: the notation of an earlier format, which would otherwise silently
 // lose its role. Delete once course content has been migrated.
 OldDecoy
   = marker:"<<" &((NewLine !LineEnd / [^<>\r\n])+ ">>") {
-      report('error', 'old-decoy', 'Decoys are no longer written <<decoy>>. Write ~~decoy~~, or "\\<<" to show the text as it is.');
+      report(
+        'error',
+        'old-decoy',
+        'Decoys are no longer written <<decoy>>. ' +
+        'Write ~~decoy~~, or "\\<<" to show the text as it is.'
+      );
       return literal(marker);
     }
 // Recovery: a closing bracket that closes nothing.
 UnmatchedBracket
   = !InnermostCloser bracket:ClosingBracket {
-      report('error', 'unmatched-bracket', `"${bracket}" does not close anything here. Escape it with a backslash to show it.`);
+      report(
+        'error',
+        'unmatched-bracket',
+        `"${bracket}" does not close anything here. Escape it with a backslash to show it.`
+      );
       return literal(bracket);
     }
 // Recovery: "|" is ordinary text, except inside brackets.
 Bar
   = !Suffix "|" {
-      if (closer) report('error', 'bad-suffix', 'Brackets have at most one "|", followed by an ID, ":category" or "id:category" just before the closing bracket. Names are letters, digits, "-" and "_". Escape "|" to show it.');
+      if (closer) {
+        report(
+          'error',
+          'bad-suffix',
+          'Brackets have at most one "|", followed by an ID, ":category" or "id:category" ' +
+          'just before the closing bracket. Names are letters, digits, "-" and "_". ' +
+          'Escape "|" to show it.'
+        );
+      }
       return literal('|');
     }
 // Characters that did not turn out to be markup: 2 * 3, ~5, wow!
@@ -233,15 +305,24 @@ LoneSymbol = !InnermostCloser symbol:[\\!~*<] { return literal(symbol); }
 // ─── Scoring rules ──────────────────────────────────────────────────────────
 
 ScoringRules "scoring rules"
-  = rules:(BlankLine { return null; } / !Separator Indent @ScoringLine LineEnd)* { return rules.filter(Boolean); }
+  = rules:(
+      BlankLine { return null; }
+      / !Separator Indent @ScoringLine LineEnd
+    )* {
+      return rules.filter(Boolean);
+    }
 ScoringLine = ScoringRule / BadCondition / BadRule
 // No condition at all is the fallback. Feedback may itself contain colons.
 ScoringRule "condition: feedback"
-  = Space* conditions:Conditions? Space* ":" feedback:Feedback { return { conditions: conditions ?? [], feedback, source: here() }; }
+  = Space* conditions:Conditions? Space* ":" feedback:Feedback {
+      return { conditions: conditions ?? [], feedback, source: here() };
+    }
 Conditions = Condition|1.., Space* "," Space*|
 Condition "all, or a comparison such as found>=2"
   = "all" { return { type: 'all' }; }
-  / variable:Variable Space* operator:Operator Space* value:$[0-9]+ { return { type: 'compare', variable, operator, value: Number(value) }; }
+  / variable:Variable Space* operator:Operator Space* value:$[0-9]+ {
+      return { type: 'compare', variable, operator, value: Number(value) };
+    }
 Variable = "found" / "errors"
 Operator = ">=" / "<=" / ">" / "<" / "="
 Feedback "feedback" = Space* @$LineText / "" { return ''; }
@@ -249,7 +330,12 @@ Feedback "feedback" = Space* @$LineText / "" { return ''; }
 // Recovery
 BadCondition
   = head:$[^:\r\n]* ":" Feedback {
-      report('error', 'bad-condition', `Cannot read the condition "${head.trim()}". Use "all", or comparisons such as "found>=2, errors=0".`);
+      report(
+        'error',
+        'bad-condition',
+        `Cannot read the condition "${head.trim()}". ` +
+        'Use "all", or comparisons such as "found>=2, errors=0".'
+      );
       return null;
     }
 BadRule
@@ -261,8 +347,14 @@ BadRule
 // ─── Properties by ID ───────────────────────────────────────────────────────
 
 Properties "properties by ID"
-  = entries:(BlankLine { return null; } / !Separator Indent @(FeedbackById / BadRule) LineEnd)* { return entries.filter(Boolean); }
-FeedbackById "id & id: feedback" = ids:IdReference|1.., "&"| ":" text:Feedback { return { ids, text, source: here() }; }
+  = entries:(
+      BlankLine { return null; }
+      / !Separator Indent @(FeedbackById / BadRule) LineEnd
+    )* {
+      return entries.filter(Boolean);
+    }
+FeedbackById "id & id: feedback"
+  = ids:IdReference|1.., "&"| ":" text:Feedback { return { ids, text, source: here() }; }
 // Any text: passage.ts reports a name that no run in the passage has.
 IdReference = [^&:\r\n]* { return text().trim(); }
 
