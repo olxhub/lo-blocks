@@ -1,0 +1,53 @@
+// packages/shared/components/blocks/language-arts/TextSelection/testPassages.ts
+//
+// Shared by the tests of the pure modules.
+
+import { expect } from 'vitest';
+import { buildActivity, parse } from './passage';
+import type { Activity, Passage, PassageOptions, Pick } from './types';
+
+export function build(body: string, pick: Pick = 'piece', categories: string[] = []) {
+  const { tree, diagnostics: syntax } = parse(`Prompt\n---\n${body}`);
+  const { activity, diagnostics } = buildActivity(tree, { piece: 'word', pick, categories });
+  return { activity, diagnostics: [...syntax, ...diagnostics] };
+}
+
+export function activityOf(body: string, pick?: Pick, categories?: string[]): Activity {
+  const { activity, diagnostics } = build(body, pick, categories);
+  expect(diagnostics).toEqual([]);
+  return activity!;
+}
+
+export const passageOf = (...args: Parameters<typeof activityOf>): Passage => activityOf(...args).passage;
+
+export const pieceTexts = ({ text, pieces }: Passage) => pieces.map(({ start, end }) => text.slice(start, end));
+export const choiceTexts = ({ text, choices }: Passage) => choices.map(({ start, end }) => text.slice(start, end));
+
+const LEARNER_TEXT = 'I tried § it.\nThen I tried 3.5 more [times].\r\n\r\n \nIt worked, it did.';
+
+const plain = (text: string, options: Omit<PassageOptions, 'piece'>) =>
+  buildActivity(text, { piece: 'word', ...options }).activity!.passage;
+
+/** Repeated words, counts in the text, IDs, line breaks, blocks, categories: everything that addresses and marks depend on. */
+export const PASSAGES: [string, Passage][] = [
+  ['repeats', passageOf('I went home, then went out. went\nwent went.\n\nThen [went|went] Went 3.5 to 3.5 and v1.2, 3.5.')],
+  ['normalization', passageOf('\u00e9 e\u0301 \u00e9t\u00e9 [e\u0301te\u0301|e] \u00e9')],
+  ['categories', passageOf('# The sky\nThe [sky|s:claim] is [blue|:evidence], the {sky}\nis ~~blue~~.', 'piece', ['claim', 'evidence', 'other'])],
+  ['cuts', passageOf('“One,” she said. § [Two two|b:x] § two\ntwo § …\n\n- Three § [three|:y] § four', 'between-cuts', ['x', 'y'])],
+  ['blocks', passageOf('# Talk\n[**Ada:**\nWhy? Why?|ada]\n\nBen: Why?\n> Why?\n>\n> Why not?', 'block')],
+  ['bracketed', passageOf('I [went] [home|h] to the ~~right~~ {right home}, home\n[I went].', 'bracketed')],
+  ['learner text', plain(LEARNER_TEXT, { pick: 'piece', categories: [] })],
+  ['learner text by line', plain(LEARNER_TEXT, { pick: 'between-cuts', categories: ['a', 'b'] })],
+  ['nothing', plain(' \n\n ', { pick: 'piece', categories: ['a'] })],
+];
+
+/** Deterministic pseudo-random integers below `n` (mulberry32). */
+export function randomizer(seed: number): (n: number) => number {
+  let a = seed;
+  return n => {
+    a = (a + 0x6d2b79f5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) % n;
+  };
+}

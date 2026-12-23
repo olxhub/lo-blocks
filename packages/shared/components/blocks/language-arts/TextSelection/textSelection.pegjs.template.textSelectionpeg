@@ -1,6 +1,6 @@
 Select the phrase that names what new learning builds on.
 ---
-A learner makes sense of new ideas using {their} [prior knowledge|prior], not <<raw talent>>.
+A learner makes sense of new ideas using {their} [prior knowledge|prior], not ~~raw talent~~.
 ---
 all: Yes.
 errors>0: Not quite. One of your choices is something else.

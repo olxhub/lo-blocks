@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { analyzeHighlights } from './analysis';
 import type { HighlightSpan } from '@/lib/highlight';
-import { parseTextSelection } from '../TextSelection/model';
+import { buildActivity, parse } from '../TextSelection/passage';
 
 // ─── Helpers ────────────────────────────────────────────────────────────────
 
@@ -9,8 +9,9 @@ function parseAnnotated(markedText: string): {
   text: string;
   marks: { content: string; span: HighlightSpan }[];
 } {
-  const { text, segments } = parseTextSelection(`Prompt\n---\n${markedText}`).model!;
-  const marks = segments.map(({ display: { start, end } }) => ({
+  const { tree } = parse(`Prompt\n---\n${markedText}`);
+  const { text, pieces, key } = buildActivity(tree, { piece: 'word', pick: 'piece', categories: [] }).activity!.passage;
+  const marks = key.map(({ first, last }) => ({ start: pieces[first].start, end: pieces[last].end })).map(({ start, end }) => ({
     content: text.slice(start, end),
     span: { offset: start, length: end - start },
   }));

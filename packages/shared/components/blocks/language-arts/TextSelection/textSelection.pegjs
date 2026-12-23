@@ -1,5 +1,5 @@
 /*---
-description: A passage in which learners select words, sentences or paragraphs, with an optional answer key, scoring rules and per-label feedback
+description: A passage in which learners select words, phrases, sentences or paragraphs, with an optional answer key, scoring rules and feedback
 ---*/
 // packages/shared/components/blocks/language-arts/TextSelection/textSelection.pegjs
 //
@@ -9,29 +9,67 @@ description: A passage in which learners select words, sentences or paragraphs, 
 //   Which words name what the learner already knows?         prompt
 //   ---
 //   # Prior knowledge                                        passage
-//   {The} [prior knowledge|prior] of a <<teacher>> matters.
+//   {The} [prior knowledge|prior] of a ~~teacher~~ matters.
 //   ---
 //   all: Yes.                                                scoring rules
 //   found>0, errors=0: Keep going.
 //   : Look again.
 //   ---
-//   prior: This is what new ideas attach to.                 targeted feedback
+//   prior: This is what new ideas attach to.                 properties by ID
 //
-// The passage is a small Markdown subset plus annotations:
+// Passage: a small Markdown subset.
 //
-//   # Heading    - item    1. item    > quote    *em*  **strong**
-//   [required]  {optional}  <<decoy>>  [text|label]   § unit boundary
-//   [text](url)  ![alt](url)   backslash escapes any ASCII punctuation, or §
+//   # Heading   - item   1. item   > quote   *em*   **strong**
+//   [text](url)   ![alt](url)
+//   A bare ">" separates the paragraphs of a quote.
+//   A backslash makes any ASCII punctuation character, or §, literal.
+//
+// Answer key: the shape of the bracket is the role of the text.
+//
+//   [text]     required
+//   {text}     optional: no credit, no penalty
+//   ~~text~~   decoy: tempting and wrong
+//   plain      neutral: wrong if selected
+//
+// After one bar, an ID, a category, or both. Names are letters, digits, _ and -.
+//
+//   [asks|verb]    [The sky is blue.|:claim]    [The sky is blue.|c1:claim]
+//
+// Cuts: § ends a stretch of text, for pick="between-cuts". Not displayed. The
+// ends of lines and blocks are always cuts.
+//
+//   I § went § [to the house|:pp] § [to school|:pp]
+//
+// Where notations meet:
+//
+//   [text](url)          a link, and only a link: "(" right after "]" always is
+//   [text] (aside)       a required run, then a parenthesis; so is [text]\(aside)
+//   [[text](url)]        a required run containing a link
+//   [a [b] c]  {a [b]}   error: key brackets do not nest
+//   [a|b|c]              error: one bar. Write \| for a literal one
+//   ~~text~~             always a decoy; there is no strikethrough
+//   [a                   error: brackets close in the block they open in
+//   *a    [a *b] c*      emphasis left open in its block, bracket or link is
+//                        shown literally, with a warning
+//
+// Scoring rules: "condition: feedback", one a line; the first that holds is
+// used. A condition is "all" (every required run, no errors), or comparisons
+// of `found` and `errors` ("found>=2, errors=0"), or nothing (the fallback).
+//
+// Properties by ID: "id: feedback". "a & b: feedback" applies when the learner
+// touches either. Later: more properties than feedback.
 //
 // Differences from CommonMark, all because our passages are transcripts and
 // article summaries typed one line per turn, field or finding:
 //   - A newline inside a block is a visible line break, not a space.
 //   - Any line may start a list or quote, without a preceding blank line.
 //   - An unindented line after a list item or quote starts a new paragraph.
-//   - `•` is a list marker, since text pasted from Word and PDF uses it.
+//   - `*`, `+` and `•` also mark list items; text pasted from Word and PDF has `•`.
 //   - Ordered markers have at most three digits: "1984. It began" is prose.
 //
-// Errors. Every input parses: mistakes match recovery rules, which report() a
+// ─── For maintainers ───
+//
+// Every input parses: mistakes match recovery rules, which report() a
 // diagnostic and carry on, so an author sees all of them at once.
 //   parse(source, { recover: true })  returns them as `diagnostics`
 //   parse(source)                     throws the first error, with its location,
@@ -41,8 +79,8 @@ description: A passage in which learners select words, sentences or paragraphs, 
 // once: never put them in a lookahead, or before something that can fail. So
 // closing delimiters are optional, and "[" is one rule for both of its uses.
 //
-// This file covers syntax. What depends on words, units or other sections
-// (nested or empty segments, unknown labels, unreachable rules) is in model.ts.
+// This file covers syntax. What depends on words, choices or other sections
+// (empty runs, unknown IDs, unreachable rules) is in passage.ts.
 
 {
   const diagnostics = [];
@@ -84,7 +122,7 @@ description: A passage in which learners select words, sentences or paragraphs, 
   }
 
   // Peggy counts braces inside strings too, so keep them paired in actions.
-  const CLOSER = { '[': ']', '{': '}', '<<': '>>' };
+  const CLOSER = { '[': ']', '{': '}', '~~': '~~' };
 
   function openBracket() {
     const open = { text: text(), source: here(), outer: closer };
@@ -92,10 +130,19 @@ description: A passage in which learners select words, sentences or paragraphs, 
     return open;
   }
 
-  function annotation(role, open, content, label, closed) {
+  function keyRun(role, open, content, suffix, closed) {
     closer = open.outer;
     if (!closed) return unclosedBracket(open, content);
-    return { type: 'annotation', role, ...(label && { label }), children: inline(content), source: here() };
+    const children = inline(content);
+    for (const { source } of keyRunsIn(children)) {
+      report('error', 'nested-brackets', 'Key brackets cannot be nested. Mark adjacent parts separately: {the} [dog].', source);
+    }
+    return { type: 'key', role, ...suffix, children, source: here() };
+  }
+
+  /** The outermost ones only: each reports what is directly inside it. */
+  function keyRunsIn(nodes) {
+    return nodes.flatMap(node => (node.type === 'key' ? [node] : keyRunsIn(node.children ?? [])));
   }
 
   function unclosedBracket({ text: opener, source }, content) {
@@ -117,8 +164,8 @@ description: A passage in which learners select words, sentences or paragraphs, 
 TextSelection
   = prompt:Prompt
     passage:(Separator @Passage)?
-    scoring:(Separator @ScoringRules)?
-    targetedFeedback:(Separator @TargetedFeedback)?
+    rules:(Separator @ScoringRules)?
+    feedback:(Separator @Properties)?
     ExtraSections? {
       if (!passage) {
         report('error', 'no-passage', 'Expected a prompt, a line containing only "---", then the passage.');
@@ -128,7 +175,7 @@ TextSelection
         const { source: { start, end }, message } = failure;
         error(message, { source: undefined, start: position(start), end: position(end) });
       }
-      return { prompt, passage, scoring: scoring ?? [], targetedFeedback: targetedFeedback ?? [], diagnostics };
+      return { tree: { prompt, passage, rules: rules ?? [], feedback: feedback ?? [] }, diagnostics };
     }
 
 Separator "a line containing only ---"
@@ -142,7 +189,7 @@ ExtraSections
 
 ExtraSection
   = RawLines {
-      report('error', 'extra-section', 'At most four sections: prompt, passage, scoring rules, targeted feedback.');
+      report('error', 'extra-section', 'At most four sections: prompt, passage, scoring rules, properties by ID.');
     }
 
 RawLines
@@ -155,8 +202,10 @@ RawLine
 // ─── Passage: blocks ────────────────────────────────────────────────────────
 
 Passage "passage"
-  = blocks:(EmptyLine { return null; } / !Separator @Block)* {
-      return { blocks: blocks.filter(Boolean), source: here() };
+  = lines:(EmptyLine { return null; } / !Separator @Block)* {
+      const blocks = lines.filter(Boolean);
+      const { start, end } = here();
+      return { blocks, source: { start: blocks[0]?.source.start ?? start, end } };
     }
 
 // Blocks are a flat list; nesting shows only as the `indent` of a list item.
@@ -188,9 +237,8 @@ ListMarker
   = [-*+•] { return null; }
   / digits:$[0-9]|1..3| [.)] { return Number(digits); }
 
-// ">>" closes a decoy.
 QuoteMark
-  = ">" !">" Blank*
+  = ">" Blank*
 
 // A bare ">" separates paragraphs of a quote.
 EmptyLine
@@ -223,7 +271,7 @@ Inline
   / Spaces
   / LineBreak
   / Escape
-  / BoundaryMark
+  / Cut
   / Image
   / RequiredOrLink
   / Optional
@@ -235,7 +283,7 @@ Inline
   / LoneSymbol
 
 PlainText "text"
-  = [^\r\n\t\v\f\uFEFF\p{Z}\\§\[\]{}<>|*_!]u+ { return literal(text()); }
+  = [^\r\n\t\v\f\uFEFF\p{Z}\\§\[\]{}~|*!]u+ { return literal(text()); }
 
 // Whatever follows a space or line break is matched here, before an enclosing
 // emphasis can look for its end: "*" after a space opens and never closes.
@@ -248,22 +296,22 @@ SpaceText
 Escape "backslash escape"
   = "\\" character:[!-/:-@\[-`{-~§] { return literal(character); }
 
-BoundaryMark "unit boundary (§)"
-  = "§" { return { type: 'mark', source: here() }; }
+Cut "cut (§)"
+  = "§" { return { type: 'cut', source: here() }; }
 
 Image "image: ![alt](url)"
   = "![" alt:$[^\]\r\n]* "](" src:Url ")" { return { type: 'image', alt, src, source: here() }; }
 
-// [required]  [required|label]  [link text](url)
+// [required]  [required|id:category]  [link text](url)
 //
-// One rule, because whether "[" opens a segment or a link is known only at the
+// One rule, because whether "[" opens a key run or a link is known only at the
 // other end, and by then the text between has been parsed.
 RequiredOrLink "[required] or [link](url)"
-  = open:OpenSquare content:Inline* label:Label? close:CloseSquare? {
-      if (!close?.link) return annotation('required', open, content, label, close);
+  = open:OpenSquare content:Inline* suffix:Suffix? close:CloseSquare? {
+      if (!close?.link) return keyRun('required', open, content, suffix, close);
       closer = open.outer;
       const { href, end } = close.link;
-      if (!href || label) {
+      if (!href || suffix) {
         report('error', 'bad-link', 'Text of the form [..](..) is a link, and this is not a valid one. To mark a required phrase before a parenthesis, write "\\(".', { start: open.source.start, end });
       }
       return { type: 'link', href, children: inline(content), source: here() };
@@ -284,43 +332,45 @@ LinkTarget
 Url "URL without spaces or parentheses"
   = $[^\r\n\t\v\f\uFEFF\p{Z}()]u+
 
-// {optional}  {optional|label}
+// {optional}
 Optional "{optional}"
-  = open:OpenCurly content:Inline* label:Label? close:"}"? {
-      return annotation('optional', open, content, label, close);
+  = open:OpenCurly content:Inline* suffix:Suffix? close:"}"? {
+      return keyRun('optional', open, content, suffix, close);
     }
 
 OpenCurly
   = "{" { return openBracket(); }
 
-// <<decoy>>  <<decoy|label>>
-Decoy "<<decoy>>"
-  = open:OpenAngle content:Inline* label:Label? close:">>"? {
-      return annotation('decoy', open, content, label, close);
+// ~~decoy~~
+Decoy "~~decoy~~"
+  = open:OpenTildes content:Inline* suffix:Suffix? close:"~~"? {
+      return keyRun('decoy', open, content, suffix, close);
     }
 
-OpenAngle
-  = "<<" { return openBracket(); }
+// The one delimiter that opens and closes alike.
+OpenTildes
+  = &{ return closer !== '~~'; } "~~" { return openBracket(); }
 
-Label "|label"
-  = "|" Blank* @LabelName Blank* &InnermostCloser
+Suffix "|id, |:category or |id:category"
+  = "|" Blank* @SuffixNames Blank* &InnermostCloser
 
-LabelName "label of letters, digits, - or _"
+SuffixNames
+  = id:Name category:(":" @Name)? { return { id, ...(category && { category }) }; }
+  / ":" category:Name { return { category }; }
+
+Name "name of letters, digits, - or _"
   = $[\p{L}\p{M}\p{N}_-]u+
 
 ClosingBracket
-  = "]" / "}" / ">>"
+  = "]" / "}" / "~~"
 
 InnermostCloser
   = bracket:ClosingBracket &{ return bracket === closer; }
 
-// Emphasis opens before, and closes after, something other than a space.
-// Underscores inside words (snake_case, URLs) are never emphasis.
+// Emphasis opens before, and closes after, something other than a space. It
+// cannot outlast an enclosing bracket: no Inline matches the closer.
 Strong "**strong**"
   = marker:"**" !Whitespace content:(Inline (!"**" @Inline)*)? close:"**"? {
-      return emphasis('strong', marker, content, close);
-    }
-  / NotAfterWord marker:"__" !Whitespace content:(Inline (!StrongEnd @Inline)*)? close:StrongEnd? {
       return emphasis('strong', marker, content, close);
     }
 
@@ -328,18 +378,6 @@ Emphasis "*emphasis*"
   = marker:$("*" !"*") !Whitespace content:(Inline (!"*" @Inline)*)? close:"*"? {
       return emphasis('emphasis', marker, content, close);
     }
-  / NotAfterWord marker:$("_" !"_") !Whitespace content:(Inline (!EmphasisEnd @Inline)*)? close:EmphasisEnd? {
-      return emphasis('emphasis', marker, content, close);
-    }
-
-StrongEnd
-  = "__" !WordCharacter
-
-EmphasisEnd
-  = "_" !WordCharacter
-
-NotAfterWord
-  = &{ return !/[\p{L}\p{M}\p{N}]$/u.test(input.slice(Math.max(0, offset() - 2), offset())); }
 
 // Recovery: a closing bracket that closes nothing.
 UnmatchedBracket
@@ -348,18 +386,18 @@ UnmatchedBracket
       return literal(bracket);
     }
 
-// Recovery: "|" is ordinary text, except inside brackets, where it must be a label.
+// Recovery: "|" is ordinary text, except inside brackets.
 Bar
-  = !Label "|" {
+  = !Suffix "|" {
       if (closer) {
-        report('error', 'bad-label', 'A label is one word of letters, digits, "-" or "_" just before the closing bracket. Escape "|" to show it.');
+        report('error', 'bad-suffix', 'Brackets have at most one "|", followed by an ID, ":category" or "id:category" just before the closing bracket. Names are letters, digits, "-" and "_". Escape "|" to show it.');
       }
       return literal('|');
     }
 
-// Characters that did not turn out to be markup: 2 * 3, a < b, wow!
+// Characters that did not turn out to be markup: 2 * 3, ~5, wow!
 LoneSymbol
-  = !InnermostCloser symbol:[\\!<>*_] { return literal(symbol); }
+  = !InnermostCloser symbol:[\\!~*] { return literal(symbol); }
 
 // ─── Scoring rules ──────────────────────────────────────────────────────────
 
@@ -383,12 +421,12 @@ Conditions
 
 Condition "all, or a comparison such as found>=2"
   = "all" { return { type: 'all' }; }
-  / variable:Variable? Space* operator:Operator Space* value:$[0-9]+ {
-      return { type: 'compare', variable: variable ?? 'found', operator, value: Number(value) };
+  / variable:Variable Space* operator:Operator Space* value:$[0-9]+ {
+      return { type: 'compare', variable, operator, value: Number(value) };
     }
 
 Variable
-  = "found" / "errors" / "incorrect"
+  = "found" / "errors"
 
 Operator
   = ">=" / "<=" / ">" / "<" / "="
@@ -406,25 +444,25 @@ BadCondition
 
 BadRule
   = LineText {
-      report('error', 'bad-rule', 'Expected "condition: feedback" or "label: feedback" on one line.');
+      report('error', 'bad-rule', 'Expected "condition: feedback" or "id: feedback" on one line.');
       return null;
     }
 
-// ─── Targeted feedback ──────────────────────────────────────────────────────
+// ─── Properties by ID ───────────────────────────────────────────────────────
 
-// One a line, "label: feedback" or "label & label: feedback".
-TargetedFeedback "targeted feedback"
-  = entries:(BlankLine { return null; } / !Separator Indent @(LabelFeedback / BadRule) LineEnd)* {
+// One a line, "id: feedback" or "id & id: feedback".
+Properties "properties by ID"
+  = entries:(BlankLine { return null; } / !Separator Indent @(FeedbackById / BadRule) LineEnd)* {
       return entries.filter(Boolean);
     }
 
-LabelFeedback "label & label: feedback"
-  = labels:LabelReference|1.., "&"| ":" feedback:Feedback {
-      return { labels, feedback, source: here() };
+FeedbackById "id & id: feedback"
+  = ids:IdReference|1.., "&"| ":" text:Feedback {
+      return { ids, text, source: here() };
     }
 
-// Any text: model.ts reports a name that labels nothing in the passage.
-LabelReference
+// Any text: passage.ts reports a name that no run in the passage has.
+IdReference
   = [^&:\r\n]* { return text().trim(); }
 
 // ─── Lines and characters ───────────────────────────────────────────────────
@@ -456,9 +494,6 @@ EndOfFile "end of file"
 
 Whitespace
   = Space / NewLine / EndOfFile
-
-WordCharacter
-  = [\p{L}\p{M}\p{N}]u
 
 Here
   = "" { return offset(); }
