@@ -18,33 +18,21 @@
 
 import type { Passage, Run } from './types';
 
-interface PieceNames {
-  /** By piece index. */
-  names: string[];
-  indexByName: Map<string, number>;
-}
-
-const namesByPassage = new WeakMap<Passage, PieceNames>();
-
 /**
- * A piece is named by its text, and from its second occurrence also by that:
- * "went", "went.1". A text that itself ends in ".digits" always gets one
- * ("3.5.0"), so that a final ".digits" is always an occurrence.
+ * The names of the pieces with these texts, in order: passage.ts stores each
+ * on its piece. A piece is named by its text, and from its second occurrence
+ * also by that: "went", "went.1". A text that itself ends in ".digits" always
+ * gets one ("3.5.0"), so that a final ".digits" is always an occurrence.
  */
-function pieceNames(passage: Passage): PieceNames {
-  const known = namesByPassage.get(passage);
-  if (known) return known;
+export function namesOf(texts: string[]): string[] {
   const seen = new Map<string, number>();
-  const names = passage.pieces.map(({ start, end }) => {
+  return texts.map(written => {
     // Composed and decomposed forms of one word are one name.
-    const text = passage.text.slice(start, end).normalize('NFC');
+    const text = written.normalize('NFC');
     const occurrence = seen.get(text) ?? 0;
     seen.set(text, occurrence + 1);
     return occurrence > 0 || /\.[0-9]+$/.test(text) ? `${text}.${occurrence}` : text;
   });
-  const result = { names, indexByName: new Map(names.map((name, i) => [name, i])) };
-  namesByPassage.set(passage, result);
-  return result;
 }
 
 /**
@@ -54,8 +42,8 @@ function pieceNames(passage: Passage): PieceNames {
 export function addressOf(passage: Passage, { first, last }: Run): string {
   const named = passage.key.find(run => run.id && run.first === first && run.last === last);
   if (named) return `#${named.id}`;
-  const { names } = pieceNames(passage);
-  return first === last ? names[first] : `${names[first]} ${names[last]}`;
+  const { pieces } = passage;
+  return first === last ? pieces[first].name : `${pieces[first].name} ${pieces[last].name}`;
 }
 
 /**
@@ -68,10 +56,12 @@ export function resolveAddress(passage: Passage, address: string): Run | null {
     const named = passage.key.find(run => run.id === address.slice(1));
     return named ? { first: named.first, last: named.last } : null;
   }
-  const { indexByName } = pieceNames(passage);
-  const [first, last, ...rest] = address.split(' ').map(name => indexByName.get(name));
-  if (first === undefined || rest.length) return null;
-  if (!address.includes(' ')) return { first, last: first };
-  if (last === undefined || last <= first) return null;
+  const names = address.split(' ');
+  if (names.length > 2) return null;
+  const [first, last = first] = names.map(name =>
+    passage.pieces.findIndex(piece => piece.name === name));
+  if (first < 0 || last < 0) return null;
+  if (names.length === 1) return { first, last };
+  if (last <= first) return null;
   return passage.pieces[first].block === passage.pieces[last].block ? { first, last } : null;
 }

@@ -7,6 +7,7 @@
 //
 // The check*() functions report what depends on words and choices, not on syntax.
 
+import { namesOf } from './address';
 import * as grammar from './_textSelectionParser';
 import type {
   Activity, Block, Choice, ContainerNode, Diagnostic, InlineNode, KeyRun, LeafNode, Passage,
@@ -207,11 +208,13 @@ const PIECE = new RegExp(
  * relies on, so none crosses a block.
  */
 function findPieces(text: string, blocks: Block[]): Piece[] {
+  const words = Array.from(text.matchAll(PIECE));
+  const names = namesOf(words.map(([word]) => word));
   let block = 0;
-  return Array.from(text.matchAll(PIECE), ({ index, 0: word }) => {
+  return words.map(({ index, 0: word }, i) => {
     const end = index + word.length;
     while (blocks[block].display.end < end) block++;
-    return { start: index, end, block };
+    return { start: index, end, block, name: names[i] };
   });
 }
 

@@ -128,6 +128,8 @@ export type PickRule = 'piece' | 'between-cuts' | 'block' | 'bracketed';
 export interface Piece extends TextRange {
   /** Index into Passage.blocks. */
   block: number;
+  /** What an address calls it (address.ts): unique in the passage. */
+  name: string;
 }
 
 export interface Run {
