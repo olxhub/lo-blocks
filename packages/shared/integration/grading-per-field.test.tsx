@@ -306,9 +306,8 @@ describe('grading dispatches per-field events', () => {
   });
 
   it('TextSelectionGrader scores a composed selection end-to-end (submit)', async () => {
-    // Full path for the split TextSelection: the input stores selected word
-    // indices, the grader reads them plus the answer key (via the input's
-    // getExpectedSelections local) and applies subtractive partial credit.
+    // The input stores word indices; the grader scores them against the answer
+    // key in the same parsed passage, with subtractive partial credit.
     const TS_OLX = `<CapaProblem id="TSGrade" title="Nouns" grade="submit">
       <TextSelectionGrader>
         <TextSelectionInput>
@@ -337,7 +336,7 @@ The [cat] sat on the [mat].
     // Click a word and wait for the selection to fold into the store (lo_event
     // dispatch is queued) before the caller submits.
     const selectWord = async (word: string, expectedCount: number) => {
-      const span = Array.from(container.querySelectorAll('.text-content span'))
+      const span = Array.from(container.querySelectorAll('[data-unit]'))
         .find(s => s.textContent?.trim() === word);
       expect(span, `word span "${word}"`).toBeTruthy();
       fireEvent.click(span!);
@@ -355,17 +354,14 @@ The [cat] sat on the [mat].
     await waitFor(() => expect(graderCorrect()).toBe('correct'));
 
     // Two ADJACENT plain words ("sat on") are one contiguous mistake, not two:
-    // both required still found (2), wrongSelected 1 → (2−1)/2 = 0.5 → partial.
-    // (The old per-word rule charged 2 here and dropped straight to incorrect.)
+    // both required still found (2), errors 1 → (2−1)/2 = 0.5 → partial.
     await selectWord('sat', 3);
     await selectWord('on', 4);
     fireEvent.click(getByText(/Check/));
     await waitFor(() => expect(graderCorrect()).toBe('partiallyCorrect'));
 
     // Add "The", a plain word separated from the "sat on" run by the unselected
-    // "the": now two contiguous runs → wrongSelected 2 → (2−2)/2 = 0 → incorrect.
-    // Penalties erase the credit — the bug the split fixed (the old block ignored
-    // wrong picks and scored a select-everything answer as perfect).
+    // "the": now two contiguous runs → errors 2 → (2−2)/2 = 0 → incorrect.
     await selectWord('The', 5);
     fireEvent.click(getByText(/Check/));
     await waitFor(() => expect(graderCorrect()).toBe('incorrect'));

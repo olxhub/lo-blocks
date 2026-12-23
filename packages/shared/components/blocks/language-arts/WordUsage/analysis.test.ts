@@ -1,15 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { analyzeHighlights } from './analysis';
 import type { HighlightSpan } from '@/lib/highlight';
-import * as parserModule from '../TextSelection/_textSelectionParser';
-
-const parser = (parserModule as any).default || parserModule;
-
-type Segment = {
-  type: 'text' | 'required' | 'optional' | 'feedback_trigger';
-  content: string;
-  id: string | null;
-};
+import { parseTextSelection } from '../TextSelection/model';
 
 // ─── Helpers ────────────────────────────────────────────────────────────────
 
@@ -17,20 +9,11 @@ function parseAnnotated(markedText: string): {
   text: string;
   marks: { content: string; span: HighlightSpan }[];
 } {
-  const parsed = parser.parse(`Prompt\n---\n${markedText}`);
-  const segments = parsed.segments as Segment[];
-
-  const text = segments.map(s => s.content).join('');
-  const marks: { content: string; span: HighlightSpan }[] = [];
-
-  let offset = 0;
-  for (const seg of segments) {
-    if (seg.type === 'required') {
-      marks.push({ content: seg.content, span: { offset, length: seg.content.length } });
-    }
-    offset += seg.content.length;
-  }
-
+  const { text, segments } = parseTextSelection(`Prompt\n---\n${markedText}`).model!;
+  const marks = segments.map(({ display: { start, end } }) => ({
+    content: text.slice(start, end),
+    span: { offset: start, length: end - start },
+  }));
   return { text, marks };
 }
 
