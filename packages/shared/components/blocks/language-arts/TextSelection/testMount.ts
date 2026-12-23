@@ -103,17 +103,22 @@ export const pointer = {
     if (press) presses.delete(press.init.pointerId);
   },
   /**
-   * Released over `over`, by default where the last event was. And the click
-   * that a browser then makes: on what was pressed if the pointer was captured,
-   * and otherwise on what is around both elements.
+   * Released over `over`, by default where the last event was. Returns what the
+   * click that a browser then makes is on, if anything: what was pressed if the
+   * pointer was captured, and otherwise what is around both elements.
    */
-  up: (over: Element = under, options: Partial<typeof MOUSE> = {}) => {
+  release: (over: Element = under, options: Partial<typeof MOUSE> = {}): Element | null => {
     const { press, captured } = fire('pointerUp', over, { buttons: 0, ...options });
-    if (!press) return;
+    if (!press) return null;
     presses.delete(press.init.pointerId);
-    if (press.init.button !== 0 || !press.element.isConnected) return;
+    if (press.init.button !== 0 || !press.element.isConnected) return null;
     let target: Element | null = press.element;
     while (!captured && target && !target.contains(over)) target = target.parentElement;
+    return target;
+  },
+  /** Released, and then the click. */
+  up: (over?: Element, options?: Partial<typeof MOUSE>) => {
+    const target = pointer.release(over, options);
     if (target) fireEvent.click(target);
   },
 };

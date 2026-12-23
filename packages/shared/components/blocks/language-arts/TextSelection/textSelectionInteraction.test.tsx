@@ -172,14 +172,62 @@ describe('mouse', () => {
     expect(writes()).toEqual([['gestureAnchor', 'One'], ['selections', expected], ['gestureAnchor', null]]);
   });
 
-  it('two quick clicks are two gestures, and both end', async () => {
-    const { choice, writes } = await mount(inputOlx('double', 'One two.'), 'double');
-    clickWithMouse(choice('One'));
-    clickWithMouse(choice('two'));
-    await settle();
-    expect(writes().at(-1)).toEqual(['gestureAnchor', null]);
-    pointer.move(choice('One'));
-    expect(writes().filter(([field]) => field === 'gestureAnchor')).toHaveLength(3);
+  // The order of the writes of a click comes from the events, not from their timing.
+  describe('click, whatever the timing', () => {
+    const CLICK_ONE = [['gestureAnchor', 'One'], ['selections', [{ span: 'One' }]], ['gestureAnchor', null]];
+    const CLICK_TWO = [['gestureAnchor', 'two'], ['selections', [{ span: 'One two' }]], ['gestureAnchor', null]];
+
+    it('late: the anchor is cleared after the write of the click', async () => {
+      const { choice, writes } = await mount(inputOlx('late', 'One two.'), 'late');
+      pointer.down(choice('One'));
+      const clicked = pointer.release()!;
+      await settle();
+      expect(writes()).toEqual(CLICK_ONE.slice(0, 1));
+      fireEvent.click(clicked);
+      expect(writes()).toEqual(CLICK_ONE);
+    });
+
+    it('at once: all three writes are in the click', async () => {
+      const { choice, writes } = await mount(inputOlx('once', 'One two.'), 'once');
+      clickWithMouse(choice('One'));
+      expect(writes()).toEqual(CLICK_ONE);
+    });
+
+    it('twice: each gesture ends before the next begins', async () => {
+      const { choice, writes } = await mount(inputOlx('double', 'One two.'), 'double');
+      clickWithMouse(choice('One'));
+      await nextTask();
+      clickWithMouse(choice('two'));
+      expect(writes()).toEqual([...CLICK_ONE, ...CLICK_TWO]);
+      await settle();
+      pointer.move(choice('One'));
+      expect(writes()).toHaveLength(6);
+    });
+
+    it.each([
+      ['moved', 'the pointer moves', () => pointer.move(document.body, { buttons: 0 })],
+      ['key', 'a key is pressed', () => fireEvent.keyDown(document.body, { key: 'Tab' })],
+    ])('never: the anchor is cleared when %2$s', async (id, name, next) => {
+      const { choice, writes } = await mount(inputOlx(id, 'One two.'), id);
+      pointer.down(choice('One'));
+      pointer.release();
+      await settle();
+      next();
+      expect(writes()).toEqual([['gestureAnchor', 'One'], ['gestureAnchor', null]]);
+    });
+
+    it('never, and the next press comes first: the old anchor is cleared, the new one is not', async () => {
+      const { choice, writes } = await mount(inputOlx('next', 'One two.'), 'next');
+      pointer.down(choice('One'));
+      pointer.release();
+      pointer.down(choice('two'));
+      const begun = [['gestureAnchor', 'One'], ['gestureAnchor', null], ['gestureAnchor', 'two']];
+      expect(writes()).toEqual(begun);
+      await settle();
+      expect(writes()).toEqual(begun);
+      pointer.up();
+      expect(writes()).toEqual([...begun, ['selections', [{ span: 'two' }]], ['gestureAnchor', null]]);
+    });
   });
 
   it.each([
@@ -575,6 +623,7 @@ it('renders only the choices that change, among 700', async () => {
     toggle: await during(() => clickWithMouse(choice('word300'))),
   };
   expect(checked()).toHaveLength(12);
-  // A choice renders when its preview begins or ends.
-  expect(counts).toEqual({ press: 1, move: 1, jump: 9, release: 11, toggle: 2 });
+  // A choice renders when its preview begins or ends, and when the answer
+  // arrives from the store, which is after the gesture has ended.
+  expect(counts).toEqual({ press: 1, move: 1, jump: 9, release: 22, toggle: 3 });
 });

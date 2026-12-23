@@ -6,6 +6,9 @@
 // (_ChoiceControl.tsx). Any other release commits here; its click goes to an
 // element around both choices, so to no label. Touch, a pen, the keyboard and
 // assistive technology only ever reach the checkbox.
+//
+// The order of the writes: the anchor, then the answer if it changed, then the
+// anchor cleared. It follows from the order of the events, never from a timer.
 
 import {
   useEffect, useEffectEvent, useLayoutEffect, useRef, useState,
@@ -20,10 +23,7 @@ interface Gesture {
   to: number;
   /** What the choices become: a category, or null to clear. Fixed at the press. */
   category: string | null;
-  /**
-   * Then it ends in the next task: after the click, if one comes, and after the
-   * commit is rendered.
-   */
+  /** Released on the choice of the press: the click is still to come. */
   released: boolean;
 }
 
@@ -88,9 +88,17 @@ export function useGesture({ passage, enabled, categoryOnPress, setAnchor, commi
   // No dependency list: at every render, so that the listeners see the current props.
   useEffect(() => {
     if (!gesture) return;
+    const listeners = new AbortController();
+    const { signal } = listeners;
     if (gesture.released) {
-      const timer = setTimeout(() => endGesture());
-      return () => clearTimeout(timer);
+      // The click reaches the window after the checkbox has changed. Other input
+      // first means that no click is coming. Capturing, so that a press ends
+      // this gesture before it starts the next.
+      window.addEventListener('click', () => endGesture(), { signal });
+      for (const instead of ['pointerdown', 'pointermove', 'keydown']) {
+        window.addEventListener(instead, () => endGesture(), { signal, capture: true });
+      }
+      return () => listeners.abort();
     }
 
     // Kept here too, as a release can come before the last move is rendered.
@@ -111,20 +119,22 @@ export function useGesture({ passage, enabled, categoryOnPress, setAnchor, commi
     };
     const onUp = (event: PointerEvent) => {
       const releasedOn = under(event);
-      const end = releasedOn ?? to;
-      if (releasedOn !== gesture.from) commit(gesture.from, end, gesture.category);
-      setGesture({ ...gesture, to: end, released: true });
+      if (releasedOn === gesture.from) {
+        setGesture({ ...gesture, to: releasedOn, released: true });
+        return;
+      }
+      commit(gesture.from, releasedOn ?? to, gesture.category);
+      endGesture();
     };
 
     // On the window, as a drag may leave the passage.
-    const listeners = new AbortController();
     const listen = (
       type: 'pointermove' | 'pointerup' | 'pointercancel', listener: (event: PointerEvent) => void,
     ) => {
       const ofThisGesture = (event: PointerEvent) => {
         if (event.pointerId === gesture.pointerId) listener(event);
       };
-      window.addEventListener(type, ofThisGesture, { signal: listeners.signal });
+      window.addEventListener(type, ofThisGesture, { signal });
     };
     listen('pointermove', onMove);
     listen('pointerup', onUp);
