@@ -46,7 +46,6 @@
   white-space: nowrap;
 }
 
-/* Tells the prompt from the passage. */
 .lo-text-selection__passage {
   margin-block-start: var(--lo-space-md);
 }
@@ -77,49 +76,85 @@
 /* Inline, not inline-block: that would let a line begin with the comma after a
  * word, and would reverse the words of a phrase in the other direction. */
 .lo-text-selection__choice {
+  position: relative;
   cursor: pointer;
 }
 
-.lo-text-selection__choice > span,
-.lo-text-selection--selected {
-  /* Taller targets, without moving the text. */
-  padding-block: 0.2em;
-  -webkit-box-decoration-break: clone;
-  box-decoration-break: clone;
-}
-
-.lo-text-selection__choice--word {
-  position: relative;
-  white-space: nowrap;
-}
-
-.lo-text-selection__choice--word > input {
+/* The checkbox is invisible and lies over the first line of its text. It is
+ * not clipped to a pixel: a phone's screen reader finds a control by where the
+ * finger is, and has to find the checkbox there, not unnamed text.
+ * 1.2em is about the height of a line's text; the box is one line high around it. */
+.lo-text-selection__choice > input {
   position: absolute;
-  inset: -0.2em 0;
+  inset-block-start: calc((1.2em - 1lh) / 2);
+  inset-inline-start: 0;
   inline-size: 100%;
-  block-size: calc(100% + 0.4em);
+  block-size: 1lh;
   margin: 0;
+  font: inherit;
   opacity: 0;
   cursor: pointer;
 }
 
-.lo-text-selection__choice--wrapping > input {
-  inline-size: 1em;
-  block-size: 1em;
-  margin-inline-end: 0.3em;
-  vertical-align: -0.1em;
-  cursor: pointer;
+/* 100% is right for a choice on one line. For one that wraps it is the distance
+ * from where the choice starts to where it ends, which can be nothing; an
+ * anchor gives the end of the first line. */
+@supports (anchor-scope: --choice) {
+  .lo-text-selection__choice {
+    anchor-name: --choice;
+    anchor-scope: --choice;
+  }
+
+  .lo-text-selection__choice > input {
+    position-anchor: --choice;
+    inset-inline-end: anchor(end);
+    inline-size: auto;
+  }
+}
+
+.lo-text-selection__choice > span,
+.lo-text-selection__between,
+.lo-text-selection--selected {
+  /* The fill is taller and wider than the text without moving it: padding
+   * above and below, and a shadow at each end. */
+  --fill: transparent;
+  --bleed-start: 0.12em;
+  --bleed-end: 0.12em;
+  padding-block: 0.2em;
+  border-radius: 0.3em;
+  background-color: var(--fill);
+  box-shadow:
+    calc(var(--inline) * -1 * var(--bleed-start)) 0 var(--fill),
+    calc(var(--inline) * var(--bleed-end)) 0 var(--fill);
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+  text-underline-offset: 0.3em;
+  text-decoration-skip-ink: none;
+}
+
+/* A shadow's offset is physical. */
+.lo-text-selection__passage {
+  --inline: 1;
+}
+
+.lo-text-selection__passage :dir(rtl) {
+  --inline: -1;
+}
+
+/* What can be selected: the gaps in the line show where each choice ends. */
+.lo-text-selection__choice > span {
+  text-decoration: underline dotted 1px color-mix(in srgb, currentColor 40%, transparent);
 }
 
 @media (hover: hover) {
-  .lo-text-selection__choice:hover > span:not(.lo-text-selection--selected) {
-    background-color: var(--lo-bg-muted);
+  .lo-text-selection__choice:hover > span {
+    --fill: color-mix(in srgb, currentColor 9%, transparent);
   }
 }
 
 .lo-text-selection__choice:has(> input:focus-visible) > span {
   outline: var(--lo-focus-ring-width) solid var(--lo-focus-ring);
-  outline-offset: var(--lo-focus-ring-offset);
+  outline-offset: 1px;
 }
 
 /* --- Links --- */
@@ -144,16 +179,46 @@
 
 /* --- Selections and categories --- */
 
+/* Four tones. A fifth category has the colour of the first, and its own name. */
 .lo-text-selection [data-tone] { --tone: var(--lo-primary); }
 .lo-text-selection [data-tone="1"] { --tone: var(--lo-info); }
 .lo-text-selection [data-tone="2"] { --tone: var(--lo-warning); }
 .lo-text-selection [data-tone="3"] { --tone: var(--lo-secondary); }
 
 .lo-text-selection__passage .lo-text-selection--selected {
-  background-color: color-mix(in srgb, var(--tone) 14%, transparent);
+  --fill: color-mix(in srgb, var(--tone) 16%, transparent);
   color: var(--lo-text);
-  text-decoration: underline 2px var(--tone);
-  text-underline-offset: 0.2em;
+  text-decoration: underline solid 2px var(--tone);
+}
+
+@media (hover: hover) {
+  .lo-text-selection__choice:hover > .lo-text-selection--selected {
+    --fill: color-mix(in srgb, var(--tone) 26%, transparent);
+  }
+}
+
+/* A highlight in several elements is one shape. */
+.lo-text-selection [data-joins~="before"] {
+  --bleed-start: 0em;
+  border-start-start-radius: 0;
+  border-end-start-radius: 0;
+}
+
+.lo-text-selection [data-joins~="after"] {
+  --bleed-end: 0em;
+  border-start-end-radius: 0;
+  border-end-end-radius: 0;
+}
+
+/* During a drag: what release would select, and what it would clear. */
+.lo-text-selection__passage [data-preview="select"] {
+  --fill: color-mix(in srgb, var(--tone) 8%, transparent);
+  text-decoration: underline solid 2px color-mix(in srgb, var(--tone) 45%, transparent);
+}
+
+.lo-text-selection__passage [data-preview="clear"] {
+  --fill: transparent;
+  text-decoration: underline dotted 2px color-mix(in srgb, currentColor 50%, transparent);
 }
 
 .lo-text-selection__passage .lo-text-selection--answer {
@@ -185,10 +250,10 @@
 }
 
 @media (forced-colors: active) {
-  .lo-text-selection__passage .lo-text-selection--selected,
-  .lo-text-selection--selected .lo-text-selection__linked {
+  .lo-text-selection__passage .lo-text-selection--selected:not([data-preview]),
+  .lo-text-selection--selected:not([data-preview]) .lo-text-selection__linked {
     forced-color-adjust: none;
-    background-color: Highlight;
+    --fill: Highlight;
     color: HighlightText;
     text-decoration-color: HighlightText;
   }

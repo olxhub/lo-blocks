@@ -87,10 +87,13 @@ function answerOf(passage: PassageModel): Shown[] {
   return shownIn(passage, marks).map(span => ({ ...span, category: categoryFor(span) }));
 }
 
-// A long URL is one word, but has to wrap.
-const LONGEST_UNWRAPPED = 30;
+/** The sides on which the highlight `whole` goes on beyond `part`: there the two are drawn as one shape. */
+const joinsOf = (whole: Span | undefined, part: Span) =>
+  [whole && whole.start < part.start && 'before', whole && part.end < whole.end && 'after'].filter(Boolean).join(' ') || undefined;
 
-const canWrap = (text: string) => /\s/.test(text) || text.length > LONGEST_UNWRAPPED;
+/** During a drag: what release would do to text that is in `now` and would be in `next`. */
+const previewOf = (now: string | null, next: string | null) =>
+  (now === next ? undefined : next === null ? 'clear' : 'select');
 
 export default function TextSelectionInput(props: RuntimeProps) {
   const { fields, target } = props;
@@ -149,21 +152,32 @@ export default function TextSelectionInput(props: RuntimeProps) {
   const highlights = preview ? shownIn(passage, previewed) : selections;
 
   const renderPart = (part: MarkPart) => {
-    const { index, start, end, content } = part;
+    const { index, content } = part;
     if (index === null) {
       // Between neighbouring words that are one selection.
-      const highlight = highlights.find(span => covers(span, part));
-      return highlight
-        ? <span className="lo-text-selection--selected" data-tone={toneOf(highlight.category)}>{content}</span>
-        : content;
+      const now = selections.find(span => covers(span, part))?.category ?? null;
+      const next = highlights.find(span => covers(span, part))?.category ?? null;
+      if (now === null && next === null) return content;
+      return (
+        <span
+          className={`lo-text-selection__between${next === null ? '' : ' lo-text-selection--selected'}`}
+          data-tone={toneOf(next ?? now!)}
+          data-preview={previewOf(now, next)}
+          data-joins={next === null ? undefined : 'before after'}
+        >
+          {content}
+        </span>
+      );
     }
-    const category = categoryOf(passage, previewed, index);
+    const now = categoryOf(passage, marks, index);
+    const next = categoryOf(passage, previewed, index);
     return (
       <Choice
         index={index}
-        wraps={canWrap(text.slice(start, end))}
-        selected={category !== null}
-        tone={toneOf(category ?? '')}
+        selected={next !== null}
+        tone={toneOf(next ?? now ?? '')}
+        preview={previewOf(now, next)}
+        joins={joinsOf(highlights.find(span => covers(span, part)), part)}
         describedBy={(categories.length && selections.filter(span => covers(span, part)).map(tagId).join(' ')) || undefined}
         onToggle={onToggle}
       >
@@ -194,7 +208,7 @@ export default function TextSelectionInput(props: RuntimeProps) {
       return (
         <Fragment key={part.start}>
           {selection
-            ? <mark className="lo-text-selection--selected" data-tone={toneOf(selection.category)}>{content}</mark>
+            ? <mark className="lo-text-selection--selected" data-tone={toneOf(selection.category)} data-joins={joinsOf(selection, part)}>{content}</mark>
             : content}
           {/* A category is not part of a link's name. */}
           {!links.some(({ display }) => covers(display, part)) && tagsAfter(part)}

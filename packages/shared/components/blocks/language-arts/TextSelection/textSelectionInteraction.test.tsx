@@ -86,28 +86,31 @@ describe('mouse', () => {
   });
 
   it('drag: previews, writes once on release, also outside', async () => {
-    const { choice, checked, writes } = await mount(passage('drag', 'One two three four.'), 'drag');
+    const { container, choice, checked, writes } = await mount(passage('drag', 'One two three four.'), 'drag');
     pointer.down(choice('three'));
     pointer.move(choice('One'));
     pointer.move(choice('two'));
     expect(checked()).toEqual(['two', 'three']);
+    expect(container.querySelectorAll('[data-preview="select"]')).toHaveLength(3);
     pointer.move(document.body);
     expect(checked()).toEqual(['two', 'three']);
     expect(writes()).toEqual([['gestureAnchor', 'three']]);
     pointer.up();
     await settle();
     expect(checked()).toEqual(['two', 'three']);
+    expect(container.querySelector('[data-preview]')).toBeNull();
     expect(writes().slice(1)).toEqual([['selections', [{ span: 'two three' }]], ['gestureAnchor', null]]);
   });
 
   it('drag from a selected choice clears', async () => {
-    const { choice, stored, writes } = await mount(passage('clear', 'One two three.'), 'clear');
+    const { container, choice, stored, writes } = await mount(passage('clear', 'One two three.'), 'clear');
     pointer.down(choice('One'));
     pointer.move(choice('three'));
     pointer.up();
     await waitFor(() => expect(stored()).toEqual([{ span: 'One three' }]));
     pointer.down(choice('two'));
     pointer.move(choice('three'));
+    expect(Array.from(container.querySelectorAll('[data-preview="clear"]')).map(e => e.textContent)).toEqual([' ', 'two', ' ', 'three']);
     pointer.up();
     await waitFor(() => expect(stored()).toEqual([{ span: 'One' }]));
     expect(writes()).toHaveLength(6);
@@ -448,5 +451,6 @@ it('renders only the choices that change, among 700', async () => {
     toggle: await during(() => clickWithMouse(choice('word300'))),
   };
   expect(checked()).toHaveLength(12);
-  expect(counts).toEqual({ press: 1, move: 1, jump: 9, release: 0, toggle: 1 });
+  // A choice renders when its preview begins, changes shape or ends.
+  expect(counts).toEqual({ press: 1, move: 2, jump: 10, release: 11, toggle: 2 });
 });
