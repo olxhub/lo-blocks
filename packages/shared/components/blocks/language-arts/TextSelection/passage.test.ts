@@ -253,7 +253,7 @@ describe('where notations meet', () => {
     ['a | b', 'a | b', []],
     ['~~text~~ and ~5', 'text and ~5', ['decoy']],
     ['\\~~text\\~~', '~~text~~', []],
-    ['\\<<text>> 1 << 2 a<b _c_', '<<text>> 1 << 2 a<b _c_', []],
+    ['<<text>> 1 << 2 a<b _c_', '<<text>> 1 << 2 a<b _c_', []],
     ['*a ~~b~~ [c]*', 'a b c', ['decoy', 'required']],
   ])('%s', (body, text, expected) => {
     expect(passageOf(body).text).toBe(text);
@@ -287,7 +287,6 @@ describe('authoring diagnostics', () => {
     ['low-§income homes', 'between-cuts', [['error', 'split-piece', '§']]],
     ['a dog[!]', 'piece', [['error', 'empty-run', '[!]']]],
     ['a dog{.}~~,~~', 'piece', [['warning', 'empty-run', '{.}'], ['warning', 'empty-run', '~~,~~']]],
-    ['a <<dog>> ran', 'piece', [['error', 'old-decoy', '<<']]],
     ['a *dog ran', 'piece', [['warning', 'unclosed-emphasis', '*']]],
     ['One. § Two.', 'piece', [['warning', 'ignored-cut', '§']]],
     ['A dog ran.', 'bracketed', [['error', 'no-brackets', 'A dog ran.']]],
@@ -307,10 +306,6 @@ describe('authoring diagnostics', () => {
   it('reports a bad choice once, however many runs are in it', () => {
     const runs = Array.from({ length: 100 }, (_, i) => `[a${i}]`).join(' ');
     expect(problems(`${runs} x`, 'block')).toEqual([['error', 'unanswerable', '[a0]']]);
-  });
-
-  it('names the new notation when it meets the old one', () => {
-    expect(build('a <<dog>> ran').diagnostics[0].message).toContain('~~decoy~~');
   });
 
   it('an error means no activity', () => {

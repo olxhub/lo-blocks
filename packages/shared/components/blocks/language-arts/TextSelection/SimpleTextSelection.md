@@ -63,8 +63,6 @@ Where notations meet:
 - `[[text](url)]` is a required link. Otherwise, brackets cannot be nested.
 - Brackets close in the paragraph, heading or list item they open in.
 - A backslash makes any punctuation literal: `\[`, `\|`, `\§`.
-- `<<text>>`, the old notation for a decoy, is an error. Write `~~text~~`, or
-  `\<<` to show it.
 
 The text of a link is selected like any other. In the *Mark* view, the arrow
 after it opens the link; in *Read*, the link itself does. Only web, mail and relative addresses become links.

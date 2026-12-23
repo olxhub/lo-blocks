@@ -106,7 +106,7 @@ describe('normalize, one issue each', () => {
     const records = [{ span: 'big' }, { span: 1 }, null, 3, [], 'dog', { span: 'asleep', more: 1 }];
     expect(normalize(p, records)).toEqual(spans(['big', 'asleep']));
     expect(normalize(p, { span: 'big' })).toEqual([]);
-    // Word positions, as the old block stored.
+    // Numbers are not records.
     expect(normalize(p, [0, 4, 5])).toEqual([]);
   });
 

@@ -191,9 +191,9 @@ BlockStart = LineEnd / Separator / Heading / QuoteMarker / ListItem
 Inline
   = PlainText / Spaces / LineBreak / Escape / Cut / Image
   / RequiredOrLink / Optional / Decoy / Strong / Emphasis
-  / OldDecoy / UnmatchedBracket / Bar / LoneSymbol
+  / UnmatchedBracket / Bar / LoneSymbol
 
-PlainText "text" = [^\r\n\t\v\f\uFEFF\p{Z}\\§\[\]{}~|*!<]u+ { return literal(text()); }
+PlainText "text" = [^\r\n\t\v\f\uFEFF\p{Z}\\§\[\]{}~|*!]u+ { return literal(text()); }
 // A space or line break takes what follows into its own match, so that a "*"
 // after a space can open emphasis but never closes it.
 Spaces = space:SpaceText next:Inline? { return [space, next]; }
@@ -263,18 +263,6 @@ Emphasis "*emphasis*"
       return emphasis('emphasis', marker, content, close);
     }
 
-// Recovery: the notation of an earlier format, which would otherwise silently
-// lose its role. Delete once course content has been migrated.
-OldDecoy
-  = marker:"<<" &((NewLine !LineEnd / [^<>\r\n])+ ">>") {
-      report(
-        'error',
-        'old-decoy',
-        'Decoys are no longer written <<decoy>>. ' +
-        'Write ~~decoy~~, or "\\<<" to show the text as it is.'
-      );
-      return literal(marker);
-    }
 // Recovery: a closing bracket that closes nothing.
 UnmatchedBracket
   = !InnermostCloser bracket:ClosingBracket {
@@ -300,7 +288,7 @@ Bar
       return literal('|');
     }
 // Characters that did not turn out to be markup: 2 * 3, ~5, wow!
-LoneSymbol = !InnermostCloser symbol:[\\!~*<] { return literal(symbol); }
+LoneSymbol = !InnermostCloser symbol:[\\!~*] { return literal(symbol); }
 
 // ─── Scoring rules ──────────────────────────────────────────────────────────
 

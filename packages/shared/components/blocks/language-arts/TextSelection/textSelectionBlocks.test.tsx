@@ -74,7 +74,7 @@ describe('selecting', () => {
 });
 
 describe('whatever is stored', () => {
-  // Written by another version of the content, or by the old block.
+  // Written by another version of the content, for one.
   it('is shown and shared as what the passage supports, and left in place until the learner acts', async () => {
     const olx = `<Vertical id="junk_page">${inputOlx('junk', 'One two three.')}
       <Markdown>Chosen: {{@junk.selectedSegments.join(' / ')}}; {{@junk.selections.length}}, {{@junk.value.length}}.</Markdown></Vertical>`;
@@ -272,11 +272,6 @@ describe('authoring errors', () => {
     const { container } = await mount(inputOlx('warned', 'One § two.'), 'warned');
     expect(container.querySelectorAll('[data-choice]')).toHaveLength(2);
     expect(await errorsIn(inputOlx('warned', 'One § two.'))).toContain('pick="between-cuts"');
-  });
-
-  it('explains removed attributes', async () => {
-    expect(await errorsIn(inputOlx('old', 'One.', 'separatorRegexp="§" separatorHidden="true"')))
-      .toContain('pick="between-cuts"');
   });
 
   it.each([

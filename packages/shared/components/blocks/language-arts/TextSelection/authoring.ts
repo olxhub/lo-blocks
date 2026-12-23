@@ -12,13 +12,6 @@ import type { OLXLoadingError } from '@/lib/types/errors';
 import { buildActivity, parse } from './passage';
 import type { Activity, Diagnostic, PassageOptions } from './types';
 
-// Attributes of an earlier format, refused with a pointer to the replacement.
-// Delete once course content has been migrated.
-const removed = z.never({
-  invalid_type_error:
-    'no longer exists. Use pick="between-cuts", and cut the text with "§" (it is never displayed).',
-}).optional().describe('Removed: use pick="between-cuts"');
-
 const namesIn = (list?: string) => list?.split(',').map(name => name.trim()) ?? [];
 
 export const passageAttributes = {
@@ -38,8 +31,6 @@ export const passageAttributes = {
     .describe('ID of a block whose text is the passage, in place of src or inline text'),
   readonly: z_olx_boolean.optional()
     .describe('Show the selection without letting the learner change it'),
-  separatorRegexp: removed,
-  separatorHidden: removed,
 };
 
 /** The `kids` of a TextSelectionInput, in the platform's shape for kids that are data. */
