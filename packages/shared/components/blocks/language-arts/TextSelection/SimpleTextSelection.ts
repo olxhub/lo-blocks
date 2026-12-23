@@ -24,7 +24,10 @@ const MODES = {
   selfcheck: { grade: 'submit', showanswer: 'always' },
 } as const;
 
-/** Passed on to the generated input. Not `src`: the passage is loaded here and handed over as kids. */
+/**
+ * Passed on to the generated input. Not `src`: the passage is loaded here and
+ * handed over as kids.
+ */
 const INPUT_ATTRIBUTES = ['piece', 'pick', 'categories', 'target', 'readonly'];
 
 /** Attributes for the generated problem. The rest (when, class, …) stay on this block. */
@@ -37,15 +40,23 @@ const expandingParser = childParser(async function expandTextSelection(ctx: any)
   const { attributes, definitionKey, storeEntry } = ctx;
   const { ns, path } = splitNs(definitionKey);
   const parent = asDefinitionRef(path);
-  const [problem, grader, input] = [PROBLEM, GRADER, INPUT].map(leaf => joinDefinitionRef(parent, leaf));
+  const [problem, grader, input] = [PROBLEM, GRADER, INPUT]
+    .map(leaf => joinDefinitionRef(parent, leaf));
 
   const kids = await loadPassage(ctx);
   const authored = (names: string[]) => Object.fromEntries(
     names.filter(name => attributes[name] !== undefined).map(name => [name, attributes[name]]));
-  const problemValues = { id: problem, ...MODES[attributes.mode], ...authored(['title', ...Object.keys(problemSchema)]) };
+  const problemValues = {
+    id: problem,
+    ...MODES[attributes.mode],
+    ...authored(['title', ...Object.keys(problemSchema)]),
+  };
 
   storeEntry(input, {
-    id: input, tag: 'TextSelectionInput', attributes: { id: input, ...authored(INPUT_ATTRIBUTES) }, kids,
+    id: input,
+    tag: 'TextSelectionInput',
+    attributes: { id: input, ...authored(INPUT_ATTRIBUTES) },
+    kids,
   });
   storeEntry(grader, {
     id: grader,
@@ -54,7 +65,10 @@ const expandingParser = childParser(async function expandTextSelection(ctx: any)
     kids: [blockReference(input, ns)],
   });
   storeEntry(problem, {
-    id: problem, tag: 'CapaProblem', attributes: problemValues, kids: [blockReference(grader, ns)],
+    id: problem,
+    tag: 'CapaProblem',
+    attributes: problemValues,
+    kids: [blockReference(grader, ns)],
   });
   return [blockReference(problem, ns)];
 });
@@ -74,7 +88,8 @@ const SimpleTextSelection = dev({
     ...passageAttributes,
     ...problemSchema,
     mode: z.enum(['immediate', 'graded', 'selfcheck']).default('immediate')
-      .describe('immediate: graded as the learner selects; graded: on Check; selfcheck: as graded, with the answer always available'),
+      .describe('immediate: graded as the learner selects; graded: on Check; ' +
+        'selfcheck: as graded, with the answer always available'),
   }).strict(),
 });
 

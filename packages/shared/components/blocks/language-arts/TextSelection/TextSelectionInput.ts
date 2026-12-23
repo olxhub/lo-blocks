@@ -30,7 +30,10 @@ export const fields = state.fields([
 ]);
 
 /** What a TextSelection grader receives as input. */
-export const selectionsSchema = z.array(z.object({ span: z.string(), category: z.string().optional() }));
+export const selectionsSchema = z.array(z.object({
+  span: z.string(),
+  category: z.string().optional(),
+}));
 
 /** With target=, the passage is the target's current value, read from the store. */
 function selectActivity(reduxState: unknown, props: RuntimeProps): Activity {
@@ -46,9 +49,15 @@ const normalizedByPassage = new WeakMap<Passage, WeakMap<object, Selection[]>>()
 function memoNormalize({ passage }: Activity, stored: unknown): Selection[] {
   if (!Array.isArray(stored)) return NO_SELECTIONS;
   let ofPassage = normalizedByPassage.get(passage);
-  if (!ofPassage) normalizedByPassage.set(passage, ofPassage = new WeakMap());
+  if (!ofPassage) {
+    ofPassage = new WeakMap();
+    normalizedByPassage.set(passage, ofPassage);
+  }
   let selections = ofPassage.get(stored);
-  if (!selections) ofPassage.set(stored, selections = normalize(passage, stored));
+  if (!selections) {
+    selections = normalize(passage, stored);
+    ofPassage.set(stored, selections);
+  }
   return selections;
 }
 
@@ -75,7 +84,8 @@ const TextSelectionInput = core({
     // Course content uses this name, so it is public.
     selectedSegments: {
       deps,
-      compute: ({ passage }: Activity, stored: unknown) => selectedRanges(passage, decode(passage, stored)).map(({ text }) => text),
+      compute: ({ passage }: Activity, stored: unknown) =>
+        selectedRanges(passage, decode(passage, stored)).map(({ text }) => text),
     },
   },
   locals: {

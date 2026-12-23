@@ -154,6 +154,7 @@
 }
 
 @media (pointer: coarse) {
+  /* Lines far enough apart for a finger to meet one choice. */
   .lo-text-selection__passage--mark-view {
     line-height: 2.25;
   }
@@ -169,7 +170,11 @@
  * that of the first, and its own name beside it. */
 .lo-text-selection [data-tone] {
   --tone: var(--lo-primary);
-  --fill: light-dark(color-mix(in srgb, var(--tone) 16%, transparent), color-mix(in srgb, var(--tone) 42%, transparent));
+  /* Stronger on a dark page, where the same share of the tone is fainter. */
+  --fill: light-dark(
+    color-mix(in srgb, var(--tone) 16%, transparent),
+    color-mix(in srgb, var(--tone) 42%, transparent)
+  );
 }
 .lo-text-selection [data-tone="1"] { --tone: var(--lo-info); }
 .lo-text-selection [data-tone="2"] { --tone: var(--lo-warning); }

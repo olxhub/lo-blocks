@@ -19,8 +19,17 @@ export function Radios({ legend, options, value, onChange }: RadiosProps) {
       <legend>{legend}</legend>
       {options.map(option => (
         <label key={option.value}>
-          <input type="radio" name={name} checked={option.value === value} onChange={() => onChange(option.value)} />
-          <span className={option.tone === undefined ? undefined : 'lo-text-selection__category'} data-tone={option.tone} dir="auto">
+          <input
+            type="radio"
+            name={name}
+            checked={option.value === value}
+            onChange={() => onChange(option.value)}
+          />
+          <span
+            className={option.tone === undefined ? undefined : 'lo-text-selection__category'}
+            data-tone={option.tone}
+            dir="auto"
+          >
             {option.label}
           </span>
         </label>
@@ -43,17 +52,25 @@ export function SelectionList({ items, categories, t, onChange }: SelectionListP
   // The choice whose row should have the focus once a change of category is
   // rendered: rows may merge then, and the control that had the focus goes.
   const focusOn = useRef<number | null>(null);
-  // By value, as `items` is a new array at every render, also before the change arrives.
+  // By value, as `items` is a new array at every render, also before the change
+  // arrives.
   const rows = JSON.stringify(items.map(({ from, to, category }) => [from, to, category]));
   useEffect(() => {
     const choiceIndex = focusOn.current;
     if (choiceIndex === null) return;
     focusOn.current = null;
-    const row = (JSON.parse(rows) as [number, number, string][]).findIndex(([from, to]) => from <= choiceIndex && choiceIndex <= to);
+    const ranges = JSON.parse(rows) as [number, number, string][];
+    const row = ranges.findIndex(([from, to]) => from <= choiceIndex && choiceIndex <= to);
     group.current!.querySelectorAll('select')[row]?.focus();
   }, [rows]);
   return (
-    <div ref={group} role="group" aria-labelledby={heading} tabIndex={-1} className="lo-text-selection__selections">
+    <div
+      ref={group}
+      role="group"
+      aria-labelledby={heading}
+      tabIndex={-1}
+      className="lo-text-selection__selections"
+    >
       <div id={heading}>{t('yourSelections')}</div>
       {items.length === 0 ? <p>{t('nothingSelected')}</p> : (
         <ul>
@@ -63,15 +80,21 @@ export function SelectionList({ items, categories, t, onChange }: SelectionListP
               <span dir="auto">{text}</span>
               <select
                 value={category}
-                onChange={event => { focusOn.current = from; onChange(from, to, event.target.value); }}
+                onChange={event => {
+                  focusOn.current = from;
+                  onChange(from, to, event.target.value);
+                }}
                 aria-label={t('categoryOfText', { text })}
               >
                 {categories.map(name => <option key={name}>{name}</option>)}
               </select>
               <button
                 type="button"
-                // The button goes, and focus would go with it.
-                onClick={() => { group.current!.focus(); onChange(from, to, null); }}
+                onClick={() => {
+                  // The button goes, and focus would go with it.
+                  group.current!.focus();
+                  onChange(from, to, null);
+                }}
                 aria-label={t('removeText', { text })}
               >
                 {t('remove')}

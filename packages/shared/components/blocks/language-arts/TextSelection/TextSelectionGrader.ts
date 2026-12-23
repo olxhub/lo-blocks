@@ -21,7 +21,11 @@ export const fields = state.fields(state.graderFields());
 
 /** `t` translates the keys of this block's i18n files. */
 export function gradeSelections(
-  activity: Activity, selections: unknown, scoring: Scoring, penalty: number, t: Parameters<typeof feedbackFor>[2],
+  activity: Activity,
+  selections: unknown,
+  scoring: Scoring,
+  penalty: number,
+  t: Parameters<typeof feedbackFor>[2],
 ): RawGraderResult {
   const stats = computeStats(activity.passage, decode(activity.passage, selections));
   if (stats.selected === 0) return { correct: correctness.unsubmitted, message: '' };
@@ -49,12 +53,16 @@ function gradeFromInput(props: RuntimeProps, { input, inputApi }): RawGraderResu
   const { scoring = 'rightMinusWrong', penalty = 1 } = props;
   if (!inputApi.getActivity) {
     // TODO(later): translate this, and the messages of TextSelectionCountGrader.
-    return { correct: correctness.invalid, message: 'TextSelectionGrader can only grade a TextSelectionInput.' };
+    return {
+      correct: correctness.invalid,
+      message: 'TextSelectionGrader can only grade a TextSelectionInput.',
+    };
   }
   initBlockI18n();
   // A message is in the language in which it was graded.
   const t = i18n.getFixedT(props.runtime.locale.code, 'blocks/TextSelectionGrader');
-  return gradeSelections(inputApi.getActivity(), input, scoring, penalty, (key, counts) => t(key, { ...counts }));
+  const translate = (key: string, counts: object) => t(key, { ...counts });
+  return gradeSelections(inputApi.getActivity(), input, scoring, penalty, translate);
 }
 
 const TextSelectionGrader = blocks.core({
@@ -70,7 +78,8 @@ const TextSelectionGrader = blocks.core({
   answerDisplayMode: 'custom',
   attributes: z.object({
     scoring: z.enum(SCORING).optional()
-      .describe('rightMinusWrong (default): (right − wrong) / required; exact: all or nothing; weighted: each wrong choice costs penalty / required'),
+      .describe('rightMinusWrong (default): (right − wrong) / required; exact: all or nothing; ' +
+        'weighted: each wrong choice costs penalty / required'),
     penalty: z.coerce.number().finite().min(0).optional()
       .describe('With scoring="weighted", what a wrong choice costs, relative to a right one. Default 1'),
   }).strict(),

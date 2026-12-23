@@ -376,7 +376,10 @@ describe('sections, scoring rules and properties by ID', () => {
 
   it('never throws, whatever the characters', () => {
     const random = randomizer(11);
-    const symbols = ['[', ']', '{', '}', '~', '~~', '*', '**', '|', ':', '§', '\\', '!', '(', ')', '>', '-', '#', ' ', '\n', '\n---\n', 'a', 'bc', '1.', '<<', '>>'];
+    const symbols = [
+      '[', ']', '{', '}', '~', '~~', '*', '**', '|', ':', '§', '\\', '!', '(', ')', '>', '-', '#',
+      ' ', '\n', '\n---\n', 'a', 'bc', '1.', '<<', '>>',
+    ];
     for (let i = 0; i < 3000; i++) {
       const source = Array.from({ length: random(24) }, () => symbols[random(symbols.length)]).join('');
       expect(() => read(source), JSON.stringify(source)).not.toThrow();

@@ -7,7 +7,10 @@
 // element around both choices, so to no label. Touch, a pen, the keyboard and
 // assistive technology only ever reach the checkbox.
 
-import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState, type DragEvent, type PointerEvent as ReactPointerEvent } from 'react';
+import {
+  useEffect, useEffectEvent, useLayoutEffect, useRef, useState,
+  type DragEvent, type PointerEvent as ReactPointerEvent,
+} from 'react';
 import type { Passage } from './types';
 
 interface Gesture {
@@ -17,7 +20,10 @@ interface Gesture {
   to: number;
   /** What the choices become: a category, or null to clear. Fixed at the press. */
   category: string | null;
-  /** Then it ends in the next task: after the click, if one comes, and after the commit is rendered. */
+  /**
+   * Then it ends in the next task: after the click, if one comes, and after the
+   * commit is rendered.
+   */
   released: boolean;
 }
 
@@ -112,9 +118,14 @@ export function useGesture({ passage, enabled, categoryOnPress, setAnchor, commi
 
     // On the window, as a drag may leave the passage.
     const listeners = new AbortController();
-    const listen = (type: 'pointermove' | 'pointerup' | 'pointercancel', listener: (event: PointerEvent) => void) =>
-      window.addEventListener(type, event => { if (event.pointerId === gesture.pointerId) listener(event); },
-        { signal: listeners.signal });
+    const listen = (
+      type: 'pointermove' | 'pointerup' | 'pointercancel', listener: (event: PointerEvent) => void,
+    ) => {
+      const ofThisGesture = (event: PointerEvent) => {
+        if (event.pointerId === gesture.pointerId) listener(event);
+      };
+      window.addEventListener(type, ofThisGesture, { signal: listeners.signal });
+    };
     listen('pointermove', onMove);
     listen('pointerup', onUp);
     listen('pointercancel', () => endGesture());

@@ -89,7 +89,12 @@ export type Unplaced<T> = T extends { children: InlineNode[] }
 
 export type Condition =
   | { type: 'all' }
-  | { type: 'compare'; variable: 'found' | 'errors'; operator: '>' | '<' | '>=' | '<=' | '='; value: number };
+  | {
+    type: 'compare';
+    variable: 'found' | 'errors';
+    operator: '>' | '<' | '>=' | '<=' | '=';
+    value: number;
+  };
 
 /** Chooses feedback, not the score: that is the grader's scoring= attribute. */
 interface ScoringRule {
@@ -114,7 +119,10 @@ export interface Tree {
 
 // --- Activity: the one model for the renderer, the graders and validation ---
 
-/** The pick= attribute: one click selects a piece, a stretch, a block, or a run of the key (nothing else can be selected). */
+/**
+ * The pick= attribute: one click selects a piece, a stretch, a block, or a run
+ * of the key (nothing else can be selected).
+ */
 export type PickRule = 'piece' | 'between-cuts' | 'block' | 'bracketed';
 
 export interface Piece extends TextRange {
@@ -127,7 +135,10 @@ export interface Run {
   last: number;
 }
 
-/** The range is what is displayed as the choice: a stretch or block with the punctuation attached to its ends. */
+/**
+ * The range is what is displayed as the choice: a stretch or block with the
+ * punctuation attached to its ends.
+ */
 export interface Choice extends Run, TextRange {
   role: KeyRole | 'neutral';
 }
@@ -138,7 +149,10 @@ export interface KeyRun extends Run {
   category?: string;
 }
 
-/** Plain JSON: the server sends it to the browser. Never mutated: its identity is a memo key. */
+/**
+ * Plain JSON: the server sends it to the browser. Never mutated: its identity
+ * is a memo key.
+ */
 export interface Passage {
   /** Display text; blocks joined by "\n\n", line breaks "\n". */
   text: string;

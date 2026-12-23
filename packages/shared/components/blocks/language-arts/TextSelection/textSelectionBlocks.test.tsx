@@ -152,13 +152,17 @@ Pick.
     fireEvent.click(box('cat'));
     fireEvent.click(getByText('Show Answer'));
     await waitFor(() => expect(container.querySelector('.lo-text-selection__answer')).toBeTruthy());
-    const marked = Array.from(container.querySelectorAll('.lo-text-selection__answer-text')).map(e => [e.textContent, e.getAttribute('data-role')]);
-    expect(marked).toEqual([['The', 'optional'], ['dog', 'required'], ['a ', 'decoy'], ['cat', 'decoy']]);
-    expect(Array.from(container.querySelectorAll('.lo-text-selection__passage .lo-text-selection__category')).map(e => [e.textContent, e.getAttribute('data-role')]))
+    const all = (selector: string) => Array.from(container.querySelectorAll(selector));
+    const withRole = (selector: string) =>
+      all(selector).map(e => [e.textContent, e.getAttribute('data-role')]);
+    expect(withRole('.lo-text-selection__answer-text'))
+      .toEqual([['The', 'optional'], ['dog', 'required'], ['a ', 'decoy'], ['cat', 'decoy']]);
+    expect(withRole('.lo-text-selection__passage .lo-text-selection__category'))
       .toEqual([['also fine', 'optional'], ['not this', 'decoy']]);
-    expect(container.querySelector('.lo-text-selection__passage')!.textContent).toBe('Thealso fine dog chased a catnot this home.');
+    expect(container.querySelector('.lo-text-selection__passage')!.textContent)
+      .toBe('Thealso fine dog chased a catnot this home.');
     expect(container.querySelector('mark.lo-text-selection__selected')!.textContent).toBe('cat');
-    expect(Array.from(container.querySelectorAll('.lo-text-selection__answer li')).map(e => e.textContent)).toEqual(['dog']);
+    expect(all('.lo-text-selection__answer li').map(e => e.textContent)).toEqual(['dog']);
   });
 
   it('names the category in the answer where one is required', async () => {
@@ -168,14 +172,14 @@ Pick.
 [Dogs] [bark|:verb] loudly.
 </SimpleTextSelection>`, 'named_input');
     fireEvent.click(getByText('Show Answer'));
-    await waitFor(() => expect(Array.from(container.querySelectorAll('.lo-text-selection__answer li')).map(e => e.textContent))
-      .toEqual(['Dogs', 'bark verb']));
+    const answers = () => Array.from(container.querySelectorAll('.lo-text-selection__answer li'));
+    await waitFor(() => expect(answers().map(e => e.textContent)).toEqual(['Dogs', 'bark verb']));
     expect(container.querySelector('input[type="checkbox"]')).toBeNull();
   });
 
   it('passes problem attributes on', async () => {
-    const { idMap } = await parseOLX(
-      simple('opts', 'mode="graded" title="Verbs" maxAttempts="2" showanswer="never"'), [toMemoryRef(NAME)], undefined, TEST_NS);
+    const olx = simple('opts', 'mode="graded" title="Verbs" maxAttempts="2" showanswer="never"');
+    const { idMap } = await parseOLX(olx, [toMemoryRef(NAME)], undefined, TEST_NS);
     const entry = (id: string) => Object.values((idMap as any)[`${TEST_NS}/${id}`])[0] as any;
     expect(entry('opts_problem').attributes)
       .toEqual({ id: 'opts_problem', grade: 'submit', title: 'Verbs', maxAttempts: '2', showanswer: 'never' });
@@ -195,8 +199,12 @@ describe('graders', () => {
     <${grader}><TextSelectionInput id="${id}_input"><![CDATA[Pick.\n---\n${body}]]></TextSelectionInput></${grader.split(' ')[0]}></CapaProblem>`;
 
   it('TextSelectionGrader applies scoring and penalty', async () => {
-    const { container, box, checked } = await mount(
-      graded('weighted', 'TextSelectionGrader scoring="weighted" penalty="0"', '[One] two.\n---\nfound=1: Found it.'), 'weighted_input');
+    const olx = graded(
+      'weighted',
+      'TextSelectionGrader scoring="weighted" penalty="0"',
+      '[One] two.\n---\nfound=1: Found it.',
+    );
+    const { container, box, checked } = await mount(olx, 'weighted_input');
     fireEvent.click(box('One'));
     await waitFor(() => expect(checked()).toEqual(['One']));
     fireEvent.click(box('two'));
@@ -206,7 +214,8 @@ describe('graders', () => {
   });
 
   it('TextSelectionGrader sums up progress where no rule holds', async () => {
-    const { container, box } = await mount(graded('summed', 'TextSelectionGrader', '[One] [two] three.'), 'summed_input');
+    const olx = graded('summed', 'TextSelectionGrader', '[One] [two] three.');
+    const { container, box } = await mount(olx, 'summed_input');
     fireEvent.click(box('One'));
     await waitFor(() => expect(container.textContent).toContain('1 of 2 found'));
     fireEvent.click(box('three'));
@@ -214,7 +223,8 @@ describe('graders', () => {
   });
 
   it('TextSelectionCountGrader calls a wrong number invalid', async () => {
-    const { container, box } = await mount(graded('counted', 'TextSelectionCountGrader min="2" max="2"', 'One two three.'), 'counted_input');
+    const olx = graded('counted', 'TextSelectionCountGrader min="2" max="2"', 'One two three.');
+    const { container, box } = await mount(olx, 'counted_input');
     fireEvent.click(box('One'));
     await waitFor(() => expect(container.textContent).toContain('Select exactly 2. You have selected 1.'));
     fireEvent.click(box('two'));
@@ -234,7 +244,9 @@ describe('src=', () => {
   });
 
   it('refuses a file and inline text together', async () => {
-    const { errors } = await load('<TextSelectionInput id="both" src="verbs.textSelectionpeg">Pick.\n---\nCats purr.</TextSelectionInput>');
+    const { errors } = await load(
+      '<TextSelectionInput id="both" src="verbs.textSelectionpeg">Pick.\n---\nCats purr.</TextSelectionInput>',
+    );
     expect(errors.map(e => e.message).join()).toContain('Use only one.');
   });
 

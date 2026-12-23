@@ -20,13 +20,21 @@ export function gradeCount(selected: number, min = 0, max = Infinity): RawGrader
   // As in TextSelectionGrader, a blank answer is not yet an answer.
   if (selected === 0) return { correct: correctness.unsubmitted, message: '' };
   if (min <= selected && selected <= max) return { correct: correctness.correct, message: '' };
-  const wanted = min === max ? `exactly ${min}` : selected < min ? `at least ${min}` : `at most ${max}`;
-  return { correct: correctness.invalid, message: `Select ${wanted}. You have selected ${selected}.` };
+  const wanted = min === max ? `exactly ${min}`
+    : selected < min ? `at least ${min}`
+    : `at most ${max}`;
+  return {
+    correct: correctness.invalid,
+    message: `Select ${wanted}. You have selected ${selected}.`,
+  };
 }
 
 function gradeFromInput({ min, max }: RuntimeProps, { input, inputApi }): RawGraderResult {
   if (!inputApi.getActivity) {
-    return { correct: correctness.invalid, message: 'TextSelectionCountGrader can only grade a TextSelectionInput.' };
+    return {
+      correct: correctness.invalid,
+      message: 'TextSelectionCountGrader can only grade a TextSelectionInput.',
+    };
   }
   return gradeCount(countSelected(decode(inputApi.getActivity().passage, input)), min, max);
 }
@@ -47,7 +55,8 @@ const TextSelectionCountGrader = blocks.core({
     min: limit.describe('Fewest choices the learner may select'),
     max: limit.describe('Most choices the learner may select'),
   }).strict(),
-  validateAttributes: ({ min, max }) => (min > max ? [`min="${min}" is more than max="${max}".`] : undefined),
+  validateAttributes: ({ min, max }) =>
+    (min > max ? [`min="${min}" is more than max="${max}".`] : undefined),
 });
 
 export default TextSelectionCountGrader;

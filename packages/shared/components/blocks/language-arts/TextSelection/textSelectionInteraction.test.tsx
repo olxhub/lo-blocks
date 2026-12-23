@@ -120,7 +120,9 @@ describe('mouse', () => {
   it('drag within one choice toggles it, where the label drops the click', async () => {
     const { choice, checked } = await mount(inputOlx('within', 'One two.'), 'within');
     // Firefox: a label does nothing with a click if the mouse has moved.
-    const dropClick = (event: Event) => { if (!(event.target instanceof HTMLInputElement)) event.preventDefault(); };
+    const dropClick = (event: Event) => {
+      if (!(event.target instanceof HTMLInputElement)) event.preventDefault();
+    };
     window.addEventListener('click', dropClick);
     try {
       for (const expected of [['two'], []]) {

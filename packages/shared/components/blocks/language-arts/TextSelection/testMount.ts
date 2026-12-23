@@ -35,7 +35,9 @@ export async function mount(olx: string, inputId: string) {
     events,
     choice,
     box,
-    checked: () => choices().filter(element => element.querySelector('input')!.checked).map(e => e.textContent),
+    checked: () => choices()
+      .filter(element => element.querySelector('input')!.checked)
+      .map(element => element.textContent),
     stored: () => (reduxStore.getState() as any).application_state.component[key]?.selections,
     /** [field, value] of each write to the input's fields, in order. */
     writes: () => events.filter(e => e.id === key && e.field).map(e => [e.field, e[e.field]]),
@@ -43,7 +45,12 @@ export async function mount(olx: string, inputId: string) {
     writeElsewhere: (field: string, value: unknown, id = inputId) => {
       const name = field.replace(/[A-Z]/g, letter => `_${letter}`).toUpperCase();
       lo_event.logEvent(`UPDATE_${name}`, {
-        scope: 'component', id: `${TEST_NS}/${id}`, field, [field]: value, ts: Date.now() + 1, actor: 'elsewhere',
+        scope: 'component',
+        id: `${TEST_NS}/${id}`,
+        field,
+        [field]: value,
+        ts: Date.now() + 1,
+        actor: 'elsewhere',
       });
     },
   };
@@ -68,7 +75,9 @@ const MOUSE = { pointerId: 1, pointerType: 'mouse', isPrimary: true, button: 0, 
 const presses = new Map<number, { element: Element; init: typeof MOUSE }>();
 
 /** Fires an event of a pointer, by default the mouse, over an element. */
-function fire(type: 'pointerMove' | 'pointerUp' | 'pointerCancel', over: Element, options: Partial<typeof MOUSE>) {
+function fire(
+  type: 'pointerMove' | 'pointerUp' | 'pointerCancel', over: Element, options: Partial<typeof MOUSE>,
+) {
   under = over;
   const press = presses.get(options.pointerId ?? MOUSE.pointerId);
   const init = { ...MOUSE, ...press?.init, ...options };
@@ -86,7 +95,9 @@ export const pointer = {
     presses.set(init.pointerId, { element, init });
     fireEvent.pointerDown(element, init);
   },
-  move: (over: Element, options: Partial<typeof MOUSE> = {}) => { fire('pointerMove', over, options); },
+  move: (over: Element, options: Partial<typeof MOUSE> = {}) => {
+    fire('pointerMove', over, options);
+  },
   cancel: (options: Partial<typeof MOUSE> = {}) => {
     const { press } = fire('pointerCancel', under, options);
     if (press) presses.delete(press.init.pointerId);

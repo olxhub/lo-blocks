@@ -15,24 +15,29 @@ import type { Activity, Diagnostic, PassageOptions } from './types';
 // Attributes of an earlier format, refused with a pointer to the replacement.
 // Delete once course content has been migrated.
 const removed = z.never({
-  invalid_type_error: 'no longer exists. Use pick="between-cuts", and cut the text with "§" (it is never displayed).',
+  invalid_type_error:
+    'no longer exists. Use pick="between-cuts", and cut the text with "§" (it is never displayed).',
 }).optional().describe('Removed: use pick="between-cuts"');
 
 const namesIn = (list?: string) => list?.split(',').map(name => name.trim()) ?? [];
 
 export const passageAttributes = {
   ...src,
-  // TODO(later): letters, syllables, punctuation: a rule in passage.findPieces() and a spelling in address.ts for each.
+  // TODO(later): letters, syllables, punctuation: a rule in passage.findPieces()
+  // and a spelling in address.ts for each.
   piece: z.enum(['word']).default('word').describe('The smallest thing that can be selected'),
   pick: z.enum(['piece', 'between-cuts', 'block', 'bracketed']).default('piece')
-    .describe('What one click selects: a piece, a stretch between cuts (§ or a line break), a block such as a paragraph or list item, or only what the author bracketed'),
+    .describe('What one click selects: a piece, a stretch between cuts (§ or a line break), ' +
+      'a block such as a paragraph or list item, or only what the author bracketed'),
   categories: z.string().optional()
     .refine(list => namesIn(list).every(name => /^[\p{L}\p{M}\p{N}_-]+$/u.test(name)),
       'must be names of letters, digits, "-" and "_", separated by commas.')
     .refine(list => new Set(namesIn(list)).size === namesIn(list).length, 'must not repeat a name.')
     .describe('Comma-separated categories that the learner can assign. The first is active initially'),
-  target: z_stateRef.optional().describe('ID of a block whose text is the passage, in place of src or inline text'),
-  readonly: z_olx_boolean.optional().describe('Show the selection without letting the learner change it'),
+  target: z_stateRef.optional()
+    .describe('ID of a block whose text is the passage, in place of src or inline text'),
+  readonly: z_olx_boolean.optional()
+    .describe('Show the selection without letting the learner change it'),
   separatorRegexp: removed,
   separatorHidden: removed,
 };
@@ -44,7 +49,9 @@ interface PassageKids {
   parsed: Activity | null;
 }
 
-const optionsOf = ({ pick, categories }: Record<string, any>): PassageOptions => ({ pick, categories: namesIn(categories) });
+function optionsOf({ pick, categories }: Record<string, any>): PassageOptions {
+  return { pick, categories: namesIn(categories) };
+}
 
 // A paragraph is often one long line, so a message shows only the text around
 // the problem: this many UTF-16 units before it, and this many in all.
@@ -57,7 +64,9 @@ function formatDiagnostic({ message, source: at }: Diagnostic, source: string): 
   const number = source.slice(0, lineStart).split('\n').length;
   const from = Math.max(0, at.start - lineStart - EXCERPT_LEAD);
   const excerpt = line.slice(from, from + EXCERPT_LENGTH);
-  return `Line ${number}: ${message}\n    ${from > 0 ? '…' : ''}${excerpt}${from + EXCERPT_LENGTH < line.length ? '…' : ''}`;
+  const cutBefore = from > 0 ? '…' : '';
+  const cutAfter = from + EXCERPT_LENGTH < line.length ? '…' : '';
+  return `Line ${number}: ${message}\n    ${cutBefore}${excerpt}${cutAfter}`;
 }
 
 /**
@@ -66,20 +75,30 @@ function formatDiagnostic({ message, source: at }: Diagnostic, source: string): 
  * block; warnings go to the load report.
  */
 export async function loadPassage(ctx: any): Promise<PassageKids> {
-  const { definitionKey, tag, attributes, rawKids, provider, source: olxFile, parseDeps, errors } = ctx;
+  const {
+    definitionKey, tag, attributes, rawKids, provider, source: olxFile, parseDeps, errors,
+  } = ctx;
   const name = `<${tag} id="${definitionKey}">`;
 
   let source = extractTextFromXmlNodes(rawKids, { preserveWhitespace: true }) as string;
-  const origins = [attributes.src && 'src=', attributes.target && 'target=', source.trim() && 'a passage of its own'].filter(Boolean);
+  const origins = [
+    attributes.src && 'src=',
+    attributes.target && 'target=',
+    source.trim() && 'a passage of its own',
+  ].filter(Boolean);
   if (origins.length > 1) throw new Error(`${name} has ${origins.join(' and ')}. Use only one.`);
   if (attributes.target) {
     if (attributes.pick === 'bracketed') {
-      throw new Error(`${name} has target= and pick="bracketed", but another block's text has no brackets.`);
+      throw new Error(
+        `${name} has target= and pick="bracketed", but another block's text has no brackets.`,
+      );
     }
     return { type: 'parsed', parsed: null };
   }
   if (attributes.src) {
-    const loaded = await loadExternalSource({ src: attributes.src, provider, source: olxFile, parseDeps });
+    const loaded = await loadExternalSource({
+      src: attributes.src, provider, source: olxFile, parseDeps,
+    });
     source = loaded.text;
     parseDeps.push(loaded.dep);
   }
@@ -114,7 +133,10 @@ function activityOfText(text: string, options: PassageOptions): Activity {
   if (known) return known;
   // Never null: plain text has no key, and loadPassage refuses pick="bracketed".
   const activity = buildActivity(text, options).activity!;
-  if (activityByText.size >= MEMO_SIZE) activityByText.delete(activityByText.keys().next().value!);
+  if (activityByText.size >= MEMO_SIZE) {
+    const oldest = activityByText.keys().next().value!;
+    activityByText.delete(oldest);
+  }
   activityByText.set(id, activity);
   return activity;
 }

@@ -25,12 +25,14 @@ const choiceIndexOf = (mark: string) => Number(mark.slice(0, mark.indexOf(':')))
 /** Without declared categories there is one implicit category. */
 const categoriesOf = ({ categories }: Passage) => (categories.length ? categories : [NO_CATEGORY]);
 
-export const normalize = (passage: Passage, stored: unknown): Selection[] => encode(passage, decode(passage, stored));
+export const normalize = (passage: Passage, stored: unknown): Selection[] =>
+  encode(passage, decode(passage, stored));
 
 export const decode = (passage: Passage, stored: unknown): Marks =>
   toMarks(passage, resolveRecords(passage, checkCategories(passage, readRecords(stored))));
 
-export const encode = (passage: Passage, marks: Marks): Selection[] => writeRecords(passage, groupMarks(passage, marks));
+export const encode = (passage: Passage, marks: Marks): Selection[] =>
+  writeRecords(passage, groupMarks(passage, marks));
 
 // --- The stages of normalize ---
 
@@ -65,7 +67,8 @@ export function toMarks({ choices }: Passage, runs: CategorizedRun[]): Marks {
   return new Set(runs.flatMap(({ run, category }) => {
     const from = choices.findIndex(choice => choice.first === run.first);
     const to = choices.findIndex(choice => choice.last === run.last);
-    return from < 0 || to < 0 ? [] : integers(from, to).map(choiceIndex => markOf(choiceIndex, category));
+    if (from < 0 || to < 0) return [];
+    return integers(from, to).map(choiceIndex => markOf(choiceIndex, category));
   }));
 }
 
@@ -76,8 +79,11 @@ function groupMarks(passage: Passage, marks: Marks): CategorizedRun[] {
     passage.choices.forEach(({ first, last }, choiceIndex) => {
       if (!marks.has(markOf(choiceIndex, category))) return;
       const previous = runs[runs.length - 1];
-      if (previous && extendsRun(passage, previous.run, first)) previous.run.last = last;
-      else runs.push({ run: { first, last }, category });
+      if (previous && extendsRun(passage, previous.run, first)) {
+        previous.run.last = last;
+      } else {
+        runs.push({ run: { first, last }, category });
+      }
     });
     return runs;
   });
@@ -153,11 +159,15 @@ export function selectedRanges(passage: Passage, marks: Marks): SelectedRange[] 
  * (NO_CATEGORY when none are declared), or with none if `category` is null.
  * Indices outside the passage are clamped.
  */
-export function setRange(passage: Passage, marks: Marks, from: number, to: number, category: string | null): Marks {
+export function setRange(
+  passage: Passage, marks: Marks, from: number, to: number, category: string | null,
+): Marks {
   // A category that the passage does not declare changes nothing.
   if (category !== null && !categoriesOf(passage).includes(category)) return marks;
   if (!Number.isInteger(from) || !Number.isInteger(to)) return marks;
-  const changed = integers(Math.max(Math.min(from, to), 0), Math.min(Math.max(from, to), passage.choices.length - 1));
+  const lowest = Math.max(Math.min(from, to), 0);
+  const highest = Math.min(Math.max(from, to), passage.choices.length - 1);
+  const changed = integers(lowest, highest);
   return new Set([
     ...[...marks].filter(mark => !changed.includes(choiceIndexOf(mark))),
     ...(category === null ? [] : changed.map(choiceIndex => markOf(choiceIndex, category))),

@@ -8,9 +8,13 @@
 //   - a selection that counts only if another one is right, as evidence for a claim;
 //   - credit by how near the selection is to a target range.
 
-import { countSelected, isSelected, selectedRanges, toMarks, type Marks, type SelectedRange } from './marks';
+import {
+  countSelected, isSelected, selectedRanges, toMarks, type Marks, type SelectedRange,
+} from './marks';
 import { meet } from './passage';
-import { NO_CATEGORY, type Activity, type Choice, type Condition, type KeyRun, type Passage, type Run } from './types';
+import {
+  NO_CATEGORY, type Activity, type Choice, type Condition, type KeyRun, type Passage, type Run,
+} from './types';
 
 export const SCORING = ['rightMinusWrong', 'exact', 'weighted'] as const;
 export type Scoring = typeof SCORING[number];
@@ -23,7 +27,10 @@ export interface Stats {
   found: number;
   /** Wrong choices selected; one error each, in however many categories. */
   errors: number;
-  /** IDs of the runs whose note is shown: a required run when found, any other when any part is selected. */
+  /**
+   * IDs of the runs whose note is shown: a required run when found, any other
+   * when any part is selected.
+   */
   notedIds: string[];
 }
 
@@ -40,16 +47,25 @@ export function computeStats(passage: Passage, marks: Marks): Stats {
     return wanted !== undefined && passage.categories.some(category =>
       category !== wanted && isSelected(marks, choiceIndex, category));
   };
+  const wrong = passage.choices.filter((_, choiceIndex) =>
+    isSelected(marks, choiceIndex) && isWrong(choiceIndex));
+  // A note on a required phrase usually affirms it, so it must not appear for
+  // half the phrase.
+  const isNoted = (run: KeyRun) => (run.role === 'required'
+    ? isFound(run)
+    : choicesOf(passage, run).some(choiceIndex => isSelected(marks, choiceIndex)));
   return {
     selected: countSelected(marks),
     required: required.length,
     found: required.filter(isFound).length,
-    errors: passage.choices.filter((_, choiceIndex) => isSelected(marks, choiceIndex) && isWrong(choiceIndex)).length,
-    // A note on a required phrase usually affirms it, so it must not appear for half the phrase.
-    notedIds: passage.key.flatMap(run => (run.id && (run.role === 'required'
-      ? isFound(run) : choicesOf(passage, run).some(choiceIndex => isSelected(marks, choiceIndex))) ? [run.id] : [])),
+    errors: wrong.length,
+    notedIds: passage.key.flatMap(run => (run.id && isNoted(run) ? [run.id] : [])),
   };
 }
+
+/** Indices of the choices that share a piece with `run`. */
+const choicesOf = ({ choices }: Passage, run: Run) =>
+  choices.flatMap((choice, choiceIndex) => (meet(choice, run) ? [choiceIndex] : []));
 
 /** Undefined if any would do. passage.checkChoices() allows a choice only one. */
 const requiredCategoryOf = ({ key }: Passage, choice: Run) =>
@@ -62,8 +78,11 @@ const requiredCategoryOf = ({ key }: Passage, choice: Run) =>
  * matters, and join the choice to a neighbour for which it does.
  */
 export function correctMarks(passage: Passage): Marks {
-  return toMarks(passage, passage.choices.filter(choice => choice.role === 'required').map(choice =>
-    ({ run: choice, category: requiredCategoryOf(passage, choice) ?? NO_CATEGORY })));
+  const required = passage.choices.filter(choice => choice.role === 'required');
+  return toMarks(passage, required.map(choice => ({
+    run: choice,
+    category: requiredCategoryOf(passage, choice) ?? NO_CATEGORY,
+  })));
 }
 
 export interface AnswerRange extends SelectedRange {
@@ -76,9 +95,12 @@ export interface AnswerRange extends SelectedRange {
  * the learner selects them; the ranges are disjoint.
  */
 export function answerRanges(passage: Passage): AnswerRange[] {
-  const withRole = (role: AnswerRange['role'], marks: Marks) => selectedRanges(passage, marks).map(range => ({ ...range, role }));
-  const choicesOfRole = (role: Choice['role']) => toMarks(passage, passage.choices
-    .filter(choice => choice.role === role).map(run => ({ run, category: NO_CATEGORY })));
+  const withRole = (role: AnswerRange['role'], marks: Marks) =>
+    selectedRanges(passage, marks).map(range => ({ ...range, role }));
+  const choicesOfRole = (role: Choice['role']) => {
+    const choices = passage.choices.filter(choice => choice.role === role);
+    return toMarks(passage, choices.map(run => ({ run, category: NO_CATEGORY })));
+  };
   return [
     ...withRole('required', correctMarks(passage)),
     ...withRole('optional', choicesOfRole('optional')),
@@ -86,12 +108,13 @@ export function answerRanges(passage: Passage): AnswerRange[] {
   ].sort((a, b) => a.start - b.start);
 }
 
-/** Indices of the choices that share a piece with `run`. */
-const choicesOf = ({ choices }: Passage, run: Run) =>
-  choices.flatMap((choice, choiceIndex) => (meet(choice, run) ? [choiceIndex] : []));
-
-/** A fraction from 0 to 1, or null if nothing is required. `rightMinusWrong` is `weighted` with a penalty of 1. */
-export function scoreOf({ required, found, errors }: Stats, scoring: Scoring, penalty: number): number | null {
+/**
+ * A fraction from 0 to 1, or null if nothing is required. `rightMinusWrong` is
+ * `weighted` with a penalty of 1.
+ */
+export function scoreOf(
+  { required, found, errors }: Stats, scoring: Scoring, penalty: number,
+): number | null {
   if (required === 0) return null;
   switch (scoring) {
     case 'rightMinusWrong': return Math.max(found - errors, 0) / required;
@@ -110,7 +133,8 @@ const COMPARE = {
 
 function holds(condition: Condition, { required, found, errors }: Stats): boolean {
   if (condition.type === 'all') return found === required && errors === 0;
-  return COMPARE[condition.operator](condition.variable === 'found' ? found : errors, condition.value);
+  const actual = condition.variable === 'found' ? found : errors;
+  return COMPARE[condition.operator](actual, condition.value);
 }
 
 /**
@@ -118,9 +142,14 @@ function holds(condition: Condition, { required, found, errors }: Stats): boolea
  * joined by spaces. If no rule holds and something is required, a summary of
  * progress stands in for it: `t` translates its i18n key.
  */
-export function feedbackFor({ rules, feedback }: Activity, stats: Stats, t: (key: string, counts: Stats) => string): string {
+export function feedbackFor(
+  { rules, feedback }: Activity, stats: Stats, t: (key: string, counts: Stats) => string,
+): string {
   const rule = rules.find(({ conditions }) => conditions.every(condition => holds(condition, stats)));
-  const progress = stats.required === 0 ? '' : t(stats.errors > 0 ? 'foundOfRequiredWithErrors' : 'foundOfRequired', stats);
+  const progressKey = stats.errors > 0 ? 'foundOfRequiredWithErrors' : 'foundOfRequired';
+  const progress = stats.required === 0 ? '' : t(progressKey, stats);
   const notes = feedback.filter(({ ids }) => ids.some(id => stats.notedIds.includes(id)));
-  return [rule ? rule.feedback : progress, ...notes.map(entry => entry.text)].filter(Boolean).join(' ');
+  return [rule ? rule.feedback : progress, ...notes.map(entry => entry.text)]
+    .filter(Boolean)
+    .join(' ');
 }

@@ -18,23 +18,46 @@ export function activityFrom(body: string, pick?: PickRule, categories?: string[
   return activity!;
 }
 
-export const passageOf = (...args: Parameters<typeof activityFrom>): Passage => activityFrom(...args).passage;
+export const passageOf = (...args: Parameters<typeof activityFrom>): Passage =>
+  activityFrom(...args).passage;
 
-export const pieceTexts = ({ text, pieces }: Passage) => pieces.map(({ start, end }) => text.slice(start, end));
-export const choiceTexts = ({ text, choices }: Passage) => choices.map(({ start, end }) => text.slice(start, end));
+export const pieceTexts = ({ text, pieces }: Passage) =>
+  pieces.map(({ start, end }) => text.slice(start, end));
+export const choiceTexts = ({ text, choices }: Passage) =>
+  choices.map(({ start, end }) => text.slice(start, end));
 
 const LEARNER_TEXT = 'I tried § it.\nThen I tried 3.5 more [times].\r\n\r\n \nIt worked, it did.';
 
-const plain = (text: string, options: PassageOptions) => buildActivity(text, options).activity!.passage;
+const plain = (text: string, options: PassageOptions) =>
+  buildActivity(text, options).activity!.passage;
 
-/** Repeated words, words that end like an occurrence ("3.5"), IDs, line breaks, blocks, categories: everything that addresses and marks depend on. */
+/**
+ * Repeated words, words that end like an occurrence ("3.5"), IDs, line breaks,
+ * blocks, categories: everything that addresses and marks depend on.
+ */
 export const PASSAGES: [string, Passage][] = [
-  ['repeats', passageOf('I went home, then went out. went\nwent went.\n\nThen [went|went] Went 3.5 to 3.5 and v1.2, 3.5.')],
+  ['repeats', passageOf(
+    'I went home, then went out. went\nwent went.\n\nThen [went|went] Went 3.5 to 3.5 and v1.2, 3.5.',
+  )],
   ['normalization', passageOf('\u00e9 e\u0301 \u00e9t\u00e9 [e\u0301te\u0301|e] \u00e9')],
-  ['categories', passageOf('# The sky\nThe [sky|s:claim] is [blue|:evidence], the {sky}\nis ~~blue~~.', 'piece', ['claim', 'evidence', 'other'])],
-  ['cuts', passageOf('“One,” she said. § [Two two|b:x] § two\ntwo § …\n\n- Three § [three|:y] § four', 'between-cuts', ['x', 'y'])],
-  ['blocks', passageOf('# Talk\n[**Ada:**\nWhy? Why?|ada]\n\nBen: Why?\n> Why?\n>\n> Why not?', 'block')],
-  ['bracketed', passageOf('I [went] [home|h] to the ~~right~~ {right home}, home\n[I went].', 'bracketed')],
+  ['categories', passageOf(
+    '# The sky\nThe [sky|s:claim] is [blue|:evidence], the {sky}\nis ~~blue~~.',
+    'piece',
+    ['claim', 'evidence', 'other'],
+  )],
+  ['cuts', passageOf(
+    '“One,” she said. § [Two two|b:x] § two\ntwo § …\n\n- Three § [three|:y] § four',
+    'between-cuts',
+    ['x', 'y'],
+  )],
+  ['blocks', passageOf(
+    '# Talk\n[**Ada:**\nWhy? Why?|ada]\n\nBen: Why?\n> Why?\n>\n> Why not?',
+    'block',
+  )],
+  ['bracketed', passageOf(
+    'I [went] [home|h] to the ~~right~~ {right home}, home\n[I went].',
+    'bracketed',
+  )],
   ['learner text', plain(LEARNER_TEXT, { pick: 'piece', categories: [] })],
   ['learner text by line', plain(LEARNER_TEXT, { pick: 'between-cuts', categories: ['a', 'b'] })],
   ['nothing', plain(' \n\n ', { pick: 'piece', categories: ['a'] })],

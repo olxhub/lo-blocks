@@ -103,14 +103,20 @@ describe('normalize, one issue each', () => {
   const spans = (list: string[]) => list.map(span => ({ span }));
 
   it('junk shape: only records with a string span count', () => {
-    expect(normalize(p, [{ span: 'big' }, { span: 1 }, null, 3, [], 'dog', { span: 'asleep', more: 1 }])).toEqual(spans(['big', 'asleep']));
+    const records = [{ span: 'big' }, { span: 1 }, null, 3, [], 'dog', { span: 'asleep', more: 1 }];
+    expect(normalize(p, records)).toEqual(spans(['big', 'asleep']));
     expect(normalize(p, { span: 'big' })).toEqual([]);
     // Word positions, as the old block stored.
     expect(normalize(p, [0, 4, 5])).toEqual([]);
   });
 
   it('unknown category: the record is dropped; without categories, any is ignored', () => {
-    const records = [{ span: 'x a', category: 'claim' }, { span: 'd', category: 'Claim' }, { span: 'd' }, { span: 'd', category: 1 }];
+    const records = [
+      { span: 'x a', category: 'claim' },
+      { span: 'd', category: 'Claim' },
+      { span: 'd' },
+      { span: 'd', category: 1 },
+    ];
     expect(normalize(cut, records)).toEqual([{ span: 'x a', category: 'claim' }]);
     expect(normalize(p, [{ span: 'big', category: 'claim' }, { span: 'dog', category: 1 }])).toEqual(spans(['big dog']));
   });
@@ -135,7 +141,8 @@ describe('normalize, one issue each', () => {
   });
 
   it('grouping: neighbouring pieces are one record, but not other choices, lines or blocks', () => {
-    expect(normalize(p, spans(['The', 'big', 'dog', 'asleep', 'The.1', 'dog.1']))).toEqual(spans(['The asleep', 'The.1 dog.1']));
+    expect(normalize(p, spans(['The', 'big', 'dog', 'asleep', 'The.1', 'dog.1'])))
+      .toEqual(spans(['The asleep', 'The.1 dog.1']));
     expect(normalize(passageOf('a b\nc d'), spans(['a d']))).toEqual(spans(['a b', 'c d']));
     expect(normalize(passageOf('one\n\ntwo'), spans(['one', 'two']))).toHaveLength(2);
     expect(normalize(passageOf('[one] [two]', 'bracketed'), spans(['one', 'two']))).toHaveLength(2);
@@ -144,8 +151,14 @@ describe('normalize, one issue each', () => {
 
   it('ordering: by position, then by declared category, in canonical addresses', () => {
     expect(normalize(cut, [
-      { span: 'd', category: 'claim' }, { span: 'b c', category: 'evidence' }, { span: '#bc', category: 'claim' },
-    ])).toEqual([{ span: '#bc', category: 'claim' }, { span: '#bc', category: 'evidence' }, { span: 'd', category: 'claim' }]);
+      { span: 'd', category: 'claim' },
+      { span: 'b c', category: 'evidence' },
+      { span: '#bc', category: 'claim' },
+    ])).toEqual([
+      { span: '#bc', category: 'claim' },
+      { span: '#bc', category: 'evidence' },
+      { span: 'd', category: 'claim' },
+    ]);
   });
 });
 
