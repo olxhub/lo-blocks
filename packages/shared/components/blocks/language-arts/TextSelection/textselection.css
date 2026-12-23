@@ -3,6 +3,11 @@
  * Typography comes from .rendered-markdown. Selection and answer are shown by
  * underlines as well as background, so neither depends on colour. */
 
+/* Tells the prompt from the passage. */
+.lo-text-selection__passage {
+  margin-block-start: var(--lo-space-md);
+}
+
 .lo-text-selection__passage :is(h4, h5, h6) {
   font-family: var(--lo-font-heading);
   font-weight: 600;
