@@ -84,9 +84,10 @@ export default function TextSelectionInput(props: RuntimeProps) {
     // The platform logs every write, changed or not. encode() is canonical, so
     // equal answers are equal as JSON.
     if (JSON.stringify(next) === JSON.stringify(selections)) return;
-    // First which text the answer is on (TextSelectionInput.ts, invariant 6).
-    if (target) updateField(props, fields.targetTextFingerprint, fingerprintOf(targetText));
     setSelections(next);
+    // Then which text the answer is on (TextSelectionInput.ts, invariant 6).
+    // In this order the state between the two writes reads as no selections.
+    if (target) updateField(props, fields.targetTextFingerprint, fingerprintOf(targetText));
   };
 
   // A press toggles: it clears a choice that is selected in any category, and

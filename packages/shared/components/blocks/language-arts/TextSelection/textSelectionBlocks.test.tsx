@@ -121,8 +121,8 @@ describe('target=', () => {
     await waitFor(() => expect(container.textContent).toContain('✅'));
     expect(stored()).toEqual([{ span: 'Because' }]);
     expect(fingerprint()).toBe(fingerprintOf(FIRST));
-    // The fingerprint first: the answer is never stored without its text.
-    expect(writes().map(([field]) => field)).toEqual(['targetTextFingerprint', 'selections']);
+    // The answer first: beside an older fingerprint it reads as empty.
+    expect(writes().map(([field]) => field)).toEqual(['selections', 'targetTextFingerprint']);
   });
 
   it('reads an answer as empty once its text changes, and as it was when the text is back', async () => {
@@ -165,7 +165,7 @@ describe('target=', () => {
     expect(stored()).toEqual([{ span: 'I so' }]);
     expect(fingerprint()).toBe(fingerprintOf(EDITED));
     expect(writes().slice(2)).toEqual([
-      ['targetTextFingerprint', fingerprintOf(EDITED)], ['selections', [{ span: 'I so' }]],
+      ['selections', [{ span: 'I so' }]], ['targetTextFingerprint', fingerprintOf(EDITED)],
     ]);
   });
 

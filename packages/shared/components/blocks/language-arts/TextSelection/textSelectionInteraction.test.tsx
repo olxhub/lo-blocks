@@ -340,7 +340,7 @@ describe('a gesture ends with what it started on', () => {
   });
 
   it('but not when equal content is built again', async () => {
-    // More target passages than authoring.ts keeps.
+    // Many other target passages are built during the gesture; equal text is the same passage.
     const others = Array.from({ length: 25 }, (_, i) => `other${i}`);
     const { container, choice, stored, writes, writeElsewhere } = await mount(
       `<Vertical id="equal_all">${essay('equal')}${others.map(essay).join('')}</Vertical>`, 'equal');
@@ -356,8 +356,8 @@ describe('a gesture ends with what it started on', () => {
     expect(stored()).toEqual([{ span: 'One two' }]);
     expect(writes()).toEqual([
       ['gestureAnchor', 'One'],
-      ['targetTextFingerprint', fingerprintOf('One two.')],
       ['selections', [{ span: 'One two' }]],
+      ['targetTextFingerprint', fingerprintOf('One two.')],
       ['gestureAnchor', null],
     ]);
   });
