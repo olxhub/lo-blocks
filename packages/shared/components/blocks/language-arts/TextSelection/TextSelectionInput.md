@@ -29,8 +29,8 @@ Dialogue is more than taking turns. § Each person has to be willing to change t
     selected
 - `piece`: the smallest thing that can be selected. Only `word` for now.
 - `categories`: names, separated by commas, that the learner can assign to a
-  selection. The first is active at the start. *For now, there is no way to
-  switch to another.*
+  selection. The first is active at the start. A piece of text has one category
+  at a time: selecting it in another replaces the first.
 - `src`: a file with the source, in place of inline text
 - `target`: ID of another block, such as a TextArea, whose text is the passage.
   It has no prompt and no answer key, and nothing in it is markup.
@@ -56,13 +56,26 @@ refer to a different occurrence of the same word. Give an ID to text that has to
 keep its answers: `[went|verb]` can be reworded freely. This protects a selection
 of exactly that text.
 
-## Keyboard
+## Selecting
 
-The passage is one tab stop. Arrow keys, Home and End move; Space and Enter
-select or deselect.
+- **Mouse or pen**: click to select or deselect. Drag to do so for a range: it is
+  selected if it began on unselected text, and otherwise deselected.
+- **Touch**: tap. Dragging scrolls the page.
+- **Keyboard and screen reader**: each choice is a checkbox, named by its text.
+  Tab moves and Space toggles. A link before the passage skips it. In a long
+  passage with `pick="piece"`, every word is a tab stop, so prefer larger choices
+  where the task allows.
+- **Categories**: choose one above the passage, then select. "Your selections",
+  below it, lists what is selected, to change its category or remove it.
+
+*Read* shows the passage as plain text, for reading or copying, with the
+selections marked. A read-only passage, and one with its answer shown, looks the
+same.
+
+This has not been tested with screen readers yet.
 
 ## Not supported yet
 
-Dragging, switching category, selecting a range with Shift, automatic sentence
+Dragging by touch, selecting a range from the keyboard, automatic sentence
 detection, pieces smaller than a word, punctuation as an answer, and tables or
 code in a passage.
