@@ -3,10 +3,12 @@
 // Grades a TextSelectionInput (child or target=) against the answer key
 // authored in its passage. Scoring is in grading.ts.
 
+import i18n from 'i18next';
 import { z } from 'zod';
 import * as blocks from '@/lib/blocks';
 import * as parsers from '@/lib/content/parsers';
 import { correctness } from '@/lib/grading/correctness';
+import { initBlockI18n } from '@/lib/i18n/blockI18n';
 import type { RawGraderResult } from '@/lib/grading/model';
 import * as state from '@/lib/state';
 import type { RuntimeProps } from '@/lib/types';
@@ -17,13 +19,14 @@ import type { Activity } from './types';
 
 export const fields = state.fields(state.graderFields());
 
+/** `t` translates the keys of this block's i18n files. */
 export function gradeSelections(
-  activity: Activity, selections: unknown, scoring: Scoring, penalty: number,
+  activity: Activity, selections: unknown, scoring: Scoring, penalty: number, t: Parameters<typeof feedbackFor>[2],
 ): RawGraderResult {
   const stats = computeStats(activity.passage, decode(activity.passage, selections));
   if (stats.selected === 0) return { correct: correctness.unsubmitted, message: '' };
 
-  const message = feedbackFor(activity, stats);
+  const message = feedbackFor(activity, stats, t);
   const fraction = scoreOf(stats, scoring, penalty);
   // HACK: nothing is required, so there is nothing to grade, and the
   // correctness enum has no value for that. `submitted` would lock the input
@@ -45,10 +48,13 @@ export function gradeSelections(
 function gradeFromInput(props: RuntimeProps, { input, inputApi }): RawGraderResult {
   const { scoring = 'rightMinusWrong', penalty = 1 } = props;
   if (!inputApi.getActivity) {
-    // TODO(later): translate the graders' messages.
+    // TODO(later): translate this, and the messages of TextSelectionCountGrader.
     return { correct: correctness.invalid, message: 'TextSelectionGrader can only grade a TextSelectionInput.' };
   }
-  return gradeSelections(inputApi.getActivity(), input, scoring, penalty);
+  initBlockI18n();
+  // A message is in the language in which it was graded.
+  const t = i18n.getFixedT(props.runtime.locale.code, 'blocks/TextSelectionGrader');
+  return gradeSelections(inputApi.getActivity(), input, scoring, penalty, (key, counts) => t(key, { ...counts }));
 }
 
 const TextSelectionGrader = blocks.core({

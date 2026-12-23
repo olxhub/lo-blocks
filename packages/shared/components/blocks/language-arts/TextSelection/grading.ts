@@ -92,9 +92,14 @@ function holds(condition: Condition, { required, found, errors }: Stats): boolea
   return COMPARE[condition.operator](condition.variable === 'found' ? found : errors, condition.value);
 }
 
-/** The feedback of the first rule that holds, then that of each ID touched, joined by spaces. */
-export function feedbackFor({ rules, feedback }: Activity, stats: Stats): string {
+/**
+ * The feedback of the first rule that holds, then that of each ID touched,
+ * joined by spaces. If no rule holds and something is required, a summary of
+ * progress stands in for it: `t` translates its i18n key.
+ */
+export function feedbackFor({ rules, feedback }: Activity, stats: Stats, t: (key: string, counts: Stats) => string): string {
   const rule = rules.find(({ conditions }) => conditions.every(condition => holds(condition, stats)));
+  const progress = stats.required === 0 ? '' : t(stats.errors > 0 ? 'foundOfRequiredWithErrors' : 'foundOfRequired', stats);
   const touched = feedback.filter(({ ids }) => ids.some(id => stats.touchedIds.includes(id)));
-  return [rule?.feedback, ...touched.map(entry => entry.text)].filter(Boolean).join(' ');
+  return [rule ? rule.feedback : progress, ...touched.map(entry => entry.text)].filter(Boolean).join(' ');
 }

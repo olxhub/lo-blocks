@@ -1,13 +1,16 @@
 // packages/shared/components/blocks/language-arts/TextSelection/grading.test.ts
 import { describe, expect, it } from 'vitest';
-import { computeStats, correctMarks, feedbackFor, scoreOf, SCORING } from './grading';
+import { computeStats, correctMarks, scoreOf, SCORING, type Stats } from './grading';
 import { decode, isSelected, selectedRanges, setRange, type Marks } from './marks';
 import { activityFrom, passageOf, PASSAGES, randomizer } from './testPassages';
 import { gradeCount } from './TextSelectionCountGrader';
 import TextSelectionGrader, { gradeSelections } from './TextSelectionGrader';
-import type { Passage } from './types';
+import type { Activity, Passage } from './types';
 
 const NONE: Marks = new Set();
+/** In place of a translation: the key and its counts. */
+const t = (key: string, { found, required, errors }: Stats) => `${key} ${found}/${required}/${errors}`;
+const grade = (activity: Activity, selections: unknown) => gradeSelections(activity, selections, 'rightMinusWrong', 1, t);
 /** Records for the given words, each at its first occurrence. */
 const words = (list: string) => list.split(' ').filter(Boolean).map(span => ({ span }));
 
@@ -56,12 +59,12 @@ describe('statistics, score and feedback', () => {
     ['old dog barn cat', 2, 1, 'partiallyCorrect', 0.5, 'Look again. A noun phrase. Not the cat.'],
   ])('%s', (list, found, errors, correct, points, message) => {
     expect(computeStats(activity.passage, decode(activity.passage, words(list)))).toMatchObject({ required: 2, found, errors });
-    expect(gradeSelections(activity, words(list), 'rightMinusWrong', 1)).toEqual({ correct, score: points, message });
+    expect(grade(activity, words(list))).toEqual({ correct, score: points, message });
   });
 
   it('is unsubmitted when nothing is selected, or only what is not in the passage', () => {
     for (const stored of [undefined, [], words('zebra'), [1, 2]]) {
-      expect(gradeSelections(activity, stored, 'rightMinusWrong', 1)).toEqual({ correct: 'unsubmitted', message: '' });
+      expect(grade(activity, stored)).toEqual({ correct: 'unsubmitted', message: '' });
     }
   });
 
@@ -75,13 +78,13 @@ describe('statistics, score and feedback', () => {
 it('does not grade a passage without required runs, but still gives feedback', () => {
   const activity = activityFrom('Pick any word.\n---\nfound=0: Noted.');
   expect(scoreOf(computeStats(activity.passage, NONE), 'rightMinusWrong', 1)).toBeNull();
-  expect(gradeSelections(activity, words('any'), 'rightMinusWrong', 1)).toEqual({ correct: 'unsubmitted', message: 'Noted.' });
+  expect(grade(activity, words('any'))).toEqual({ correct: 'unsubmitted', message: 'Noted.' });
 });
 
 it('does not grade continuity', () => {
   const activity = activityFrom('{The patient} [tutor] {beside her} waited.');
   for (const list of ['tutor', 'The tutor her', 'The patient tutor beside her']) {
-    expect(gradeSelections(activity, words(list), 'rightMinusWrong', 1)).toMatchObject({ correct: 'correct', score: 1 });
+    expect(grade(activity, words(list))).toMatchObject({ correct: 'correct', score: 1 });
   }
 });
 
@@ -153,7 +156,32 @@ describe('scoring', () => {
 
 it('feedback uses the first rule that holds', () => {
   const activity = activityFrom('[a] [b]\n---\nfound>=1, errors<=0: Some.\nall: All.\n---\n');
-  expect(feedbackFor(activity, computeStats(activity.passage, decode(activity.passage, words('a b'))))).toBe('Some.');
+  expect(grade(activity, words('a b')).message).toBe('Some.');
+});
+
+describe('the progress summary', () => {
+  it('stands in where no rule holds, and counts errors only if there are any', () => {
+    const activity = activityFrom('[a] [b] x y\n---\nall: All.');
+    expect(grade(activity, words('a')).message).toBe('foundOfRequired 1/2/0');
+    expect(grade(activity, words('a x y')).message).toBe('foundOfRequiredWithErrors 1/2/2');
+    expect(grade(activity, words('a b')).message).toBe('All.');
+  });
+
+  it('yields to a rule that holds, even one without feedback, and comes before feedback by ID', () => {
+    const activity = activityFrom('[a|first] [b] x\n---\nerrors>0:\n---\nfirst: An a.');
+    expect(grade(activity, words('a')).message).toBe('foundOfRequired 1/2/0 An a.');
+    expect(grade(activity, words('a x')).message).toBe('An a.');
+  });
+
+  it('is absent where nothing is required', () => {
+    expect(grade(activityFrom('Pick any word.'), words('any')).message).toBe('');
+  });
+
+  it.each(['ar', 'en', 'es', 'pl', 'zh'])('has both lines in %s', async locale => {
+    const strings = (await import(`./i18n/${locale}.json`)).default;
+    expect(strings.foundOfRequired).toMatch(/\{\{found\}\}.*\{\{required\}\}/);
+    expect(strings.foundOfRequiredWithErrors).toMatch(/\{\{found\}\}.*\{\{required\}\}.*\{\{errors\}\}/);
+  });
 });
 
 describe('count grader', () => {

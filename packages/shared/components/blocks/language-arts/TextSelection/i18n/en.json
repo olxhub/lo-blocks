@@ -1,6 +1,8 @@
 {
   "categoryOfText": "Category of “{{text}}”",
   "correctAnswer": "Correct answer:",
+  "foundOfRequired": "{{found}} of {{required}} found",
+  "foundOfRequiredWithErrors": "{{found}} of {{required}} found, {{errors}} incorrect",
   "mark": "Mark",
   "markAs": "Mark as",
   "nothingSelected": "Nothing selected yet.",

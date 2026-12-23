@@ -187,6 +187,14 @@ describe('graders', () => {
     expect(container.textContent).toContain('✅');
   });
 
+  it('TextSelectionGrader sums up progress where no rule holds', async () => {
+    const { container, box } = await mount(graded('summed', 'TextSelectionGrader', '[One] [two] three.'), 'summed_input');
+    fireEvent.click(box('One'));
+    await waitFor(() => expect(container.textContent).toContain('1 of 2 found'));
+    fireEvent.click(box('three'));
+    await waitFor(() => expect(container.textContent).toContain('1 of 2 found, 1 incorrect'));
+  });
+
   it('TextSelectionCountGrader calls a wrong number invalid', async () => {
     const { container, box } = await mount(graded('counted', 'TextSelectionCountGrader min="2" max="2"', 'One two three.'), 'counted_input');
     fireEvent.click(box('One'));

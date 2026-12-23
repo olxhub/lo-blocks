@@ -1,6 +1,8 @@
 {
   "categoryOfText": "“{{text}}”的类别",
   "correctAnswer": "正确答案：",
+  "foundOfRequired": "已找到：{{found}}/{{required}}",
+  "foundOfRequiredWithErrors": "已找到：{{found}}/{{required}}，错误：{{errors}}",
   "mark": "标记",
   "markAs": "标记为",
   "nothingSelected": "尚未选择任何内容。",

@@ -1,6 +1,8 @@
 {
   "categoryOfText": "فئة «{{text}}»",
   "correctAnswer": "الإجابة الصحيحة:",
+  "foundOfRequired": "الصحيح: {{found}} من {{required}}",
+  "foundOfRequiredWithErrors": "الصحيح: {{found}} من {{required}}، الخطأ: {{errors}}",
   "mark": "تحديد",
   "markAs": "تحديد كـ",
   "nothingSelected": "لم يتم تحديد أي شيء بعد.",

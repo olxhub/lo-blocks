@@ -60,7 +60,8 @@ after it opens the link; in *Read*, the link itself does. Only web, mail and rel
 
 ### Scoring rules
 
-`condition: feedback`, one per line. The first that holds is shown.
+`condition: feedback`, one per line. The first that holds is shown. If none
+holds, the learner sees a count instead: "1 of 2 found, 1 incorrect".
 
 - `all`: everything required, and no errors
 - `found`, `errors`: compared with `>`, `<`, `>=`, `<=` or `=`. Combine with

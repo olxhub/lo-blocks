@@ -1,6 +1,8 @@
 {
   "categoryOfText": "Kategoria: „{{text}}”",
   "correctAnswer": "Poprawna odpowiedź:",
+  "foundOfRequired": "Znaleziono: {{found}} z {{required}}",
+  "foundOfRequiredWithErrors": "Znaleziono: {{found}} z {{required}}, błędnie zaznaczono: {{errors}}",
   "mark": "Zaznaczanie",
   "markAs": "Zaznacz jako",
   "nothingSelected": "Nic jeszcze nie zaznaczono.",
