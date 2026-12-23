@@ -5,12 +5,14 @@
 //
 //   source -> tree -> display text -> tokens -> units
 //                                            -> segments (the answer key)
+//
+// The first step is textSelection.pegjs, which defines the source format. The
+// rest is here because it depends on words and units, not on syntax.
 
-import { parsePassage } from './passage';
-import { parseScoring, parseTargetedFeedback, splitSections } from './sections';
+import * as grammar from './_textSelectionParser';
 import { wordTokenizer } from './tokenizer';
 import type {
-  Block, ContainerNode, Diagnostic, InlineNode, LeafNode, Report, Segment, SelectionUnit, Span,
+  Block, ContainerNode, Diagnostic, InlineNode, LeafNode, ParsedSource, Report, Segment, SelectionUnit, Span,
   TextSelectionModel, Token, Unit,
 } from './types';
 
@@ -21,26 +23,24 @@ export interface ParseResult {
 }
 
 export function parseTextSelection(source: string, { unit = 'word' }: { unit?: SelectionUnit } = {}): ParseResult {
-  const diagnostics: Diagnostic[] = [];
+  const { prompt, passage, scoring, targetedFeedback, diagnostics } =
+    grammar.parse(source, { recover: true }) as ParsedSource;
   const report: Report = (severity, code, message, at) => diagnostics.push({ severity, code, message, source: at });
 
-  const sections = splitSections(source, report);
-  const passage = sections.passage ?? { start: source.length, end: source.length };
-  const blocks = parsePassage(source, passage, report);
+  const blocks = passage?.blocks ?? [];
   const text = project(blocks);
   const ranges = wordTokenizer.tokenize(text, blocks);
-  if (sections.passage && !ranges.length) {
-    report('error', 'empty-passage', 'The passage has nothing to select.', passage);
+  if (passage && !ranges.length) {
+    report('error', 'empty-passage', 'The passage has nothing to select.', passage.source);
   }
   const { tokens, units } = buildUnits(blocks, text, ranges, unit, report);
   const segments = resolveSegments(blocks, tokens, units, report);
-  const scoring = parseScoring(source, sections.scoring, report);
-  const targetedFeedback = parseTargetedFeedback(source, sections.feedback, new Set(segments.map(s => s.label)), report);
+  checkFeedback({ scoring, targetedFeedback, segments }, report);
 
   if (diagnostics.some(d => d.severity === 'error')) return { model: null, diagnostics };
   return {
     model: {
-      prompt: source.slice(sections.prompt!.start, sections.prompt!.end).trim(),
+      prompt,
       blocks,
       text,
       tokenizer: { name: wordTokenizer.name, version: wordTokenizer.version },
@@ -238,4 +238,22 @@ function resolveSegments(blocks: Block[], tokens: Token[], units: Unit[], report
     }
   }
   return segments;
+}
+
+// --- Scoring rules and targeted feedback ---
+
+function checkFeedback(
+  { scoring, targetedFeedback, segments }: Pick<TextSelectionModel, 'scoring' | 'targetedFeedback' | 'segments'>,
+  report: Report,
+) {
+  const fallback = scoring.findIndex(rule => !rule.conditions.length);
+  for (const { source } of fallback < 0 ? [] : scoring.slice(fallback + 1)) {
+    report('warning', 'unreachable-rule', 'This rule is never used: an earlier rule has no condition, so it always matches.', source);
+  }
+  const known = new Set(segments.map(s => s.label));
+  for (const { labels, source } of targetedFeedback) {
+    for (const name of labels.filter(label => !known.has(label))) {
+      report('error', 'unknown-label', `No segment in the passage is labelled "${name}", so this feedback would never appear.`, source);
+    }
+  }
 }

@@ -88,6 +88,16 @@ export interface TargetedFeedback {
   source: Span;
 }
 
+/** What textSelection.pegjs returns. Nodes have no `display` until project(). */
+export interface ParsedSource {
+  prompt: string;
+  /** Null if there is none, which is also a diagnostic. */
+  passage: { blocks: Block[]; source: Span } | null;
+  scoring: ScoringRule[];
+  targetedFeedback: TargetedFeedback[];
+  diagnostics: Diagnostic[];
+}
+
 // --- Model ---
 
 export type SelectionUnit = 'word' | 'sentence' | 'paragraph';

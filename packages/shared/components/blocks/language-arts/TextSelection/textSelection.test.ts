@@ -1,5 +1,6 @@
 // packages/shared/components/blocks/language-arts/TextSelection/textSelection.test.ts
 import { describe, expect, it } from 'vitest';
+import { getParserForExtension, pegTemplates } from '@/generated/parserRegistry';
 import { parseTextSelection } from './model';
 import { canonicalizeSelection, selectedSegments, selectionToSpans, unitTokens } from './selection';
 import type { Block, InlineNode, SelectionUnit, TextSelectionModel } from './types';
@@ -279,5 +280,28 @@ describe('sections, scoring rules and targeted feedback', () => {
     expect(codes('p\n---\nx\n---\nfond>1: x')).toEqual([['error', 'bad-condition']]);
     expect(codes('p\n---\nx\n---\n: x\nall: y')).toEqual([['warning', 'unreachable-rule']]);
     expect(codes('p\n---\n[x|a]\n---\n---\nb: y')).toEqual([['error', 'unknown-label']]);
+  });
+});
+
+describe('grammar as a registered format', () => {
+  const { parse: parseFormat } = getParserForExtension('textSelectionpeg')!;
+
+  it('has a template without mistakes', () => {
+    expect(parseTextSelection(pegTemplates.textSelectionpeg!).diagnostics).toEqual([]);
+  });
+
+  it('throws the first error, with its location, for the editor and preview', () => {
+    expect(() => parseFormat('P\n---\na *b\nthe [dog\n\ncat}')).toThrow(expect.objectContaining({
+      message: expect.stringContaining('"[" has no matching "]"'),
+      location: expect.objectContaining({
+        start: { offset: 15, line: 4, column: 5 },
+        end: { offset: 16, line: 4, column: 6 },
+      }),
+    }));
+    expect(() => parseFormat('P\n---\na *b')).not.toThrow();
+  });
+
+  it('keeps diagnostic positions when stray delimiters join the text around them', () => {
+    expect(problems('a *dog [ran')).toEqual([['error', 'unclosed-bracket', '['], ['warning', 'unclosed-emphasis', '*']]);
   });
 });
