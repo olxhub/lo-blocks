@@ -40,15 +40,18 @@ interface SelectionListProps {
 export function SelectionList({ items, categories, t, onChange }: SelectionListProps) {
   const heading = useId();
   const group = useRef<HTMLDivElement>(null);
-  // Index of the first choice of the row whose category was just changed. Its row may have merged with
-  // the one before, and its control, which had the focus, gone.
-  const changed = useRef<number | null>(null);
+  // The choice whose row should have the focus once a change of category is
+  // rendered: rows may merge then, and the control that had the focus goes.
+  const focusOn = useRef<number | null>(null);
+  // By value, as `items` is a new array at every render, also before the change arrives.
+  const rows = JSON.stringify(items.map(({ from, to, category }) => [from, to, category]));
   useEffect(() => {
-    if (changed.current === null) return;
-    const row = items.findIndex(({ from, to }) => from <= changed.current! && changed.current! <= to);
+    const choiceIndex = focusOn.current;
+    if (choiceIndex === null) return;
+    focusOn.current = null;
+    const row = (JSON.parse(rows) as [number, number, string][]).findIndex(([from, to]) => from <= choiceIndex && choiceIndex <= to);
     group.current!.querySelectorAll('select')[row]?.focus();
-    changed.current = null;
-  }, [items]);
+  }, [rows]);
   return (
     <div ref={group} role="group" aria-labelledby={heading} tabIndex={-1} className="lo-text-selection__selections">
       <div id={heading}>{t('yourSelections')}</div>
@@ -60,7 +63,7 @@ export function SelectionList({ items, categories, t, onChange }: SelectionListP
               <span dir="auto">{text}</span>
               <select
                 value={category}
-                onChange={event => { changed.current = from; onChange(from, to, event.target.value); }}
+                onChange={event => { focusOn.current = from; onChange(from, to, event.target.value); }}
                 aria-label={t('categoryOfText', { text })}
               >
                 {categories.map(name => <option key={name}>{name}</option>)}

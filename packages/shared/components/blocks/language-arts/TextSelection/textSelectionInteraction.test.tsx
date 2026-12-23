@@ -3,11 +3,12 @@
 //
 // Selecting: which events each action writes, in which order.
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
-import { act, cleanup, fireEvent, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, waitFor, within } from '@testing-library/react';
 import { BLOCK_REGISTRY } from '@/components/blockRegistry';
 import { preloadBlockComponents } from '@/lib/blocks/loader/componentLoader';
 import { correctness } from '@/lib/grading/correctness';
 import { ChoiceControl } from './_ChoiceControl';
+import { SelectionList } from './_Controls';
 import { clickWithMouse, installPointer, mount, inputOlx, pointer } from './testMount';
 
 beforeAll(async () => {
@@ -274,7 +275,7 @@ describe('a gesture ends with what it started on', () => {
     pointer.move(choice('two'));
     await settle();
     pointer.up();
-    await settle();
+    await waitFor(() => expect(writes().at(-1)).toEqual(['gestureAnchor', null]));
     expect(stored()).toEqual([{ span: 'One two' }]);
     expect(writes()).toEqual([['gestureAnchor', 'One'], ['selections', [{ span: 'One two' }]], ['gestureAnchor', null]]);
   });
@@ -449,6 +450,28 @@ describe('categories', () => {
     fireEvent.change(control('One two'), { target: { value: 'evidence' } });
     await nextTask();
     expect(document.activeElement).toBe(control('One two'));
+  });
+
+  it('keep the focus also if something else renders before the change arrives', () => {
+    const list = (rows: [number, number, string, string][]) => (
+      <SelectionList
+        items={rows.map(([from, to, text, category]) => ({ from, to, start: from, end: to, text, category }))}
+        categories={['claim', 'evidence']}
+        t={(key, values) => `${key} ${values?.text}`}
+        onChange={() => {}}
+      />
+    );
+    const before = () => list([[0, 0, 'One', 'claim'], [1, 1, 'two', 'evidence']]);
+    const { getByRole, getAllByRole, rerender } = render(before());
+    getAllByRole('combobox')[1].focus();
+    fireEvent.change(getAllByRole('combobox')[1], { target: { value: 'claim' } });
+    rerender(before());
+    rerender(list([[0, 1, 'One two', 'claim']]));
+    expect(document.activeElement).toBe(getByRole('combobox'));
+    // Only once: a later change leaves the focus where it is.
+    getByRole('button').focus();
+    rerender(before());
+    expect(document.activeElement).not.toBe(getAllByRole('combobox')[0]);
   });
 
   it('falls back to the first when the stored one is not declared', async () => {
