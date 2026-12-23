@@ -60,7 +60,7 @@ of exactly that text.
 
 - **Mouse or pen**: click to select or deselect. Drag to do so for a range: it is
   selected if it began on unselected text, and otherwise deselected.
-- **Touch**: tap. Dragging scrolls the page.
+- **Touch**, also with a pen: tap. Dragging scrolls the page.
 - **Keyboard and screen reader**: each choice is a checkbox, named by its text.
   Tab moves and Space toggles. A link before the passage skips it. In a long
   passage with `pick="piece"`, every word is a tab stop, so prefer larger choices

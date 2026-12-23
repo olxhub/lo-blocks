@@ -39,17 +39,18 @@ export async function mount(olx: string, inputId: string) {
     /** [field, value] of each write to the input's fields, in order. */
     writes: () => events.filter(e => e.id === key && e.field).map(e => [e.field, e[e.field]]),
     /** As if from another tab. */
-    writeElsewhere: (field: string, value: unknown) => {
+    writeElsewhere: (field: string, value: unknown, id = inputId) => {
       const name = field.replace(/[A-Z]/g, letter => `_${letter}`).toUpperCase();
       lo_event.logEvent(`UPDATE_${name}`, {
-        scope: 'component', id: key, field, [field]: value, ts: Date.now() + 1, actor: 'elsewhere',
+        scope: 'component', id: `${TEST_NS}/${id}`, field, [field]: value, ts: Date.now() + 1, actor: 'elsewhere',
       });
     },
   };
 }
 
-// jsdom has neither layout nor pointer capture, nor what a PointerEvent adds to a MouseEvent.
-let under: Element | null = null;
+// jsdom has no layout, nor what a PointerEvent adds to a MouseEvent.
+let pressed: Element | null = null;
+let under: Element = document.body;
 export function installPointer() {
   window.PointerEvent = class extends MouseEvent {
     constructor(type: string, { pointerId, pointerType, isPrimary, ...init }: PointerEventInit = {}) {
@@ -58,25 +59,36 @@ export function installPointer() {
     }
   } as typeof PointerEvent;
   document.elementFromPoint = () => under;
-  Element.prototype.setPointerCapture = () => {};
 }
 
-const MOUSE = { pointerId: 1, pointerType: 'mouse', isPrimary: true, button: 0 };
+const MOUSE = { pointerId: 1, pointerType: 'mouse', isPrimary: true, button: 0, buttons: 1 };
 
 export const pointer = {
-  down: (element: Element, options = {}) => fireEvent.pointerDown(element, { ...MOUSE, ...options }),
-  /** While captured, the passage is the target, and the position says where. */
-  move: (element: Element, over: Element | null) => {
-    under = over;
-    fireEvent.pointerMove(element.closest('[role="group"]')!, MOUSE);
+  down: (element: Element, options = {}) => {
+    under = element;
+    const init = { ...MOUSE, ...options };
+    pressed = init.button === 0 ? element : null;
+    fireEvent.pointerDown(element, init);
   },
-  up: (element: Element) => fireEvent.pointerUp(element.closest('[role="group"]')!, MOUSE),
-  cancel: (element: Element) => fireEvent.pointerCancel(element.closest('[role="group"]')!, MOUSE),
+  move: (over: Element, options = {}) => {
+    under = over;
+    fireEvent.pointerMove(over, { ...MOUSE, ...options });
+  },
+  cancel: () => {
+    pressed = null;
+    fireEvent.pointerCancel(under, MOUSE);
+  },
+  /** And the click that a browser then makes, on what is around both elements. */
+  up: () => {
+    fireEvent.pointerUp(under, { ...MOUSE, buttons: 0 });
+    let target: Element | null = pressed?.isConnected ? pressed : null;
+    while (target && !target.contains(under)) target = target.parentElement;
+    pressed = null;
+    if (target) fireEvent.click(target);
+  },
 };
 
-/** A click with the mouse: a gesture, and then what the browser makes of it. */
 export function clickWithMouse(element: Element) {
   pointer.down(element);
-  pointer.up(element);
-  fireEvent.click(element);
+  pointer.up();
 }

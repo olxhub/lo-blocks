@@ -4,8 +4,8 @@
 // checkbox inside ordinary headings, paragraphs and lists. Read: plain prose
 // with the selections shown; also used when read-only and with the answer.
 //
-// The change event of a checkbox is the path for touch, the keyboard and
-// assistive technology; useGesture.ts is the path for a mouse or pen.
+// The change event of a checkbox is the path for a click, a tap, the keyboard and
+// assistive technology; useGesture.ts is the path for a drag.
 //
 // Not yet tested with any screen reader.
 
@@ -74,7 +74,7 @@ export default function TextSelectionInput(props: RuntimeProps) {
   const { t } = useBlockTranslation(props);
   const id = useId();
 
-  const { marks, latestMarks, edit } = useMarks(props, passage);
+  const { marks, edit } = useMarks(props, passage);
   const [storedCategory, setActiveCategory] = useFieldState(props, fields.activeCategory, null);
   const active = categories.includes(storedCategory) ? storedCategory : categories[0] ?? '';
   const [mode, setMode] = useFieldState(props, fields.mode, 'mark');
@@ -85,8 +85,8 @@ export default function TextSelectionInput(props: RuntimeProps) {
   const canMark = !readOnly && !showAnswer;
   const marking = canMark && mode !== 'read';
 
-  const valueFor = (choice: number) => (isSelected(latestMarks(), choice) ? null : active);
-  const { preview, containerProps } = useGesture({
+  const valueFor = (choice: number) => (isSelected(marks, choice) ? null : active);
+  const { gesture: preview, containerProps } = useGesture({
     passage,
     enabled: marking,
     valueFor,
@@ -214,7 +214,8 @@ export default function TextSelectionInput(props: RuntimeProps) {
         className={`lo-text-selection__passage rendered-markdown${marking ? ' lo-text-selection__passage--marking' : ''}`}
       >
         {marking
-          ? <Passage passage={passage} spans={passage.choices} renderPart={renderChoice} />
+          // By text: a word that is replaced under the pointer must take the click with it.
+          ? <Passage key={text} passage={passage} spans={passage.choices} renderPart={renderChoice} />
           : <Passage passage={passage} spans={disjoint([...selections, ...answer])} renderPart={renderProse} />}
       </div>
       {marking && <div id={`${id}-end`} tabIndex={-1} />}

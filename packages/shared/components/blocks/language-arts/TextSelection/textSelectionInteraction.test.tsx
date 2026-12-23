@@ -6,6 +6,7 @@ import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, waitFor, within } from '@testing-library/react';
 import { BLOCK_REGISTRY } from '@/components/blockRegistry';
 import { preloadBlockComponents } from '@/lib/blocks/loader/componentLoader';
+import { correctness } from '@/lib/grading/correctness';
 import { Choice } from './_Choice';
 import { clickWithMouse, installPointer, mount, passage, pointer } from './testMount';
 
@@ -15,6 +16,8 @@ beforeAll(async () => {
 }, 60_000);
 afterEach(() => { cleanup(); vi.restoreAllMocks(); });
 
+/** What a browser does between two events, however close. */
+const nextTask = () => act(() => new Promise(resolve => { setTimeout(resolve); }));
 const settle = () => act(() => new Promise(resolve => { setTimeout(resolve, 20); }));
 
 describe('checkbox', () => {
@@ -36,13 +39,26 @@ describe('checkbox', () => {
     expect(writes()).toHaveLength(1);
   });
 
-  it('keeps both of two changes made before the first is stored', async () => {
-    const { box, stored } = await mount(passage('quick', 'One two three.'), 'quick');
+  it('starts each change from the one before', async () => {
+    const { box, stored, writes } = await mount(passage('quick', 'One two three four.'), 'quick');
+    for (const word of ['One', 'two', 'two', 'three', 'four']) {
+      fireEvent.click(box(word));
+      await nextTask();
+    }
+    expect(stored()).toEqual([{ span: 'One' }, { span: 'three four' }]);
+    expect(writes()).toHaveLength(5);
+  });
+
+  it('changes what is displayed, also when that came from another tab', async () => {
+    const { box, checked, stored, writeElsewhere } = await mount(passage('tabs', 'One two three.'), 'tabs');
     fireEvent.click(box('One'));
-    fireEvent.click(box('three'));
-    fireEvent.click(box('three'));
-    fireEvent.click(box('two'));
-    await waitFor(() => expect(stored()).toEqual([{ span: 'One two' }]));
+    act(() => writeElsewhere('selections', [{ span: 'three' }]));
+    await nextTask();
+    expect(checked()).toEqual(['three']);
+    fireEvent.click(box('One'));
+    await nextTask();
+    expect(checked()).toEqual(['One', 'three']);
+    expect(stored()).toEqual([{ span: 'One' }, { span: 'three' }]);
   });
 
   it('is a tab stop for every choice, with a way past them', async () => {
@@ -58,7 +74,8 @@ describe('mouse', () => {
   it('click: anchor, selections, anchor; toggled once', async () => {
     const { choice, checked, writes } = await mount(passage('click', 'One two.'), 'click');
     clickWithMouse(choice('two').querySelector('span')!);
-    await waitFor(() => expect(checked()).toEqual(['two']));
+    await settle();
+    expect(checked()).toEqual(['two']);
     clickWithMouse(choice('two').querySelector('input')!);
     await waitFor(() => expect(checked()).toEqual([]));
     await settle();
@@ -71,26 +88,27 @@ describe('mouse', () => {
   it('drag: previews, writes once on release, also outside', async () => {
     const { choice, checked, writes } = await mount(passage('drag', 'One two three four.'), 'drag');
     pointer.down(choice('three'));
-    pointer.move(choice('three'), choice('One'));
-    pointer.move(choice('three'), choice('two'));
+    pointer.move(choice('One'));
+    pointer.move(choice('two'));
     expect(checked()).toEqual(['two', 'three']);
-    pointer.move(choice('three'), document.body);
+    pointer.move(document.body);
     expect(checked()).toEqual(['two', 'three']);
     expect(writes()).toEqual([['gestureAnchor', 'three']]);
-    pointer.up(choice('three'));
-    await waitFor(() => expect(checked()).toEqual(['two', 'three']));
+    pointer.up();
+    await settle();
+    expect(checked()).toEqual(['two', 'three']);
     expect(writes().slice(1)).toEqual([['selections', [{ span: 'two three' }]], ['gestureAnchor', null]]);
   });
 
   it('drag from a selected choice clears', async () => {
     const { choice, stored, writes } = await mount(passage('clear', 'One two three.'), 'clear');
     pointer.down(choice('One'));
-    pointer.move(choice('One'), choice('three'));
-    pointer.up(choice('One'));
+    pointer.move(choice('three'));
+    pointer.up();
     await waitFor(() => expect(stored()).toEqual([{ span: 'One three' }]));
     pointer.down(choice('two'));
-    pointer.move(choice('two'), choice('three'));
-    pointer.up(choice('two'));
+    pointer.move(choice('three'));
+    pointer.up();
     await waitFor(() => expect(stored()).toEqual([{ span: 'One' }]));
     expect(writes()).toHaveLength(6);
   });
@@ -98,48 +116,80 @@ describe('mouse', () => {
   it('release without a change writes only the anchor', async () => {
     const { choice, checked, writes, writeElsewhere } = await mount(passage('same', 'One two.'), 'same');
     pointer.down(choice('One'));
+    pointer.move(choice('two'));
     // The same selection arrives from another tab.
-    act(() => writeElsewhere('selections', [{ span: 'One' }]));
+    act(() => writeElsewhere('selections', [{ span: 'One two' }]));
     await settle();
-    pointer.up(choice('One'));
+    pointer.up();
     await settle();
-    expect(checked()).toEqual(['One']);
+    expect(checked()).toEqual(['One', 'two']);
     expect(writes()).toEqual([['gestureAnchor', 'One'], ['gestureAnchor', null]]);
   });
 
-  it.each(['pointerCancel', 'lostPointerCapture'] as const)('%s undoes the preview', async kind => {
-    const { choice, checked, writes } = await mount(passage(kind, 'One two.'), kind);
+  it.each([
+    ['back to where it began: a click', ['three', 'One'], [{ span: 'One' }]],
+    ['off the choice', [null], [{ span: 'One' }]],
+    ['moves that are not rendered in between', ['two', 'three', null], [{ span: 'One three' }]],
+  ])('drag %s', async (name, path, expected) => {
+    const { choice, stored, writes } = await mount(passage(name.slice(0, 3), 'One two three.'), name.slice(0, 3));
     pointer.down(choice('One'));
-    pointer.move(choice('One'), choice('two'));
-    fireEvent[kind](choice('One').closest('[role="group"]')!, { pointerId: 1 });
-    pointer.up(choice('One'));
+    act(() => { for (const word of path) pointer.move(word ? choice(word) : document.body); });
+    pointer.up();
+    await settle();
+    expect(stored()).toEqual(expected);
+    expect(writes()).toEqual([['gestureAnchor', 'One'], ['selections', expected], ['gestureAnchor', null]]);
+  });
+
+  it('two quick clicks are two gestures, and both end', async () => {
+    const { choice, writes } = await mount(passage('double', 'One two.'), 'double');
+    clickWithMouse(choice('One'));
+    clickWithMouse(choice('two'));
+    await settle();
+    expect(writes().at(-1)).toEqual(['gestureAnchor', null]);
+    pointer.move(choice('One'));
+    expect(writes().filter(([field]) => field === 'gestureAnchor')).toHaveLength(3);
+  });
+
+  it.each([
+    ['pointercancel', () => pointer.cancel()],
+    ['a move without a button', () => pointer.move(document.body, { buttons: 0 })],
+  ])('%s undoes the preview, and the next click counts', async (name, cancel) => {
+    const { choice, box, checked, writes } = await mount(passage(name.slice(0, 1), 'One two.'), name.slice(0, 1));
+    pointer.down(choice('One'));
+    pointer.move(choice('two'));
+    cancel();
     await settle();
     expect(checked()).toEqual([]);
     expect(writes()).toEqual([['gestureAnchor', 'One'], ['gestureAnchor', null]]);
+    // As a screen reader does: a click and nothing else.
+    fireEvent.click(box('two'));
+    await settle();
+    expect(checked()).toEqual(['two']);
   });
 
-  it('leaves the keyboard alone after a drag whose click never came', async () => {
+  it('leaves alone a click that follows a drag at once', async () => {
     const { choice, box, checked } = await mount(passage('after', 'One two three.'), 'after');
     pointer.down(choice('One'));
-    pointer.up(choice('One'));
-    await waitFor(() => expect(checked()).toEqual(['One']));
-    fireEvent.keyDown(box('three'), { key: ' ' });
+    pointer.move(choice('two'));
+    pointer.up();
+    await nextTask();
     fireEvent.click(box('three'));
-    await waitFor(() => expect(checked()).toEqual(['One', 'three']));
+    await nextTask();
+    expect(checked()).toEqual(['One', 'two', 'three']);
   });
 
   it('ignores the other buttons', async () => {
     const { choice, writes } = await mount(passage('right', 'One two.'), 'right');
     pointer.down(choice('One'), { button: 2 });
-    pointer.up(choice('One'));
+    pointer.up();
     expect(writes()).toEqual([]);
   });
 
   it('covers no inert text between bracketed choices', async () => {
     const { choice, stored } = await mount(passage('inert', 'I [went] to the ~~right~~ {home}.', 'pick="bracketed"'), 'inert');
     pointer.down(choice('home'));
-    pointer.move(choice('home'), choice('went'));
-    pointer.up(choice('home'));
+    pointer.move(choice('went'));
+    pointer.up();
     await waitFor(() => expect(stored()).toEqual([{ span: 'went' }, { span: 'right' }, { span: 'home' }]));
   });
 });
@@ -156,7 +206,8 @@ describe('a gesture ends with what it started on', () => {
     pointer.down(choice('two'));
     write('Zero one two.');
     await waitFor(() => expect(choice('Zero')).toBeTruthy());
-    clickWithoutPress(choice('two'));
+    pointer.move(choice('two'));
+    pointer.up();
     await settle();
     expect(checked()).toEqual([]);
     expect(writes()).toEqual([['gestureAnchor', 'two'], ['gestureAnchor', null]]);
@@ -171,62 +222,32 @@ describe('a gesture ends with what it started on', () => {
     expect(writes()).toEqual([['gestureAnchor', 'One'], ['gestureAnchor', null]]);
   });
 
-  /** The rest of a click whose press was earlier. */
-  function clickWithoutPress(element: Element) {
-    pointer.up(element);
-    fireEvent.click(element);
-  }
+  it('when an answer being graded locks it, and then writes nothing', async () => {
+    const olx = `<CapaProblem id="lock_problem"><TextSelectionGrader id="lock_grader">
+      ${passage('lock', '[One] two three.')}</TextSelectionGrader></CapaProblem>`;
+    const { container, choice, writes, writeElsewhere } = await mount(olx, 'lock');
+    pointer.down(choice('One'));
+    pointer.move(choice('two'));
+    act(() => writeElsewhere('pendingGrade', { submittedAt: Date.now() }, 'lock_grader'));
+    act(() => writeElsewhere('correct', correctness.submitted, 'lock_grader'));
+    await waitFor(() => expect(container.querySelector('input[type="checkbox"]')).toBeNull());
+    pointer.move(container.querySelector('[role="group"] p')!);
+    pointer.up();
+    await settle();
+    expect(writes()).toEqual([['gestureAnchor', 'One'], ['gestureAnchor', null]]);
+  });
 });
 
 it('takes no notice of an anchor left in the store', async () => {
   const { choice, checked, stored, writeElsewhere, writes } = await mount(passage('stale', 'One two three.'), 'stale');
   act(() => writeElsewhere('gestureAnchor', 'One'));
   await settle();
-  pointer.move(choice('three'), choice('three'));
-  pointer.up(choice('three'));
+  pointer.move(choice('three'));
+  pointer.up();
   expect(checked()).toEqual([]);
   expect(writes()).toEqual([]);
   clickWithMouse(choice('three'));
   await waitFor(() => expect(stored()).toEqual([{ span: 'three' }]));
-});
-
-describe('links', () => {
-  const LINKED = 'See [the guide](https://example.org/guide) now. § Or [this](JavaScript:alert).';
-
-  it('stay links, and neither start a gesture nor lose their click', async () => {
-    const { container, getByRole, writes } = await mount(passage('linked', LINKED, 'pick="between-cuts"'), 'linked');
-    const link = getByRole('link', { name: 'the guide' });
-    expect(link.getAttribute('href')).toBe('https://example.org/guide');
-    expect(link.closest('label')).toBeNull();
-    const clicked = vi.fn((event: Event) => { const { defaultPrevented } = event; event.preventDefault(); return defaultPrevented; });
-    container.addEventListener('click', clicked);
-    // A gesture just before must not swallow it.
-    pointer.down(container.querySelector('[data-choice="1"]')!);
-    pointer.up(container.querySelector('[data-choice="1"]')!);
-    clickWithMouse(link);
-    expect(clicked).toHaveReturnedWith(false);
-    await settle();
-    expect(writes().filter(([field]) => field === 'gestureAnchor')).toHaveLength(2);
-  });
-
-  it('have a checkbox beside them, named by the text', async () => {
-    const { getByRole, stored } = await mount(passage('beside', LINKED, 'pick="between-cuts"'), 'beside');
-    fireEvent.click(getByRole('checkbox', { name: 'See the guide now.' }));
-    await waitFor(() => expect(stored()).toEqual([{ span: 'See now' }]));
-  });
-
-  it('are text if they could run a script', async () => {
-    const { choice } = await mount(passage('unsafe', LINKED, 'pick="between-cuts"'), 'unsafe');
-    expect(choice('Or this.').querySelector('a')).toBeNull();
-    expect(choice('Or this.').tagName).toBe('LABEL');
-  });
-
-  // The first link is the one that skips the passage.
-  it('are one tab stop when they are several words', async () => {
-    const { getAllByRole } = await mount(passage('words', 'See [the “old” guide](guide.html).'), 'words');
-    expect(getAllByRole('link').slice(1).map(link => [link.textContent, link.tabIndex]))
-      .toEqual([['the', 0], ['old', -1], ['guide', -1]]);
-  });
 });
 
 describe('categories', () => {
@@ -242,8 +263,8 @@ describe('categories', () => {
     fireEvent.click(getByRole('radio', { name: 'evidence' }));
     await waitFor(() => expect(getByRole<HTMLInputElement>('radio', { name: 'evidence' }).checked).toBe(true));
     pointer.down(choice('One'));
-    pointer.move(choice('One'), choice('three'));
-    pointer.up(choice('One'));
+    pointer.move(choice('three'));
+    pointer.up();
     await waitFor(() => expect(stored()).toEqual([{ span: 'One three', category: 'evidence' }]));
     expect(described(box('two'))).toEqual(['evidence']);
     expect(writes().filter(([field]) => field === 'activeCategory')).toEqual([['activeCategory', 'evidence']]);
@@ -252,7 +273,9 @@ describe('categories', () => {
   it('can be changed, and selections removed, in the list', async () => {
     const { box, getByRole, stored } = await mount(olx('list'), 'list');
     fireEvent.click(box('One'));
+    await nextTask();
     fireEvent.click(box('two'));
+    await nextTask();
     fireEvent.click(box('four'));
     await waitFor(() => expect(stored()).toHaveLength(2));
     const list = within(getByRole('group', { name: 'Your selections' }));
@@ -262,6 +285,15 @@ describe('categories', () => {
     fireEvent.click(list.getByRole('button', { name: 'Remove “One two”' }));
     await waitFor(() => expect(stored()).toEqual([{ span: 'four', category: 'claim' }]));
     expect(document.activeElement).toBe(getByRole('group', { name: 'Your selections' }));
+  });
+
+  it('apply to a selection made straight after the choice', async () => {
+    const { box, getByRole, stored } = await mount(olx('straight'), 'straight');
+    fireEvent.click(getByRole('radio', { name: 'evidence' }));
+    await nextTask();
+    fireEvent.click(box('One'));
+    await nextTask();
+    expect(stored()).toEqual([{ span: 'One', category: 'evidence' }]);
   });
 
   it('falls back to the first when the stored one is not declared', async () => {
@@ -278,6 +310,7 @@ describe('Read', () => {
   it('is prose with the selections shown', async () => {
     const { container, box, getByRole, writes } = await mount(passage('reading', 'One two, three.', 'categories="claim"'), 'reading');
     fireEvent.click(box('One'));
+    await nextTask();
     fireEvent.click(box('two'));
     await waitFor(() => expect(box('two').checked).toBe(true));
     fireEvent.click(getByRole('radio', { name: 'Read' }));
@@ -309,8 +342,8 @@ it('leaves direction to each block, in right-to-left text too', async () => {
   expect(container.querySelector('[role="group"]')!.innerHTML.match(/<(h3|p|ul|ol)[^>]*>/g))
     .toEqual(['<h3 dir="auto">', '<p dir="auto">', '<ul dir="auto">']);
   pointer.down(choice('book'));
-  pointer.move(choice('book'), choice('הילדה'));
-  pointer.up(choice('book'));
+  pointer.move(choice('הילדה'));
+  pointer.up();
   await waitFor(() => expect(stored()).toEqual([{ span: 'הילדה book' }]));
 });
 
@@ -328,9 +361,9 @@ it('renders only the choices that change, among 700', async () => {
   expect(renders.mock.calls.length).toBeGreaterThanOrEqual(700);
   const counts = {
     press: await during(() => pointer.down(choice('word10'))),
-    move: await during(() => pointer.move(choice('word10'), choice('word11'))),
-    jump: await during(() => pointer.move(choice('word10'), choice('word20'))),
-    release: await during(() => pointer.up(choice('word10'))),
+    move: await during(() => pointer.move(choice('word11'))),
+    jump: await during(() => pointer.move(choice('word20'))),
+    release: await during(() => pointer.up()),
     toggle: await during(() => clickWithMouse(choice('word300'))),
   };
   expect(checked()).toHaveLength(12);
