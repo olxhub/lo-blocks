@@ -2,7 +2,7 @@
 //
 // What surrounds a passage: radio groups, and the list of selections.
 
-import React, { useId, useRef } from 'react';
+import React, { useEffect, useId, useRef } from 'react';
 
 interface RadiosProps {
   legend: string;
@@ -29,34 +29,50 @@ export function Radios({ legend, options, value, onChange }: RadiosProps) {
 }
 
 interface SelectionListProps {
-  items: { text: string; category: string }[];
+  /** `first` and `last`: its choices. */
+  items: { first: number; last: number; text: string; category: string }[];
   categories: string[];
   t: (key: string, values?: Record<string, unknown>) => string;
   /** `category` null: remove. */
-  onChange: (item: number, category: string | null) => void;
+  onChange: (first: number, last: number, category: string | null) => void;
 }
 
 export function SelectionList({ items, categories, t, onChange }: SelectionListProps) {
   const heading = useId();
   const group = useRef<HTMLDivElement>(null);
-  const remove = (item: number) => {
-    // The button goes, and focus would go with it.
-    group.current!.focus();
-    onChange(item, null);
-  };
+  // The choice whose category was just changed. Its row may have merged with
+  // the one before, and its control, which had the focus, gone.
+  const changed = useRef<number | null>(null);
+  useEffect(() => {
+    if (changed.current === null) return;
+    const row = items.findIndex(({ first, last }) => first <= changed.current! && changed.current! <= last);
+    group.current!.querySelectorAll('select')[row]?.focus();
+    changed.current = null;
+  }, [items]);
   return (
     <div ref={group} role="group" aria-labelledby={heading} tabIndex={-1} className="lo-text-selection__list">
       <div id={heading}>{t('yourSelections')}</div>
       {items.length === 0 ? <p>{t('nothingSelected')}</p> : (
         <ul>
-          {/* By position: a row stays in place, and keeps focus, when its category changes. */}
-          {items.map(({ text, category }, i) => (
-            <li key={i}>
+          {items.map(({ first, last, text, category }, i) => (
+            // A stored answer can have one choice in two categories.
+            <li key={`${first}-${items.slice(0, i).filter(item => item.first === first).length}`}>
               <span dir="auto">{text}</span>
-              <select value={category} onChange={event => onChange(i, event.target.value)} aria-label={t('categoryOf', { text })}>
+              <select
+                value={category}
+                onChange={event => { changed.current = first; onChange(first, last, event.target.value); }}
+                aria-label={t('categoryOf', { text })}
+              >
                 {categories.map(name => <option key={name}>{name}</option>)}
               </select>
-              <button type="button" onClick={() => remove(i)} aria-label={t('removeText', { text })}>{t('remove')}</button>
+              <button
+                type="button"
+                // The button goes, and focus would go with it.
+                onClick={() => { group.current!.focus(); onChange(first, last, null); }}
+                aria-label={t('removeText', { text })}
+              >
+                {t('remove')}
+              </button>
             </li>
           ))}
         </ul>

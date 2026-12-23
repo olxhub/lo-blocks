@@ -207,15 +207,6 @@ export default function TextSelectionInput(props: RuntimeProps) {
     });
   };
 
-  const changeCategory = (item: number, category: string | null) => {
-    const { start, end } = selections[item];
-    edit(
-      passage.choices.findIndex(choice => choice.start === start),
-      passage.choices.findIndex(choice => choice.end === end),
-      category,
-    );
-  };
-
   // Not left to the link: the URL's fragment belongs to the application.
   const skip = (event: MouseEvent) => {
     event.preventDefault();
@@ -264,10 +255,15 @@ export default function TextSelectionInput(props: RuntimeProps) {
       {canMark && <div role="status" className="lo-text-selection__status">{t('numberSelected', { number: count(marks) })}</div>}
       {marking && categories.length > 0 && (
         <SelectionList
-          items={selections.map(({ start, end, category }) => ({ text: text.slice(start, end), category }))}
+          items={selections.map(({ start, end, category }) => ({
+            first: passage.choices.findIndex(choice => choice.start === start),
+            last: passage.choices.findIndex(choice => choice.end === end),
+            text: text.slice(start, end),
+            category,
+          }))}
           categories={categories}
           t={t}
-          onChange={changeCategory}
+          onChange={edit}
         />
       )}
       {answer.length > 0 && (

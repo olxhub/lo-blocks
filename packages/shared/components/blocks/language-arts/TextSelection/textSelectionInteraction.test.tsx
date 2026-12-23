@@ -359,6 +359,22 @@ describe('categories', () => {
     expect(stored()).toEqual([{ span: 'One', category: 'evidence' }]);
   });
 
+  it('keep the focus on the same text when they are changed', async () => {
+    const { getByRole, stored, writeElsewhere } = await mount(olx('focus'), 'focus');
+    act(() => writeElsewhere('selections', [
+      { span: 'One', category: 'claim' }, { span: 'two', category: 'evidence' }, { span: 'four', category: 'claim' }]));
+    await nextTask();
+    const control = (text: string) => getByRole<HTMLSelectElement>('combobox', { name: `Category of “${text}”` });
+    control('two').focus();
+    fireEvent.change(control('two'), { target: { value: 'claim' } });
+    await nextTask();
+    expect(stored()).toEqual([{ span: 'One two', category: 'claim' }, { span: 'four', category: 'claim' }]);
+    expect(document.activeElement).toBe(control('One two'));
+    fireEvent.change(control('One two'), { target: { value: 'evidence' } });
+    await nextTask();
+    expect(document.activeElement).toBe(control('One two'));
+  });
+
   it('falls back to the first when the stored one is not declared', async () => {
     const { getByRole, writeElsewhere, box, stored } = await mount(olx('undeclared'), 'undeclared');
     act(() => writeElsewhere('activeCategory', 'gone'));
