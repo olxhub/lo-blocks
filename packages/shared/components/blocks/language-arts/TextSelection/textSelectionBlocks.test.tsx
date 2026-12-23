@@ -201,19 +201,18 @@ all: Yes.
 });
 
 describe('src=', () => {
-  // .md, since loading does not depend on the extension.
-  const files = new InMemoryStorageProvider({ 'verbs.md': 'Pick the verb.\n---\nDogs [bark].' });
+  const files = new InMemoryStorageProvider({ 'verbs.textSelectionpeg': 'Pick the verb.\n---\nDogs [bark].' });
   const load = (olx: string) => parseOLX(olx, [toMemoryRef(NAME)], files, TEST_NS);
 
   it('reads the passage from a file', async () => {
-    const { idMap, errors } = await load('<TextSelectionInput id="file" src="verbs.md"/>');
+    const { idMap, errors } = await load('<TextSelectionInput id="file" src="verbs.textSelectionpeg"/>');
     expect(errors).toEqual([]);
     const [entry] = Object.values((idMap as any)[`${TEST_NS}/file`]) as any[];
     expect(entry.kids.parsed.text).toBe('Dogs bark.');
   });
 
   it('refuses a file and inline text together', async () => {
-    const { errors } = await load('<TextSelectionInput id="both" src="verbs.md">Pick.\n---\nCats purr.</TextSelectionInput>');
+    const { errors } = await load('<TextSelectionInput id="both" src="verbs.textSelectionpeg">Pick.\n---\nCats purr.</TextSelectionInput>');
     expect(errors.map(e => e.message).join()).toContain('Use one or the other');
   });
 });

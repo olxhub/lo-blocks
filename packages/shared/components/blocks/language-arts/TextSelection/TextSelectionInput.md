@@ -24,8 +24,9 @@ Dialogue is more than taking turns. § Each person has to be willing to change t
 
 ## Values
 
-- `@id.selectedSegments`: the selected text, one string for each stretch of
-  adjacent words
+- `@id.selectedSegments`: the selected text as a list of strings. In word mode,
+  adjacent words form one string. Otherwise, there is one per sentence or
+  paragraph.
 - `@id.value`: the stored word positions. `@id.value.length` counts words, even
   when the unit is a sentence.
 
