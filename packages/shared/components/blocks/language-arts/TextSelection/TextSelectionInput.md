@@ -32,7 +32,8 @@ Dialogue is more than taking turns. § Each person has to be willing to change t
   time: selecting it in another replaces the first.
 - `src`: a file with the source, in place of inline text
 - `target`: ID of another block, such as a TextArea, whose text is the passage.
-  It has no prompt and no answer key, and nothing in it is markup.
+  It has no prompt and no answer key, and nothing in it is markup. A selection
+  holds only for the text it was made on: see "Changing a passage".
 - `readonly`: show the selection, but do not let the learner change it. With
   `<Use ref="ideas" readonly="true" />`, a later page can show what was chosen.
 
@@ -54,6 +55,33 @@ A stored selection whose words are gone is ignored. After other changes, it may
 refer to a different occurrence of the same word. Give an ID to text that has to
 keep its answers: `[went|verb]` can be reworded freely. This protects a selection
 of exactly that text.
+
+That is for a passage that the author changes. With `target`, the learner
+changes it, and a selection is valid only for exactly the text it was made on.
+After any edit of that text, however small, nothing is selected: not in the
+passage, not in `@id.value` or `@id.selectedSegments`, and not for a grader.
+The learner selects again. This is intended, because the same address could
+otherwise land on a different word without anyone noticing.
+
+The old selection stays stored, with a fingerprint of the text it was made on
+(a short hash). If the text becomes exactly that text again, for example by
+undoing the edit, the fingerprints are equal and the selection is back. This
+is intended too. A new selection replaces both.
+
+## Events
+
+Each is a write of one field of the input, with the whole new value.
+
+| Event | When |
+|---|---|
+| `UPDATE_SELECTIONS` | The answer changed |
+| `UPDATE_TARGET_TEXT_FINGERPRINT` | With `target` only, just before each `UPDATE_SELECTIONS`: the fingerprint of the text the answer is on |
+| `UPDATE_GESTURE_ANCHOR` | A pointer was pressed on a choice (its address), and released (null) |
+| `UPDATE_ACTIVE_CATEGORY` | A category was chosen for new selections |
+| `UPDATE_VIEW` | *Read* or *Mark* was chosen |
+
+Editing the target's text writes nothing here: whether the stored answer
+still holds is worked out from these events and the target's own.
 
 ## Selecting
 

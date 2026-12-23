@@ -7,6 +7,7 @@ import { act, cleanup, fireEvent, render, waitFor, within } from '@testing-libra
 import { BLOCK_REGISTRY } from '@/components/blockRegistry';
 import { preloadBlockComponents } from '@/lib/blocks/loader/componentLoader';
 import { correctness } from '@/lib/grading/correctness';
+import { fingerprintOf } from './authoring';
 import { ChoiceControl } from './_ChoiceControl';
 import { SelectionList } from './_Controls';
 import { clickWithMouse, installPointer, mount, inputOlx, pointer } from './testMount';
@@ -353,7 +354,12 @@ describe('a gesture ends with what it started on', () => {
     pointer.up();
     await waitFor(() => expect(writes().at(-1)).toEqual(['gestureAnchor', null]));
     expect(stored()).toEqual([{ span: 'One two' }]);
-    expect(writes()).toEqual([['gestureAnchor', 'One'], ['selections', [{ span: 'One two' }]], ['gestureAnchor', null]]);
+    expect(writes()).toEqual([
+      ['gestureAnchor', 'One'],
+      ['targetTextFingerprint', fingerprintOf('One two.')],
+      ['selections', [{ span: 'One two' }]],
+      ['gestureAnchor', null],
+    ]);
   });
 
   it('when the block is unmounted', async () => {

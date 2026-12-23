@@ -23,7 +23,7 @@ import { updateField, useFieldState, useValue } from '@/lib/state';
 import type { RuntimeProps } from '@/lib/types';
 import { DisplayError } from '@/lib/util/debug';
 import { addressOf } from './address';
-import { activityOf, parsedOf } from './authoring';
+import { activityOf, fingerprintOf, parsedOf } from './authoring';
 import { answerRanges } from './grading';
 import { countSelected, decode, encode, isSelected, setRange } from './marks';
 import { contentOf, markedOf, markParts, toneOf, type Annotations } from './_annotations';
@@ -55,6 +55,8 @@ export default function TextSelectionInput(props: RuntimeProps) {
   const { t } = useBlockTranslation(props);
   const id = useId();
 
+  // As the block's selector gives it: what the passage supports, and with
+  // target= nothing unless it was made on this text.
   const [selections, setSelections] = useFieldState(props, fields.selections, NO_SELECTIONS);
   const [storedCategory, setActiveCategory] = useFieldState(props, fields.activeCategory, null);
   const [view, setView] = useFieldState(props, fields.view, 'mark');
@@ -81,7 +83,10 @@ export default function TextSelectionInput(props: RuntimeProps) {
     const next = encode(passage, setRange(passage, marks, from, to, category));
     // The platform logs every write, changed or not. encode() is canonical, so
     // equal answers are equal as JSON.
-    if (JSON.stringify(next) !== JSON.stringify(selections)) setSelections(next);
+    if (JSON.stringify(next) === JSON.stringify(selections)) return;
+    // First which text the answer is on (TextSelectionInput.ts, invariant 6).
+    if (target) updateField(props, fields.targetTextFingerprint, fingerprintOf(targetText));
+    setSelections(next);
   };
 
   // A press toggles: it clears a choice that is selected in any category, and

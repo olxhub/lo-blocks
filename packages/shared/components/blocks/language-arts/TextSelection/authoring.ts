@@ -7,6 +7,7 @@
 import { z } from 'zod';
 import { src, z_olx_boolean, z_stateRef } from '@/lib/blocks/attributeSchemas';
 import { extractTextFromXmlNodes, loadExternalSource } from '@/lib/content/parsers';
+import { epochOf } from '@/lib/crdt/docText';
 import type { RuntimeProps } from '@/lib/types';
 import type { OLXLoadingError } from '@/lib/types/errors';
 import { buildActivity, parse } from './passage';
@@ -116,6 +117,18 @@ export async function loadPassage(ctx: any): Promise<PassageKids> {
 /** The activity made at content load. Null with target=. */
 export const parsedOf = (props: RuntimeProps) => (props.kids as unknown as PassageKids).parsed;
 
+/** The text of a target block, given its value: none until it has one. */
+const textOf = (targetText: unknown) => (typeof targetText === 'string' ? targetText : '');
+
+/**
+ * Names the text of a target block, to tell whether a stored answer was made
+ * on this text (TextSelectionInput.ts, invariant 6). The platform's FNV-1a, 32
+ * bits in hex: synchronous, and the same in every browser and session.
+ * Equal texts have equal fingerprints. Two different texts share one with a
+ * chance of 1 in 2^32, and then an answer made on one is read on the other.
+ */
+export const fingerprintOf = (targetText: unknown): string => epochOf(textOf(targetText));
+
 /**
  * `parsed`, or with target= the activity of `targetText`, the value of the
  * target block. `pick` and `categories` are the attributes as authored.
@@ -127,7 +140,6 @@ export function activityOf(
   parsed: Activity | null, targetText: unknown, pick: PickRule, categories: string | undefined,
 ): Activity {
   if (parsed) return parsed;
-  const text = typeof targetText === 'string' ? targetText : '';
   // Never null: plain text has no key, and loadPassage refuses pick="bracketed".
-  return buildActivity(text, { pick, categories: namesIn(categories) }).activity!;
+  return buildActivity(textOf(targetText), { pick, categories: namesIn(categories) }).activity!;
 }

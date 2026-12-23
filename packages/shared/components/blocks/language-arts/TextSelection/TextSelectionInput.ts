@@ -8,8 +8,9 @@
 //   Browser        authoring.activityOf() -> _TextSelectionInput.tsx. With target= there
 //                  are no kids: the activity is built from the target's text as it changes.
 //   Graders        inputApi.getActivity(); their `input` is selectors.value, so normalized.
-//   The answer     field `selections` -> marks.decode -> Marks -> marks.setRange
-//                  -> marks.encode -> field `selections` (_TextSelectionInput.tsx).
+//   The answer     field `selections` -> standingAnswerOf -> marks.decode -> Marks
+//                  -> marks.setRange -> marks.encode -> field `selections`
+//                  (_TextSelectionInput.tsx).
 //
 // Invariants
 //   1. The stored answer, field `selections`, is the single source of truth. It is
@@ -25,6 +26,13 @@
 //   5. The exception is a drag in progress, which is local state (useGesture.ts).
 //      It costs the log the path of the drag; the answer still replays exactly.
 //      Which control has the focus is not in the log either (_Controls.tsx).
+//   6. With target=, an answer is valid only on exactly the text it was made on.
+//      Field `targetTextFingerprint` names that text. It is written just before
+//      `selections`, in the same handler. Where it is not the fingerprint of the
+//      target's current text, or is missing, the stored answer is read as no
+//      selections by everything (standingAnswerOf), and stays stored. When the
+//      text is that text again, so is the answer. An authored passage has no
+//      such field: its answer is checked against the passage alone (3).
 
 import { z } from 'zod';
 import { core, input } from '@/lib/blocks';
@@ -32,13 +40,16 @@ import { childParser } from '@/lib/content/parsers';
 import * as state from '@/lib/state';
 import type { RuntimeProps } from '@/lib/types';
 import { stateKeyForGlobalRef } from '@/lib/types/id-grammar';
-import { activityOf, loadPassage, parsedOf, passageAttributes } from './authoring';
+import {
+  activityOf, fingerprintOf, loadPassage, parsedOf, passageAttributes,
+} from './authoring';
 import { decode, normalize, selectedRanges } from './marks';
 import type { Activity, Passage, PickRule } from './types';
 
 // Interaction state is in fields too, so that it is logged.
 export const fields = state.fields([
   'selections', // The answer: Selection[], canonical when written
+  'targetTextFingerprint', // With target= only: which text `selections` were made on
   'activeCategory', // Category for new selections; never written without categories=
   'gestureAnchor', // Address of the choice a pointer gesture started on, or null
   // 'gesturePath', // TODO(later): the choices a drag has reached; see the HACK in useGesture.ts
@@ -58,6 +69,18 @@ function targetTextOf(reduxState: unknown, props: RuntimeProps): unknown {
   return state.valueSelector(props, reduxState, target, { fallback: '' }).value;
 }
 
+/**
+ * The stored answer if it stands, and otherwise none. With target= it stands
+ * only on the text it was made on (invariant 6). The same array until a field
+ * or the text changes, so it can be a dep. Hashes the text at each call.
+ */
+function standingAnswerOf(reduxState: unknown, props: RuntimeProps): unknown {
+  const stored = state.decodedFieldSelector(reduxState, props, fields.selections);
+  if (!props.target) return stored;
+  const madeOn = state.decodedFieldSelector(reduxState, props, fields.targetTextFingerprint);
+  return madeOn === fingerprintOf(targetTextOf(reduxState, props)) ? stored : undefined;
+}
+
 const selectActivity = (reduxState: unknown, props: RuntimeProps): Activity =>
   activityOf(parsedOf(props), targetTextOf(reduxState, props), props.pick, props.categories);
 
@@ -75,7 +98,7 @@ const derived = <T>(from: (passage: Passage, stored: unknown) => T) => ({
     targetTextOf(reduxState, props),
     props.pick,
     props.categories,
-    state.decodedFieldSelector(reduxState, props, fields.selections),
+    standingAnswerOf(reduxState, props),
   ],
   compute: (
     parsed: Activity | null, targetText: unknown, pick: PickRule, categories: string | undefined,

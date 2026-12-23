@@ -12,6 +12,7 @@ import { replayToEvent } from '@/lib/replay';
 import { InMemoryStorageProvider } from '@/lib/storage/lofs/providers/memory';
 import { TEST_NS } from '@/lib/test-utils';
 import { toMemoryRef } from '@/lib/types/storage';
+import { fingerprintOf } from './authoring';
 import { mount, inputOlx, SOURCE_NAME as NAME } from './testMount';
 
 beforeAll(async () => {
@@ -91,25 +92,119 @@ describe('whatever is stored', () => {
 });
 
 describe('target=', () => {
-  const page = (id: string, attributes = '') => `<Vertical id="${id}_page">
+  // Graded as well, so that the grader is seen to read what everything else reads.
+  const page = (id: string) => `<Vertical id="${id}_page">
     <TextArea id="${id}_essay"/>
-    <TextSelectionInput id="${id}" target="${id}_essay" pick="between-cuts" ${attributes}/>
-    <Markdown>Chosen: {{@${id}.selectedSegments.join(' / ')}}.</Markdown></Vertical>`;
+    <CapaProblem id="${id}_problem" grade="immediate"><TextSelectionCountGrader id="${id}_grader" min="1">
+      <TextSelectionInput id="${id}" target="${id}_essay" pick="between-cuts"/>
+    </TextSelectionCountGrader></CapaProblem>
+    <Markdown>Chosen: {{@${id}.selectedSegments.join(' / ')}}; {{@${id}.selections.length}}, {{@${id}.value.length}}.</Markdown></Vertical>`;
+  const FIRST = 'I think so. § [Yes]\nBecause.';
+  const EDITED = 'I think so!\nBecause.';
 
-  it('selects from what the learner wrote, and follows it', async () => {
-    const { container, box, choice, checked } = await mount(page('own'), 'own');
-    const essay = container.querySelector('textarea')!;
-    fireEvent.change(essay, { target: { value: 'I think so. § [Yes]\nBecause.' } });
+  async function mountPage(id: string) {
+    const mounted = await mount(page(id), id);
+    const { container, reduxStore, key } = mounted;
+    const write = (value: string) => fireEvent.change(container.querySelector('textarea')!, { target: { value } });
+    const fingerprint = () => (reduxStore.getState() as any).application_state.component[key]?.targetTextFingerprint;
+    return { ...mounted, write, fingerprint };
+  }
+
+  it('selects from what the learner wrote, none of it markup', async () => {
+    const { container, box, choice, write, stored, fingerprint, writes } = await mountPage('own');
+    write(FIRST);
     await waitFor(() => expect(choice('Because.')).toBeTruthy());
     expect(choice('I think so. § [Yes]')).toBeTruthy();
     expect(container.querySelector('[role="group"]')!.getAttribute('aria-label')).toBe('Passage');
     fireEvent.click(box('Because.'));
-    await waitFor(() => expect(container.textContent).toContain('Chosen: Because..'));
-    fireEvent.change(essay, { target: { value: 'New start.\nBecause.' } });
-    await waitFor(() => expect(choice('New start.')).toBeTruthy());
+    await waitFor(() => expect(container.textContent).toContain('Chosen: Because.; 1, 1.'));
+    await waitFor(() => expect(container.textContent).toContain('✅'));
+    expect(stored()).toEqual([{ span: 'Because' }]);
+    expect(fingerprint()).toBe(fingerprintOf(FIRST));
+    // The fingerprint first: the answer is never stored without its text.
+    expect(writes().map(([field]) => field)).toEqual(['targetTextFingerprint', 'selections']);
+  });
+
+  it('reads an answer as empty once its text changes, and as it was when the text is back', async () => {
+    const { container, box, choice, checked, write, stored, fingerprint, writes } = await mountPage('edited');
+    write(FIRST);
+    await waitFor(() => expect(choice('Because.')).toBeTruthy());
+    fireEvent.click(box('Because.'));
+    await waitFor(() => expect(container.textContent).toContain('✅'));
+
+    // "Because." is still there, at the same address.
+    write(EDITED);
+    await waitFor(() => expect(choice('I think so!')).toBeTruthy());
+    await waitFor(() => expect(container.textContent).toContain('Chosen: ; 0, 0.'));
+    await waitFor(() => expect(container.textContent).not.toContain('✅'));
+    expect(checked()).toEqual([]);
+    expect(container.querySelector('[role="status"]')!.textContent).toBe('Selected: 0');
+    // Reading wrote nothing.
+    expect(stored()).toEqual([{ span: 'Because' }]);
+    expect(fingerprint()).toBe(fingerprintOf(FIRST));
+    expect(writes()).toHaveLength(2);
+
+    write(FIRST);
+    await waitFor(() => expect(container.textContent).toContain('Chosen: Because.; 1, 1.'));
+    await waitFor(() => expect(container.textContent).toContain('✅'));
     expect(checked()).toEqual(['Because.']);
-    fireEvent.change(essay, { target: { value: 'New start.' } });
-    await waitFor(() => expect(container.textContent).toContain('Chosen: .'));
+    expect(writes()).toHaveLength(2);
+  });
+
+  it('starts the next answer from nothing, on the new text', async () => {
+    const { container, box, choice, checked, write, stored, fingerprint, writes } = await mountPage('again');
+    write(FIRST);
+    await waitFor(() => expect(choice('Because.')).toBeTruthy());
+    fireEvent.click(box('Because.'));
+    await waitFor(() => expect(stored()).toEqual([{ span: 'Because' }]));
+    write(EDITED);
+    await waitFor(() => expect(choice('I think so!')).toBeTruthy());
+    fireEvent.click(box('I think so!'));
+    await waitFor(() => expect(container.textContent).toContain('Chosen: I think so!; 1, 1.'));
+    expect(checked()).toEqual(['I think so!']);
+    expect(stored()).toEqual([{ span: 'I so' }]);
+    expect(fingerprint()).toBe(fingerprintOf(EDITED));
+    expect(writes().slice(2)).toEqual([
+      ['targetTextFingerprint', fingerprintOf(EDITED)], ['selections', [{ span: 'I so' }]],
+    ]);
+  });
+
+  it('reads a stored answer without a fingerprint, or with another, as empty', async () => {
+    const { container, choice, checked, write, writeElsewhere } = await mountPage('bare');
+    write(FIRST);
+    await waitFor(() => expect(choice('Because.')).toBeTruthy());
+    writeElsewhere('selections', [{ span: 'Because' }]);
+    writeElsewhere('activeCategory', 'a sign that the write above has arrived');
+    await waitFor(() => expect(container.textContent).toContain('Chosen: ; 0, 0.'));
+    expect(checked()).toEqual([]);
+    writeElsewhere('targetTextFingerprint', fingerprintOf(EDITED));
+    writeElsewhere('targetTextFingerprint', fingerprintOf(FIRST));
+    await waitFor(() => expect(checked()).toEqual(['Because.']));
+  });
+
+  it('replays: the logged events give the same fields, and so the same answer', async () => {
+    const { box, choice, checked, write, stored, fingerprint, events, key, reduxStore } = await mountPage('logged');
+    write(FIRST);
+    await waitFor(() => expect(choice('Because.')).toBeTruthy());
+    fireEvent.click(box('Because.'));
+    await waitFor(() => expect(stored()).toEqual([{ span: 'Because' }]));
+    write(EDITED);
+    await waitFor(() => expect(checked()).toEqual([]));
+
+    const replayed = replayToEvent(events).component as any;
+    const live = (reduxStore.getState() as any).application_state.component;
+    expect(replayed[key]).toEqual(live[key]);
+    expect(replayed[key]).toMatchObject({ selections: stored(), targetTextFingerprint: fingerprint() });
+    // The text that the answer is read against is in the log too.
+    expect(replayed[`${key}_essay`]).toEqual(live[`${key}_essay`]);
+    expect(fingerprint()).not.toBe(fingerprintOf(EDITED));
+  });
+
+  it('does not concern an authored passage, which writes no fingerprint', async () => {
+    const { box, stored, writes } = await mount(inputOlx('authored', 'One two three.'), 'authored');
+    fireEvent.click(box('two'));
+    await waitFor(() => expect(stored()).toEqual([{ span: 'two' }]));
+    expect(writes()).toEqual([['selections', [{ span: 'two' }]]]);
   });
 });
 
