@@ -211,5 +211,17 @@ describe('setRange', () => {
     expect(setRange(p, NONE, 0, 0, 'other')).toEqual(NONE);
     expect(setRange(p, NONE, 0, 0, '')).toEqual(NONE);
     expect(count(setRange(p, NONE, -3, 9, 'claim'))).toBe(2);
+    expect(setRange(p, NONE, 2, 9, 'claim')).toEqual(NONE);
+    expect(setRange(p, NONE, -3, -1, 'claim')).toEqual(NONE);
+  });
+
+  it('takes ends of any size, and ignores those that are not integers', () => {
+    const p = passageOf('a');
+    const all = setRange(p, NONE, 0, 0, '');
+    expect(setRange(p, NONE, 0, 4294967296, '')).toEqual(all);
+    for (const end of [Infinity, -Infinity, NaN, 0.5]) {
+      expect(setRange(p, all, 0, end, null)).toEqual(all);
+      expect(setRange(p, all, end, 0, null)).toEqual(all);
+    }
   });
 });

@@ -16,7 +16,16 @@ import type {
 
 /** Syntax only. Never throws: mistakes become diagnostics. */
 export function parse(source: string): { tree: Tree; diagnostics: Diagnostic[] } {
-  return grammar.parse(source, { recover: true });
+  try {
+    return grammar.parse(source, { recover: true });
+  } catch (e) {
+    // The parser is recursive. Anything else is a bug in the grammar.
+    if (!(e instanceof RangeError)) throw e;
+    return {
+      tree: { prompt: '', passage: null, rules: [], feedback: [] },
+      diagnostics: [error('too-deep', 'Brackets or emphasis are nested too deeply to read.', { start: 0, end: source.length })],
+    };
+  }
 }
 
 /** Null on any error. A string is another block's text: paragraphs, no key. */
@@ -34,6 +43,7 @@ export function buildActivity(source: Tree | string, options: PassageOptions):
   const diagnostics = [
     ...checkPieces(passage, keyNodes),
     ...checkKey(passage, keyNodes),
+    ...checkChoices(passage, keyNodes),
     ...checkPick(passage, typeof source === 'string' ? null : tree.passage),
     ...checkFeedback(tree, keyNodes),
   ];
@@ -55,10 +65,11 @@ const NOWHERE: Span = { start: 0, end: 0 };
 
 /** Blank lines separate paragraphs. Everything else is literal, "§" included. */
 function treeOfText(text: string): Tree {
-  const blocks = text.split(/\r?\n(?:[ \t]*\r?\n)+/).map((paragraph): Unplaced<Block> => ({
+  // The same line ends as NewLine in the grammar.
+  const blocks = text.replace(/\r\n?/g, '\n').split(/\n(?:[ \t]*\n)+/).map((paragraph): Unplaced<Block> => ({
     type: 'paragraph',
     source: NOWHERE,
-    children: paragraph.split(/\r?\n/).flatMap((value, i): Unplaced<InlineNode>[] => [
+    children: paragraph.split('\n').flatMap((value, i): Unplaced<InlineNode>[] => [
       ...(i > 0 ? [{ type: 'break' as const, source: NOWHERE }] : []),
       { type: 'text', value, source: NOWHERE },
     ]),
@@ -274,7 +285,7 @@ function checkPieces({ text, blocks, pieces }: Passage, keyNodes: KeyNode[]): Di
   ];
 }
 
-function checkKey({ pieces, choices, key, categories }: Passage, keyNodes: KeyNode[]): Diagnostic[] {
+function checkKey({ pieces, categories }: Passage, keyNodes: KeyNode[]): Diagnostic[] {
   return keyNodes.flatMap((node, i) => {
     const { id, category, role, source } = node;
     const found: Diagnostic[] = [];
@@ -284,24 +295,31 @@ function checkKey({ pieces, choices, key, categories }: Passage, keyNodes: KeyNo
     if (category && !categories.includes(category)) {
       found.push(error('undeclared-category', `"${category}" is not one of the categories in categories="${categories.join(', ')}".`, source));
     }
-    const run = keyRun(node, pieces);
-    if (!run) {
+    if (!keyRun(node, pieces)) {
       // A required run without words could never be found. The others are inert.
       const report = role === 'required' ? error : warning;
-      return [...found, report('empty-run', 'There are no words in these brackets, so this cannot be selected. Punctuation needs no brackets.', source)];
-    }
-    if (role !== 'required') return found;
-
-    for (const choice of choices.filter(c => meet(c, run))) {
-      const inside = key.filter(other => meet(other, choice));
-      if (!isCovered(choice, inside.filter(other => other.role !== 'decoy'))) {
-        found.push(error('unanswerable', 'One click selects this required text together with text that counts against the learner, so no answer could be fully right. Bracket all of it, or cut around it with "§".', source));
-      }
-      if (category && inside.some(other => other.role === 'required' && other.category && other.category !== category)) {
-        found.push(error('two-categories', 'One click selects this together with text required in another category, but a selection has only one category. Cut between them with "§".', source));
-      }
+      found.push(report('empty-run', 'There are no words in these brackets, so this cannot be selected. Punctuation needs no brackets.', source));
     }
     return found;
+  });
+}
+
+/** Each problem once per choice, however many runs are in it. */
+function checkChoices({ pieces, choices, key }: Passage, keyNodes: KeyNode[]): Diagnostic[] {
+  const nodes = keyNodes.filter(node => keyRun(node, pieces)); // one for each of `key`
+  return choices.filter(choice => choice.role === 'required').flatMap(choice => {
+    const inside = key.flatMap((run, i) => (meet(run, choice) ? [{ ...run, source: nodes[i].source }] : []));
+    const required = inside.filter(run => run.role === 'required');
+    const [first, ...others] = required.filter(run => run.category);
+    const conflict = others.find(run => run.category !== first.category);
+    return [
+      ...(isCovered(choice, inside.filter(run => run.role !== 'decoy')) ? [] : [
+        error('unanswerable', 'One click selects this required text together with text that counts against the learner, so no answer could be fully right. Bracket all of it, or cut around it with "§".', required[0].source),
+      ]),
+      ...(conflict ? [
+        error('two-categories', 'One click selects this together with text required in another category, but a selection has only one category. Cut between them with "§".', conflict.source),
+      ] : []),
+    ];
   });
 }
 

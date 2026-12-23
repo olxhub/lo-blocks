@@ -58,7 +58,7 @@ const TextSelectionGrader = blocks.core({
   attributes: z.object({
     scoring: z.enum(SCORING).optional()
       .describe('rightMinusWrong (default): (right − wrong) / required; exact: all or nothing; weighted: each wrong choice costs penalty / required'),
-    penalty: z.coerce.number().min(0).optional()
+    penalty: z.coerce.number().finite().min(0).optional()
       .describe('With scoring="weighted", what a wrong choice costs, relative to a right one. Default 1'),
   }).strict(),
 });

@@ -48,6 +48,7 @@ description: A passage in which learners select words, phrases, sentences or par
 //   [a [b] c]  {a [b]}   error: key brackets do not nest
 //   [a|b|c]              error: one bar. Write \| for a literal one
 //   ~~text~~             always a decoy; there is no strikethrough
+//   <<text>>             error: decoys used to be written so. Write \<< to show it
 //   [a                   error: brackets close in the block they open in
 //   *a    [a *b] c*      emphasis left open in its block, bracket or link is
 //                        shown literally, with a warning
@@ -278,12 +279,13 @@ Inline
   / Decoy
   / Strong
   / Emphasis
+  / OldDecoy
   / UnmatchedBracket
   / Bar
   / LoneSymbol
 
 PlainText "text"
-  = [^\r\n\t\v\f\uFEFF\p{Z}\\§\[\]{}~|*!]u+ { return literal(text()); }
+  = [^\r\n\t\v\f\uFEFF\p{Z}\\§\[\]{}~|*!<]u+ { return literal(text()); }
 
 // Whatever follows a space or line break is matched here, before an enclosing
 // emphasis can look for its end: "*" after a space opens and never closes.
@@ -294,13 +296,18 @@ SpaceText
   = Space+ !(NewLine / EndOfFile) { return literal(text()); }
 
 Escape "backslash escape"
-  = "\\" character:[!-/:-@\[-`{-~§] { return literal(character); }
+  = character:EscapedCharacter { return literal(character); }
+
+EscapedCharacter
+  = "\\" @[!-/:-@\[-`{-~§]
 
 Cut "cut (§)"
   = "§" { return { type: 'cut', source: here() }; }
 
 Image "image: ![alt](url)"
-  = "![" alt:$[^\]\r\n]* "](" src:Url ")" { return { type: 'image', alt, src, source: here() }; }
+  = "![" alt:(EscapedCharacter / [^\]\r\n])* "](" src:Url ")" {
+      return { type: 'image', alt: alt.join(''), src, source: here() };
+    }
 
 // [required]  [required|id:category]  [link text](url)
 //
@@ -379,6 +386,13 @@ Emphasis "*emphasis*"
       return emphasis('emphasis', marker, content, close);
     }
 
+// Recovery: the old notation within a block, which would otherwise silently lose its role.
+OldDecoy
+  = marker:"<<" &((NewLine !LineEnd / [^<>\r\n])+ ">>") {
+      report('error', 'old-decoy', 'Decoys are no longer written <<decoy>>. Write ~~decoy~~, or "\\<<" to show the text as it is.');
+      return literal(marker);
+    }
+
 // Recovery: a closing bracket that closes nothing.
 UnmatchedBracket
   = !InnermostCloser bracket:ClosingBracket {
@@ -397,7 +411,7 @@ Bar
 
 // Characters that did not turn out to be markup: 2 * 3, ~5, wow!
 LoneSymbol
-  = !InnermostCloser symbol:[\\!~*] { return literal(symbol); }
+  = !InnermostCloser symbol:[\\!~*<] { return literal(symbol); }
 
 // ─── Scoring rules ──────────────────────────────────────────────────────────
 

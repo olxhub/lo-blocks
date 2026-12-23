@@ -4,7 +4,7 @@ import { feedback, score, SCORING, stats } from './grading';
 import { decode, isSelected, setRange, type Marks } from './marks';
 import { activityOf, passageOf, PASSAGES, randomizer } from './testPassages';
 import { gradeCount } from './TextSelectionCountGrader';
-import { gradeSelections } from './TextSelectionGrader';
+import TextSelectionGrader, { gradeSelections } from './TextSelectionGrader';
 import type { Passage } from './types';
 
 const NONE: Marks = new Set();
@@ -95,6 +95,15 @@ describe('scoring', () => {
     ['weighted', 3, 2, 0.5], ['weighted', 4, 0, 1], ['weighted', 0, 4, 0],
   ] as const)('%s: found %d, errors %d', (scoring, found, errors, expected) =>
     expect(score(s(found, errors), scoring, 0.5)).toBe(expected));
+
+  it.each(['Infinity', '1e309', '-1', 'x'])('penalty="%s" is an authoring error', penalty =>
+    expect(TextSelectionGrader.attributes!.safeParse({ scoring: 'weighted', penalty }).success).toBe(false));
+
+  it('accepts a penalty of zero or more', () => {
+    for (const penalty of ['0', '0.5', '3']) {
+      expect(TextSelectionGrader.attributes!.safeParse({ scoring: 'weighted', penalty }).success).toBe(true);
+    }
+  });
 
   it('no scoring rewards more wrong text (the reviewers\' [a] x y z [b])', () => {
     const p = passageOf('[a] x y z [b]');

@@ -86,6 +86,16 @@ describe('links and images', () => {
     expect(linked.pieces).toEqual(plain.pieces);
   });
 
+  it.each([
+    [String.raw`![a\]b](x)`, 'a]b'],
+    [String.raw`![a\*b](x)`, 'a*b'],
+    [String.raw`![a\b [c](x)`, String.raw`a\b [c`],
+  ])('reads escapes in the alt text of %s', (image, alt) => {
+    const p = passageOf(`See ${image}.`);
+    expect(p.blocks[0].children[1]).toMatchObject({ type: 'image', alt, src: 'x' });
+    expect(pieceTexts(p)).toEqual(['See']);
+  });
+
   it('can be inside a key run', () => {
     const m = passageOf('Read [[this page](x.html)|page] first.');
     expect(m.key).toEqual([{ role: 'required', id: 'page', first: 1, last: 2 }]);
@@ -197,6 +207,14 @@ describe('another block\'s text', () => {
     expect([prompt, passage.key, rules, feedback]).toEqual(['', [], [], []]);
   });
 
+  it.each(['\n', '\r', '\r\n'])('has the line ends of authored passages: %j', newline => {
+    for (const [text, pick] of [[`a${newline}b`, 'between-cuts'], [`a${newline}${newline}b`, 'block']] as const) {
+      const { passage } = activityOfText(text, pick)!;
+      expect(choiceTexts(passage)).toEqual(['a', 'b']);
+      expect(passage.text).toBe(passageOf(text, pick).text);
+    }
+  });
+
   it('is cut at line breaks only, and may be empty', () => {
     expect(choiceTexts(activityOfText('One § two.\nThree.', 'between-cuts')!.passage)).toEqual(['One § two.', 'Three.']);
     expect(activityOfText('')!.passage).toMatchObject({ text: '', pieces: [], choices: [] });
@@ -235,7 +253,7 @@ describe('where notations meet', () => {
     ['a | b', 'a | b', []],
     ['~~text~~ and ~5', 'text and ~5', ['decoy']],
     ['\\~~text\\~~', '~~text~~', []],
-    ['<<text>> a_b _c_', '<<text>> a_b _c_', []],
+    ['\\<<text>> 1 << 2 a<b _c_', '<<text>> 1 << 2 a<b _c_', []],
     ['*a ~~b~~ [c]*', 'a b c', ['decoy', 'required']],
   ])('%s', (body, text, expected) => {
     expect(passageOf(body).text).toBe(text);
@@ -269,6 +287,7 @@ describe('authoring diagnostics', () => {
     ['low-§income homes', 'between-cuts', [['error', 'split-piece', '§']]],
     ['a dog[!]', 'piece', [['error', 'empty-run', '[!]']]],
     ['a dog{.}~~,~~', 'piece', [['warning', 'empty-run', '{.}'], ['warning', 'empty-run', '~~,~~']]],
+    ['a <<dog>> ran', 'piece', [['error', 'old-decoy', '<<']]],
     ['a *dog ran', 'piece', [['warning', 'unclosed-emphasis', '*']]],
     ['One. § Two.', 'piece', [['warning', 'ignored-cut', '§']]],
     ['A dog ran.', 'bracketed', [['error', 'no-brackets', 'A dog ran.']]],
@@ -277,12 +296,22 @@ describe('authoring diagnostics', () => {
     ['A [dog] ran.', 'between-cuts', [['error', 'unanswerable', '[dog]']]],
     ['[a § b] x', 'between-cuts', [['error', 'unanswerable', '[a § b]']]],
     ['[a] ~~b~~', 'block', [['error', 'unanswerable', '[a]']]],
-    ['[a|:claim] {and} [b|:evidence]', 'block', [['error', 'two-categories', '[a|:claim]'], ['error', 'two-categories', '[b|:evidence]']]],
+    ['[a|:claim] {and} [b|:evidence]', 'block', [['error', 'two-categories', '[b|:evidence]']]],
+    ['[a] [b] x', 'block', [['error', 'unanswerable', '[a]']]],
     // Fine
     ['[a § b] {x}', 'between-cuts', []],
     ['[a|:claim] {and} [b]', 'block', []],
     ['{A} dog ran. § ~~A~~ dog.', 'between-cuts', []],
   ])('%s (%s)', (passage, pick, expected) => expect(problems(passage, pick)).toEqual(expected));
+
+  it('reports a bad choice once, however many runs are in it', () => {
+    const runs = Array.from({ length: 100 }, (_, i) => `[a${i}]`).join(' ');
+    expect(problems(`${runs} x`, 'block')).toEqual([['error', 'unanswerable', '[a0]']]);
+  });
+
+  it('names the new notation when it meets the old one', () => {
+    expect(build('a <<dog>> ran').diagnostics[0].message).toContain('~~decoy~~');
+  });
 
   it('an error means no activity', () => {
     expect(build('un[happy]').activity).toBeNull();
@@ -338,9 +367,16 @@ describe('sections, scoring rules and properties by ID', () => {
     expect(codes('p\n---\n[x|a]\n---\n---\nb: y')).toEqual([['error', 'unknown-id']]);
   });
 
+  it.each([
+    ['brackets', `${'['.repeat(8000)}x${']'.repeat(8000)}`],
+    ['emphasis', '*a '.repeat(20000)],
+  ])('reports %s nested too deeply', (_, passage) => {
+    expect(codes(`P\n---\n${passage}`)).toEqual([['error', 'too-deep']]);
+  });
+
   it('never throws, whatever the characters', () => {
     const random = randomizer(11);
-    const symbols = ['[', ']', '{', '}', '~', '~~', '*', '**', '|', ':', '§', '\\', '!', '(', ')', '>', '-', '#', ' ', '\n', '\n---\n', 'a', 'bc', '1.'];
+    const symbols = ['[', ']', '{', '}', '~', '~~', '*', '**', '|', ':', '§', '\\', '!', '(', ')', '>', '-', '#', ' ', '\n', '\n---\n', 'a', 'bc', '1.', '<<', '>>'];
     for (let i = 0; i < 3000; i++) {
       const source = Array.from({ length: random(24) }, () => symbols[random(symbols.length)]).join('');
       expect(() => read(source), JSON.stringify(source)).not.toThrow();

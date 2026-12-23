@@ -106,10 +106,9 @@ function inOrder(passage: Passage, groups: Group[]): Group[] {
   return [...groups].sort((a, b) => a.run.first - b.run.first || rank(a) - rank(b));
 }
 
-/** Integers between two ends, inclusive, in either order. */
-function range(a: number, b: number): number[] {
-  const from = Math.min(a, b);
-  return Array.from({ length: Math.abs(a - b) + 1 }, (_, i) => from + i);
+/** Integers from `from` through `to`; none if `to` is less. */
+function range(from: number, to: number): number[] {
+  return Array.from({ length: Math.max(to - from + 1, 0) }, (_, i) => from + i);
 }
 
 // --- Reading marks ---
@@ -155,7 +154,8 @@ export function texts(passage: Passage, marks: Marks): string[] {
 export function setRange(passage: Passage, marks: Marks, from: number, to: number, value: string | null): Marks {
   // Marks must stay over what the passage has.
   if (value !== null && !categoriesOf(passage).includes(value)) return marks;
-  const changed = range(from, to).filter(choice => choice in passage.choices);
+  if (!Number.isInteger(from) || !Number.isInteger(to)) return marks;
+  const changed = range(Math.max(Math.min(from, to), 0), Math.min(Math.max(from, to), passage.choices.length - 1));
   return new Set([
     ...[...marks].filter(mark => !changed.includes(choiceOf(mark))),
     ...(value === null ? [] : changed.map(choice => markOf(choice, value))),

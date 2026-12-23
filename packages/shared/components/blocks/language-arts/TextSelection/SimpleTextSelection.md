@@ -52,6 +52,8 @@ Where notations meet:
   write `[text] (aside)` or `[text]\(aside)`.
 - `[[text](url)]` is a required link. Otherwise, brackets cannot be nested.
 - A backslash makes any punctuation literal: `\[`, `\|`, `\§`.
+- `<<text>>`, the old notation for a decoy, is an error. Write `~~text~~`, or
+  `\<<` to show it.
 
 Links are shown as plain text for now.
 
