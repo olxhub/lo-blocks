@@ -1,7 +1,7 @@
 // packages/shared/components/blocks/language-arts/TextSelection/storedSelection.test.ts
 import { describe, expect, it } from 'vitest';
 import { decode, selectedRanges } from './marks';
-import { fingerprintOf, migrate, readStored, toStored } from './storedSelection';
+import { fingerprintOf, migrate, MIGRATION_RULES, readStored, toStored } from './storedSelection';
 import { at, passageOf } from './testPassages';
 
 const TEXT = 'Learners forget new words quickly.';
@@ -35,6 +35,14 @@ describe('a stored answer', () => {
     const wider = passageOf('Learners forget new words very quickly.');
     expect(selectedRanges(wider, decode(wider, readStored(wider, phrase))).map(({ text }) => text))
       .toEqual(['words very quickly']);
+  });
+
+  it('has a second rule, not in use: only on exactly the text it was made on', () => {
+    const { exactTextOnly } = MIGRATION_RULES;
+    expect(exactTextOnly(passage, stored)).toEqual(stored.spans);
+    expect(exactTextOnly(passageOf('Learners forget new words very quickly.'), stored)).toEqual([]);
+    expect(exactTextOnly(passageOf('[Learners|who] forget new words quickly.'), stored)).toEqual(stored.spans);
+    expect(migrate).toBe(MIGRATION_RULES.keepWhileIdsExist);
   });
 
   it('keeps a span with an assigned ID when its words are rewritten', () => {

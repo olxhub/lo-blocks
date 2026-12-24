@@ -66,10 +66,11 @@
 //      with target=, the learner does. A stored span is kept while both of
 //      its IDs still refer to something in the passage, and is dropped
 //      otherwise. Every answer also holds a fingerprint of the text it was
-//      made on, which nothing reads yet.
+//      made on.
 //
-//      This rule is storedSelection.migrate(), and is in no other place. Its
-//      comment says what the rule gets wrong, and it is expected to change.
+//      This rule is storedSelection.migrate(), and is in no other place. It is
+//      one of two rules kept there, chosen by one line, because we expect to
+//      experiment with it. The comments there say what each gets wrong.
 
 import { z } from 'zod';
 import { core, input } from '@/lib/blocks';
