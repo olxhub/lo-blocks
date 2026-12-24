@@ -3,27 +3,34 @@
 // Data types shared by the grammar, the pure modules, the blocks and the renderer.
 //
 // Vocabulary
-//   Display text  what the learner reads: the source without markup (Passage.text).
-//   Block         a heading, paragraph, quote or list item. Not an OLX block.
-//   Piece         the smallest thing that can be selected: a word.
-//   Run           neighbouring pieces in one block.
-//   Cut           an authored § or a line break. Stretch: the text between two.
-//   Choice        the run that one click takes; pick= decides which runs are choices.
-//   Key           the author's answer: required, optional and decoy runs. A
-//                 choice that meets none is neutral, and wrong if selected.
-//   Marks         the learner's answer in memory: (choice, category) pairs.
-//   Selection     the learner's answer as stored: one record per selected run,
-//                 which it names by an address (address.ts).
-//   Tree          the syntax of a source. Activity: the checked model built from it.
+//   Display text     what the learner reads: the source without markup (Passage.text).
+//   Text block       a heading, paragraph, quote or list item. Not an OLX block.
+//   Token            the smallest thing that can be selected: a word.
+//   Token span       neighbouring tokens in one text block.
+//   Cut              an authored § or a line break. Stretch: the text between two.
+//   Selectable span  the token span that one click takes; pick= decides which
+//                    token spans are selectable spans.
+//   Key              the author's answer: required, optional and decoy key runs.
+//                    A selectable span that meets none is neutral, and wrong if
+//                    selected.
+//   Marks            the learner's answer in memory: (selectable span, category)
+//                    pairs.
+//   Selection        the learner's answer as stored: one record per selected
+//                    token span, which it names by an address (address.ts).
+//   Tree             the syntax of a source. Activity: the checked model built from it.
+//
+// A range is in characters (TextRange, SourceRange). A span is in tokens
+// (TokenSpan, SelectableSpan).
 
 import type { Branded } from '@/lib/types/brand';
 
 // --- Coordinates ---
 //
 // Four kinds of number point into four different things: the display text,
-// the authored source, Passage.pieces and Passage.choices. A value of one kind
-// used as another is always a bug, and at run time nothing tells them apart;
-// these types do. So does Address, for the string that names a run in storage.
+// the authored source, Passage.tokens and Passage.selectables. A value of one
+// kind used as another is always a bug, and at run time nothing tells them
+// apart; these types do. So does Address, for the string that names a token
+// span in storage.
 //
 // Counts, lengths and single offsets are plain numbers. An offset is used
 // beside the text it points into, and added to and compared freely; branding
@@ -59,31 +66,32 @@ export interface SourceRange {
 }
 
 /**
- * An index into Passage.pieces. A Run holds two, both inclusive.
+ * An index into Passage.tokens. A TokenSpan holds two, both inclusive.
  *
- * May index `pieces`, and be compared with another. `first + 1` is a plain
+ * May index `tokens`, and be compared with another. `first + 1` is a plain
  * number again, rightly: it may be past the end. Not to be had from a number
- * or a ChoiceIndex by assignment: indices.ts gives them out, from the array.
+ * or a SelectableIndex by assignment: indices.ts gives them out, from the array.
  */
-export type PieceIndex = Branded<number, 'PieceIndex'>;
+export type TokenIndex = Branded<number, 'TokenIndex'>;
 
 /**
- * An index into Passage.choices: what a click, a mark and an edit name. In
+ * An index into Passage.selectables: what a click, a mark and an edit name. In
  * `from` and `to` the two are inclusive, in either order.
  *
- * The same number is usually also a valid PieceIndex, of some other word,
+ * The same number is usually also a valid TokenIndex, of some other token,
  * which is why the two are types. Given out by indices.ts, and read back in
- * the two places where this block wrote one: a mark, a data-choice attribute.
+ * the two places where this block wrote one: a mark, a data-selectable attribute.
  */
-export type ChoiceIndex = Branded<number, 'ChoiceIndex'>;
+export type SelectableIndex = Branded<number, 'SelectableIndex'>;
 
 /**
- * The stored name of a run: "went.1", "went home", "#verb" (address.ts).
+ * The stored name of a token span: "went.1", "went home", "#verb" (address.ts).
  *
  * Made only by address.addressOf(), so a value of this type is canonical for
  * the passage it was made from. A string from storage is not one, and no cast
- * makes it one: address.resolveAddress() takes any string and gives a Run, or
- * null. Nothing else may be done with an address but store and compare it.
+ * makes it one: address.resolveAddress() takes any string and gives a
+ * TokenSpan, or null. Nothing else may be done with an address but store and
+ * compare it.
  */
 export type Address = Branded<string, 'TextSelectionAddress'>;
 
@@ -108,7 +116,7 @@ interface NodeBase {
   display: TextRange;
 }
 
-/** Within a block, the display ranges of the leaves tile the block's range. */
+/** Within a text block, the display ranges of the leaves tile the text block's range. */
 export type LeafNode = NodeBase & (
   /** `value` is unescaped but not whitespace-normalized; the display slice is. */
   | { type: 'text'; value: string }
@@ -131,15 +139,15 @@ export type ContainerNode = NodeBase & { children: InlineNode[] } & (
 export type InlineNode = LeafNode | ContainerNode;
 
 /** TODO(later): tables and code. Both need a rule for line breaks and indentation. */
-type BlockKind =
+type TextBlockKind =
   | { type: 'heading'; level: number }
   | { type: 'paragraph' }
   | { type: 'blockquote' }
   /** `indent` is the marker's source column; `ordinal` is null for bullets. */
   | { type: 'listItem'; indent: number; ordinal: number | null };
 
-/** Blocks are a flat list. List markers are presentation, not display text. */
-export type Block = NodeBase & { children: InlineNode[] } & BlockKind;
+/** Text blocks are a flat list. List markers are presentation, not display text. */
+export type TextBlock = NodeBase & { children: InlineNode[] } & TextBlockKind;
 
 /** A node as parsed: without display ranges. */
 export type Unplaced<T> = T extends { children: InlineNode[] }
@@ -171,7 +179,7 @@ interface FeedbackById {
 export interface Tree {
   prompt: string;
   /** Null if there is none, which is also a diagnostic. */
-  passage: { blocks: Unplaced<Block>[]; source: SourceRange } | null;
+  passage: { textBlocks: Unplaced<TextBlock>[]; source: SourceRange } | null;
   rules: (ScoringRule & { source: SourceRange })[];
   feedback: (FeedbackById & { source: SourceRange })[];
 }
@@ -179,33 +187,36 @@ export interface Tree {
 // --- Activity: the one model for the renderer, the graders and validation ---
 
 /**
- * The pick= attribute: one click selects a piece, a stretch, a block, or a run
- * of the key (nothing else can be selected).
+ * The pick= attribute: one click selects a token, a stretch, a text block, or
+ * a key run (nothing else can be selected).
+ *
+ * The values 'piece' and 'block' mean a token and a text block. Authors write
+ * them in OLX and content stores them, so they keep the older words.
  */
 export type PickRule = 'piece' | 'between-cuts' | 'block' | 'bracketed';
 
-export interface Piece extends TextRange {
-  /** Index into Passage.blocks. */
-  block: number;
+export interface Token extends TextRange {
+  /** Index into Passage.textBlocks. */
+  textBlock: number;
   /** What an address calls it (address.ts): unique in the passage. */
   name: string;
 }
 
-/** Neighbouring pieces in one block, both ends inclusive. */
-export interface Run {
-  first: PieceIndex;
-  last: PieceIndex;
+/** Neighbouring tokens in one text block, both ends inclusive. */
+export interface TokenSpan {
+  first: TokenIndex;
+  last: TokenIndex;
 }
 
 /**
- * The range is what is displayed as the choice: a stretch or block with the
- * punctuation attached to its ends.
+ * The range is what is displayed as the selectable span: a stretch or text
+ * block with the punctuation attached to its ends.
  */
-export interface Choice extends Run, TextRange {
+export interface SelectableSpan extends TokenSpan, TextRange {
   role: KeyRole | 'neutral';
 }
 
-export interface KeyRun extends Run {
+export interface KeyRun extends TokenSpan {
   role: KeyRole;
   id?: string;
   category?: string;
@@ -216,14 +227,14 @@ export interface KeyRun extends Run {
  * is a memo key.
  */
 export interface Passage {
-  /** Display text; blocks joined by "\n\n", line breaks "\n". */
+  /** Display text; text blocks joined by "\n\n", line breaks "\n". */
   text: string;
-  blocks: Block[];
+  textBlocks: TextBlock[];
   pick: PickRule;
-  pieces: Piece[];
+  tokens: Token[];
   /** Disjoint, ascending. */
-  choices: Choice[];
-  /** In passage order. Runs without pieces are left out. */
+  selectables: SelectableSpan[];
+  /** In passage order. Key runs without tokens are left out. */
   key: KeyRun[];
   /** Empty when none are declared. */
   categories: string[];

@@ -1,17 +1,17 @@
 // packages/shared/components/blocks/language-arts/TextSelection/useGesture.ts
 //
-// Drag to select: press the mouse on one choice, drag across others, release.
-// Every choice from the first to the last then gets what a click would have
-// given the first: selected if it was not, cleared if it was.
+// Drag to select: press the mouse on one selectable span, drag across others,
+// release. Every selectable span from the first to the last then gets what a
+// click would have given the first: selected if it was not, cleared if it was.
 //
-// A gesture starts with a press on a choice and can end in two ways.
+// A gesture starts with a press on a selectable span and can end in two ways.
 //
-//   Released on another choice
+//   Released on another selectable span
 //     This hook commits the whole range in one edit. The browser's click
-//     event goes to an element that contains both choices, so no checkbox
-//     sees it.
+//     event goes to an element that contains both selectable spans, so no
+//     checkbox sees it.
 //
-//   Released on the same choice
+//   Released on the same selectable span
 //     That is an ordinary click. This hook does nothing to the answer; the
 //     browser's click reaches the checkbox (_ChoiceControl.tsx), which
 //     toggles as it would for the keyboard. Committing here as well would
@@ -28,23 +28,24 @@ import {
   useEffect, useEffectEvent, useLayoutEffect, useRef, useState,
   type DragEvent, type PointerEvent as ReactPointerEvent,
 } from 'react';
-import type { ChoiceIndex, Passage } from './types';
+import type { Passage, SelectableIndex } from './types';
 
 /** A gesture in progress. */
 interface Gesture {
   /** The pointer that pressed. Events from any other pointer are ignored. */
   pointerId: number;
-  /** The choice that was pressed, and the last choice the pointer has reached. */
-  from: ChoiceIndex;
-  to: ChoiceIndex;
+  /** The selectable span that was pressed, and the last one the pointer has reached. */
+  from: SelectableIndex;
+  to: SelectableIndex;
   /**
    * What the range will become on release: this category, or cleared if null.
-   * Decided at the press, from the pressed choice, and fixed for the gesture.
+   * Decided at the press, from the pressed selectable span, and fixed for the
+   * gesture.
    */
   category: string | null;
   /**
-   * True between a release on the pressed choice and the click event that
-   * follows it. The gesture is kept until then so that the anchor is cleared
+   * True between a release on the pressed selectable span and the click event
+   * that follows it. The gesture is kept until then so that the anchor is cleared
    * after the checkbox has toggled.
    */
   released: boolean;
@@ -54,23 +55,23 @@ interface GestureOptions {
   passage: Passage;
   /** False when the answer cannot be changed: no gesture can start, and one in progress ends. */
   enabled: boolean;
-  /** What a press on this choice should do to it: a category, or null to clear. */
-  categoryOnPress: (choiceIndex: ChoiceIndex) => string | null;
-  /** Called with the pressed choice when a gesture starts, and with null when it ends. */
-  setAnchor: (choiceIndex: ChoiceIndex | null) => void;
+  /** What a press on this selectable span should do to it: a category, or null to clear. */
+  categoryOnPress: (selectableIndex: SelectableIndex) => string | null;
+  /** Called with the pressed selectable span when a gesture starts, and with null when it ends. */
+  setAnchor: (selectableIndex: SelectableIndex | null) => void;
   /**
    * Called at most once per gesture, on a release away from the pressed
-   * choice. The arguments are those of marks.setRange().
+   * selectable span. The arguments are those of marks.setRange().
    */
-  commit: (from: ChoiceIndex, to: ChoiceIndex, category: string | null) => void;
+  commit: (from: SelectableIndex, to: SelectableIndex, category: string | null) => void;
 }
 
-/** The choice that a DOM element is in, if it is one of this passage's. */
-function choiceIndexAt(container: Element, element: Element | null): ChoiceIndex | null {
-  const label = element?.closest<HTMLElement>('[data-choice]');
+/** The selectable span that a DOM element is in, if it is one of this passage's. */
+function selectableIndexAt(container: Element, element: Element | null): SelectableIndex | null {
+  const label = element?.closest<HTMLElement>('[data-selectable]');
   if (!label || !container.contains(label)) return null;
-  // The cast is safe: _ChoiceControl.tsx wrote the attribute from a ChoiceIndex.
-  return Number(label.dataset.choice) as ChoiceIndex;
+  // The cast is safe: _ChoiceControl.tsx wrote the attribute from a SelectableIndex.
+  return Number(label.dataset.selectable) as SelectableIndex;
 }
 
 /**
@@ -82,7 +83,7 @@ export function useGesture({ passage, enabled, categoryOnPress, setAnchor, commi
 
   // HACK: the gesture is local state and not a field, against this block's
   // rule that interaction state is in fields. A field would write one event
-  // for every choice a drag crosses. Whether that is too many has not been
+  // for every selectable span a drag crosses. Whether that is too many has not been
   // measured, and the platform has no field yet that batches them.
   //
   // What that costs. The log has the press (gestureAnchor), the answer if the
@@ -101,7 +102,8 @@ export function useGesture({ passage, enabled, categoryOnPress, setAnchor, commi
 
   const onPointerDown = ({ target, pointerId, pointerType, button, ctrlKey }: ReactPointerEvent) => {
     // Only a mouse. The browser captures touch and pen pointers, so the click
-    // after a drag would go to the pressed choice and toggle it a second time.
+    // after a drag would go to the pressed selectable span and toggle it a
+    // second time.
     // TODO(later): dragging with a pen.
     if (!enabled || pointerType !== 'mouse') return;
     // The main button only. Control-click opens the context menu on a Mac, and
@@ -109,7 +111,7 @@ export function useGesture({ passage, enabled, categoryOnPress, setAnchor, commi
     if (button !== 0 || ctrlKey) return;
     // One gesture at a time.
     if (gesture && !gesture.released) return;
-    const from = choiceIndexAt(container.current!, target as Element);
+    const from = selectableIndexAt(container.current!, target as Element);
     if (from === null) return;
     setGesture({ pointerId, from, to: from, category: categoryOnPress(from), released: false });
     setAnchor(from);
@@ -132,7 +134,7 @@ export function useGesture({ passage, enabled, categoryOnPress, setAnchor, commi
   });
 
   // A gesture is abandoned when the passage's text changes, when the answer
-  // is locked, and at unmount: its choice indices no longer mean anything.
+  // is locked, and at unmount: its selectable indices no longer mean anything.
   //
   // The dependencies compare the passage by its text, not by identity, since
   // an equal passage can arrive as a new object. It is a layout effect so
@@ -142,7 +144,7 @@ export function useGesture({ passage, enabled, categoryOnPress, setAnchor, commi
   // know effect events (6.1 does). It asks for endGesture in the dependency
   // list, where an effect event must not be.
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  useLayoutEffect(() => () => endGesture(), [passage.text, passage.choices.length, enabled]);
+  useLayoutEffect(() => () => endGesture(), [passage.text, passage.selectables.length, enabled]);
 
   // The window listeners for the gesture in its current state. They are
   // replaced at every render of the block, because `commit` and `setAnchor`
@@ -159,7 +161,7 @@ export function useGesture({ passage, enabled, categoryOnPress, setAnchor, commi
       setAnchor(null);
     };
     if (gesture.released) {
-      // Released on the pressed choice: wait for the click. It reaches the
+      // Released on the pressed selectable span: wait for the click. It reaches the
       // window after the checkbox has toggled, and then the gesture ends. If
       // any other input arrives first, no click is coming, and the gesture
       // ends there. Those listeners capture, so that a new press ends this
@@ -171,11 +173,11 @@ export function useGesture({ passage, enabled, categoryOnPress, setAnchor, commi
       return () => listeners.abort();
     }
 
-    // The last choice reached. Also in gesture.to, but a release can arrive
+    // The last selectable span reached. Also in gesture.to, but a release can arrive
     // before the render that follows the last move, so the latest is kept here.
     let { to } = gesture;
     const under = ({ clientX, clientY }: PointerEvent) =>
-      choiceIndexAt(container.current!, document.elementFromPoint(clientX, clientY));
+      selectableIndexAt(container.current!, document.elementFromPoint(clientX, clientY));
     const onMove = (event: PointerEvent) => {
       // No button is down, so the release happened where the page could not
       // see it, such as over a system dialog.
@@ -184,8 +186,8 @@ export function useGesture({ passage, enabled, categoryOnPress, setAnchor, commi
         return;
       }
       const reached = under(event);
-      // Over a gap between choices, or outside the passage: the range still
-      // ends at the last choice reached.
+      // Over a gap between selectable spans, or outside the passage: the range
+      // still ends at the last selectable span reached.
       if (reached === null || reached === to) return;
       to = reached;
       setGesture({ ...gesture, to });

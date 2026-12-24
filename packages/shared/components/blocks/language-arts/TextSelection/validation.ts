@@ -2,7 +2,7 @@
 //
 // Finds an author's mistakes that the grammar cannot. The grammar checks
 // syntax: brackets that close, sections in order. These checks need the built
-// passage, because they are about words and choices. For example:
+// passage, because they are about words and selectable spans. For example:
 //
 //   The mo[on rose].
 //     A bracket opens inside a word. Only whole words can be selected.
@@ -31,7 +31,7 @@ const warning = problem('warning');
  * Every problem with the passage.
  *
  * `keyNodes` are the tree nodes the key was built from. The passage's key no
- * longer knows where in the source each run was written; the nodes do, and a
+ * longer knows where in the source each key run was written; the nodes do, and a
  * diagnostic has to point there.
  *
  * `tree` is null when the passage is another block's text (target=), which
@@ -39,9 +39,9 @@ const warning = problem('warning');
  */
 export function validate(passage: Passage, keyNodes: KeyNode[], tree: Tree | null): Diagnostic[] {
   return [
-    ...checkPieces(passage, keyNodes),
+    ...checkTokens(passage, keyNodes),
     ...checkKey(passage, keyNodes),
-    ...checkChoices(passage, keyNodes),
+    ...checkSelectables(passage, keyNodes),
     ...checkPick(passage, tree?.passage ?? null),
     ...(tree ? checkFeedback(tree, keyNodes) : []),
   ];
@@ -49,34 +49,34 @@ export function validate(passage: Passage, keyNodes: KeyNode[], tree: Tree | nul
 
 /**
  * Whether the bracketed node contains a word. Passage.key holds exactly the
- * nodes that do, in the same order, which is how checkChoices() pairs a key
- * run with its node.
+ * nodes that do, in the same order, which is how checkSelectables() pairs a
+ * key run with its node.
  */
-const hasWords = ({ pieces }: Passage, { display }: KeyNode) =>
-  pieces.some(piece => intersect(piece, display));
+const hasWords = ({ tokens }: Passage, { display }: KeyNode) =>
+  tokens.some(token => intersect(token, display));
 
 /** A cut, or the start or end of a bracket, that falls inside a word. */
-function checkPieces({ text, blocks, pieces }: Passage, keyNodes: KeyNode[]): Diagnostic[] {
-  const pieceSplitAt = (offset: number) =>
-    pieces.find(({ start, end }) => start < offset && offset < end);
+function checkTokens({ text, textBlocks, tokens }: Passage, keyNodes: KeyNode[]): Diagnostic[] {
+  const tokenSplitAt = (offset: number) =>
+    tokens.find(({ start, end }) => start < offset && offset < end);
   const check = (node: InlineNode, offsets: number[]) => {
-    const [piece] = offsets.flatMap(offset => pieceSplitAt(offset) ?? []);
-    if (!piece) return [];
-    const word = text.slice(piece.start, piece.end);
+    const [token] = offsets.flatMap(offset => tokenSplitAt(offset) ?? []);
+    if (!token) return [];
+    const word = text.slice(token.start, token.end);
     return [error(
-      'split-piece',
+      'split-token',
       `This falls inside "${word}", which can only be selected whole.`,
       node.source,
     )];
   };
-  const cuts = nodesIn(blocks).filter(node => node.type === 'cut');
+  const cuts = nodesIn(textBlocks).filter(node => node.type === 'cut');
   return [
     ...cuts.flatMap(node => check(node, [node.display.start])),
     ...keyNodes.flatMap(node => check(node, [node.display.start, node.display.end])),
   ];
 }
 
-/** Each bracketed run by itself: its ID, its category, and whether it has words. */
+/** Each key run by itself: its ID, its category, and whether it has words. */
 function checkKey(passage: Passage, keyNodes: KeyNode[]): Diagnostic[] {
   const { categories } = passage;
   return keyNodes.flatMap((node, i) => {
@@ -93,7 +93,7 @@ function checkKey(passage: Passage, keyNodes: KeyNode[]): Diagnostic[] {
       ));
     }
     if (!hasWords(passage, node)) {
-      // A required run without words could never be found. The others are inert.
+      // A required key run without words could never be found. The others are inert.
       const report = role === 'required' ? error : warning;
       found.push(report(
         'empty-run',
@@ -107,22 +107,22 @@ function checkKey(passage: Passage, keyNodes: KeyNode[]): Diagnostic[] {
 }
 
 /**
- * Required choices that no answer could get right: see the pick="block"
- * example at the top. Each problem is reported once per choice, however many
- * key runs are in it.
+ * Required selectable spans that no answer could get right: see the
+ * pick="block" example at the top. Each problem is reported once per
+ * selectable span, however many key runs are in it.
  */
-function checkChoices(passage: Passage, keyNodes: KeyNode[]): Diagnostic[] {
-  const { choices, key } = passage;
+function checkSelectables(passage: Passage, keyNodes: KeyNode[]): Diagnostic[] {
+  const { selectables, key } = passage;
   // nodes[i] is where key[i] was written.
   const nodes = keyNodes.filter(node => hasWords(passage, node));
-  return choices.filter(choice => choice.role === 'required').flatMap(choice => {
+  return selectables.filter(selectable => selectable.role === 'required').flatMap(selectable => {
     const touching = key.flatMap((run, i) =>
-      (meet(run, choice) ? [{ ...run, source: nodes[i].source }] : []));
+      (meet(run, selectable) ? [{ ...run, source: nodes[i].source }] : []));
     const required = touching.filter(run => run.role === 'required');
     const [first, ...others] = required.filter(run => run.category);
     const conflict = others.find(run => run.category !== first.category);
     const found: Diagnostic[] = [];
-    if (!isCovered(choice, touching.filter(run => run.role !== 'decoy'))) {
+    if (!isCovered(selectable, touching.filter(run => run.role !== 'decoy'))) {
       found.push(error(
         'unanswerable',
         'One click selects this required text together with text that counts against the ' +
@@ -148,8 +148,8 @@ function checkChoices(passage: Passage, keyNodes: KeyNode[]): Diagnostic[] {
  * block's text (target=), which is allowed to be empty: the learner may not
  * have written anything yet.
  */
-function checkPick({ blocks, pick, pieces, key }: Passage, authored: Tree['passage']): Diagnostic[] {
-  const [cut] = nodesIn(blocks).filter(node => node.type === 'cut');
+function checkPick({ textBlocks, pick, tokens, key }: Passage, authored: Tree['passage']): Diagnostic[] {
+  const [cut] = nodesIn(textBlocks).filter(node => node.type === 'cut');
   const noBrackets = pick === 'bracketed' && !key.length;
   const found: Diagnostic[] = [];
   if (cut && pick !== 'between-cuts') {
@@ -166,7 +166,7 @@ function checkPick({ blocks, pick, pieces, key }: Passage, authored: Tree['passa
       authored?.source ?? NOWHERE,
     ));
   }
-  if (authored && !pieces.length && !noBrackets) {
+  if (authored && !tokens.length && !noBrackets) {
     found.push(error('empty-passage', 'The passage has nothing to select.', authored.source));
   }
   return found;

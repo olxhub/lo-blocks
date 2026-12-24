@@ -1,32 +1,34 @@
 // packages/shared/components/blocks/language-arts/TextSelection/_ChoiceControl.tsx
 //
-// One choice in the Mark view.
+// One selectable span in the editable rendering: the SelectableControl
+// component. The file keeps its older name until the files are reorganised.
 //
 // To the browser, the keyboard and a screen reader it is a native checkbox,
-// whose label is the choice's text: "forget, checkbox, not checked". To the
-// eye there is no box. The checkbox is invisible, and the text itself shows
-// whether it can be selected, is selected, or has focus (textselection.css).
+// whose label is the selectable span's text: "forget, checkbox, not checked".
+// To the eye there is no box. The checkbox is invisible, and the text itself
+// shows whether it can be selected, is selected, or has focus
+// (textselection.css).
 //
-//   <label data-choice="1">
+//   <label data-selectable="1">
 //     <input type="checkbox">      invisible
 //     <span>forget</span>          styled by state
 //   </label>
 
 import React, { memo, type MouseEvent, type ReactNode } from 'react';
-import type { ChoiceIndex } from './types';
+import type { SelectableIndex } from './types';
 
-interface ChoiceControlProps {
-  choiceIndex: ChoiceIndex;
+interface SelectableControlProps {
+  selectableIndex: SelectableIndex;
   selected: boolean;
   /** Which highlight colour: the index of its category (toneOf in _annotations.tsx). */
   tone: number;
-  /** Set during a drag that would change this choice: what releasing would do. */
+  /** Set during a drag that would change this selectable span: what releasing would do. */
   preview?: 'select' | 'clear';
-  /** DOM id of the label that names this choice's category, if it has one. */
+  /** DOM id of the label that names this selectable span's category, if it has one. */
   describedBy?: string;
   /** Called when the checkbox changes, however that was caused. */
-  onToggle: (choiceIndex: ChoiceIndex) => void;
-  /** The choice's text, already rendered. */
+  onToggle: (selectableIndex: SelectableIndex) => void;
+  /** The selectable span's text, already rendered. */
   children: ReactNode;
 }
 
@@ -50,20 +52,25 @@ function forwardClick(event: MouseEvent<HTMLLabelElement>) {
 // TODO(later): one tab stop for a group of words, with arrow keys inside it,
 // once that has been tested with screen readers.
 //
-// memo: avoids re-rendering every choice. A passage can have hundreds, and a
-// drag re-renders the block at every word it crosses. With memo, only the
-// choices whose look changes re-render (a test checks this with 700).
+// memo: avoids re-rendering every selectable span. A passage can have
+// hundreds, and a drag re-renders the block at every word it crosses. With
+// memo, only the selectable spans whose look changes re-render (a test checks
+// this with 700).
 // Replay: the component is a pure function of its props.
-export const ChoiceControl = memo(function ChoiceControl({
-  choiceIndex, selected, tone, preview, describedBy, onToggle, children,
-}: ChoiceControlProps) {
+export const SelectableControl = memo(function SelectableControl({
+  selectableIndex, selected, tone, preview, describedBy, onToggle, children,
+}: SelectableControlProps) {
   return (
-    // data-choice is how useGesture.ts finds which choice is under the pointer.
-    <label className="lo-text-selection__choice" data-choice={choiceIndex} onClick={forwardClick}>
+    // data-selectable is how useGesture.ts finds which selectable span is under the pointer.
+    <label
+      className="lo-text-selection__selectable"
+      data-selectable={selectableIndex}
+      onClick={forwardClick}
+    >
       <input
         type="checkbox"
         checked={selected}
-        onChange={() => onToggle(choiceIndex)}
+        onChange={() => onToggle(selectableIndex)}
         aria-describedby={describedBy}
       />
       <span

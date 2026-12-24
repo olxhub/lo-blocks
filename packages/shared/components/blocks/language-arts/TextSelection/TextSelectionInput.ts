@@ -98,9 +98,10 @@ export const fields = state.fields([
   'targetTextFingerprint',
   // The category that new selections get. Only written when categories= is set.
   'activeCategory',
-  // While a mouse button is down on a choice: that choice's address. Otherwise null.
+  // While a mouse button is down on a selectable span: that selectable span's
+  // address. Otherwise null.
   'gestureAnchor',
-  // TODO(later): the choices a drag has reached. See the HACK in useGesture.ts.
+  // TODO(later): the selectable spans a drag has reached. See the HACK in useGesture.ts.
   // 'gesturePath',
 ]);
 

@@ -2,8 +2,8 @@
 import { describe, expect, it } from 'vitest';
 import { getParserForExtension, pegTemplates } from '@/generated/parserRegistry';
 import { buildActivity, parse } from './passage';
-import { build, choiceTexts, passageOf, PASSAGES, pieceTexts, randomizer } from './testPassages';
-import type { Block, InlineNode, PickRule } from './types';
+import { build, passageOf, PASSAGES, randomizer, selectableTexts, tokenTexts } from './testPassages';
+import type { InlineNode, PickRule, TextBlock } from './types';
 
 const CATEGORIES = ['claim', 'evidence'];
 
@@ -18,12 +18,12 @@ const leaves = (nodes: InlineNode[]): InlineNode[] =>
   nodes.flatMap(n => ('children' in n ? leaves(n.children) : [n]));
 
 describe('document tree and display text', () => {
-  it('recognises blocks without needing blank lines between them', () => {
+  it('recognises text blocks without needing blank lines between them', () => {
     const m = passageOf('# Tides\nThe sea rises.\n- Spring\n  tide\n2) Neap\nAfter the list.\n> Quoted\n> twice\n\nEnd.');
-    expect(m.blocks.map(b => b.type)).toEqual(
+    expect(m.textBlocks.map(b => b.type)).toEqual(
       ['heading', 'paragraph', 'listItem', 'listItem', 'paragraph', 'blockquote', 'paragraph']);
     expect(m.text).toBe('Tides\n\nThe sea rises.\n\nSpring\ntide\n\nNeap\n\nAfter the list.\n\nQuoted\ntwice\n\nEnd.');
-    expect(m.blocks[3]).toMatchObject({ ordinal: 2 });
+    expect(m.textBlocks[3]).toMatchObject({ ordinal: 2 });
   });
 
   it('keeps line breaks, and collapses blank lines and spaces', () => {
@@ -31,7 +31,7 @@ describe('document tree and display text', () => {
   });
 
   it('treats a bullet character as a list marker, but not a year', () => {
-    expect(passageOf('• Rain\n1984. It began.').blocks.map(b => b.type)).toEqual(['listItem', 'paragraph']);
+    expect(passageOf('• Rain\n1984. It began.').textBlocks.map(b => b.type)).toEqual(['listItem', 'paragraph']);
   });
 
   it('gives every node source and display ranges', () => {
@@ -39,11 +39,11 @@ describe('document tree and display text', () => {
     const source = `Prompt\n---\n${passage}`;
     const m = passageOf(passage);
     const seen: Record<string, [string, string]> = {};
-    const visit = (n: InlineNode | Block) => {
+    const visit = (n: InlineNode | TextBlock) => {
       seen[n.type] = [source.slice(n.source.start, n.source.end), m.text.slice(n.display.start, n.display.end)];
       if ('children' in n) n.children.forEach(visit);
     };
-    m.blocks.forEach(visit);
+    m.textBlocks.forEach(visit);
     expect(seen).toMatchObject({
       blockquote: [passage, 'The very old dog\nslept, it snored.'],
       emphasis: ['*very [old|age] dog*', 'very old dog'],
@@ -52,12 +52,12 @@ describe('document tree and display text', () => {
     });
   });
 
-  it('tiles each block with its leaves', () => {
+  it('tiles each text block with its leaves', () => {
     for (const passage of ['a § *b* § [ c ] § ', '§ x §\n § y', 'one ![i](i.png) two', '{}one {} two', '![i](i.png)']) {
-      const { blocks, text } = build(`${passage}\n\nlast`, 'between-cuts').activity!.passage;
-      for (const block of blocks) {
-        const drawn = leaves(block.children).map(n => text.slice(n.display.start, n.display.end)).join('');
-        expect(drawn).toBe(text.slice(block.display.start, block.display.end));
+      const { textBlocks, text } = build(`${passage}\n\nlast`, 'between-cuts').activity!.passage;
+      for (const textBlock of textBlocks) {
+        const drawn = leaves(textBlock.children).map(n => text.slice(n.display.start, n.display.end)).join('');
+        expect(drawn).toBe(text.slice(textBlock.display.start, textBlock.display.end));
       }
       expect(text).not.toMatch(/ {2}| \n|\n /);
     }
@@ -71,9 +71,9 @@ describe('document tree and display text', () => {
   it('accepts CRLF with correct source ranges', () => {
     const source = 'P\r\n---\r\nOne\r\n[two]\r\n';
     const { tree } = parse(source);
-    const { text, blocks } = buildActivity(tree, { pick: 'piece', categories: [] }).activity!.passage;
+    const { text, textBlocks } = buildActivity(tree, { pick: 'piece', categories: [] }).activity!.passage;
     expect(text).toBe('One\ntwo');
-    const at = blocks[0].children[2].source;
+    const at = textBlocks[0].children[2].source;
     expect(source.slice(at.start, at.end)).toBe('[two]');
   });
 });
@@ -83,7 +83,7 @@ describe('links and images', () => {
     const plain = passageOf('See the full report now.');
     const linked = passageOf('See ![logo](a.png) the [full *report*](https://example.org/a_b?c=*) now.\n\n![end](b.png)');
     expect(linked.text).toBe(plain.text);
-    expect(linked.pieces).toEqual(plain.pieces);
+    expect(linked.tokens).toEqual(plain.tokens);
   });
 
   it.each([
@@ -92,8 +92,8 @@ describe('links and images', () => {
     [String.raw`![a\b [c](x)`, String.raw`a\b [c`],
   ])('reads escapes in the alt text of %s', (image, alt) => {
     const p = passageOf(`See ${image}.`);
-    expect(p.blocks[0].children[1]).toMatchObject({ type: 'image', alt, src: 'x' });
-    expect(pieceTexts(p)).toEqual(['See']);
+    expect(p.textBlocks[0].children[1]).toMatchObject({ type: 'image', alt, src: 'x' });
+    expect(tokenTexts(p)).toEqual(['See']);
   });
 
   it('can be inside a key run', () => {
@@ -101,13 +101,13 @@ describe('links and images', () => {
     expect(m.key).toEqual([{ role: 'required', id: 'page', first: 1, last: 2 }]);
   });
 
-  it('are not confused with a required run before a parenthesis', () => {
+  it('are not confused with a required key run before a parenthesis', () => {
     expect(problems('[Rain](or snow) fell.')).toEqual([['error', 'bad-link', '[Rain](']]);
     expect(passageOf(String.raw`[Rain]\(or snow) fell. [Hail] (ice)`).key).toHaveLength(2);
   });
 });
 
-describe('the piece rule for words', () => {
+describe('the token rule for words', () => {
   // Stored answers name words, so a changed row can orphan them.
   it.each([
     ['“Well,” she said—quietly.', ['Well', 'she', 'said', 'quietly']],
@@ -122,72 +122,72 @@ describe('the piece rule for words', () => {
     ['v1.2, 3.5.1, 1,2 and a.b', ['v1.2', '3.5.1', '1,2', 'and', 'a', 'b']],
     ['50 % of $x and 5%', ['50', 'of', 'x', 'and', '5%']],
     ['… • & 🙂 ❤️ yes', ['yes']],
-  ])('%s', (passage, expected) => expect(pieceTexts(passageOf(passage))).toEqual(expected));
+  ])('%s', (passage, expected) => expect(tokenTexts(passageOf(passage))).toEqual(expected));
 
-  it('ignores markup inside a word', () => expect(pieceTexts(passageOf('re*cord*ing'))).toEqual(['recording']));
+  it('ignores markup inside a word', () => expect(tokenTexts(passageOf('re*cord*ing'))).toEqual(['recording']));
 });
 
-describe('choices', () => {
+describe('selectable spans', () => {
   const passage = '# Frogs\nAda:\nFrogs sing. § They “sleep.” §\n…\n\nBen: Do they?';
 
-  it('between-cuts: cuts, line breaks and blocks are boundaries', () => {
+  it('between-cuts: cuts, line breaks and text blocks are boundaries', () => {
     const p = passageOf(passage, 'between-cuts');
-    expect(choiceTexts(p)).toEqual(['Frogs', 'Ada:', 'Frogs sing.', 'They “sleep.”', 'Ben: Do they?']);
+    expect(selectableTexts(p)).toEqual(['Frogs', 'Ada:', 'Frogs sing.', 'They “sleep.”', 'Ben: Do they?']);
     expect(p.text).not.toContain('§');
   });
 
-  it('a cut at the end of a line or block is redundant', () => {
+  it('a cut at the end of a line or text block is redundant', () => {
     const bare = passageOf('One.\nTwo. § Three.\n\nFour.', 'between-cuts');
     const cut = passageOf('One. §\nTwo. § Three. §\n\nFour. §', 'between-cuts');
-    expect([cut.text, cut.pieces, cut.choices]).toEqual([bare.text, bare.pieces, bare.choices]);
+    expect([cut.text, cut.tokens, cut.selectables]).toEqual([bare.text, bare.tokens, bare.selectables]);
   });
 
   it('includes attached punctuation, not what stands apart', () => {
-    expect(choiceTexts(passageOf('🙂 (“Why?”) … § Because — § so.', 'between-cuts'))).toEqual(['(“Why?”)', 'Because', 'so.']);
+    expect(selectableTexts(passageOf('🙂 (“Why?”) … § Because — § so.', 'between-cuts'))).toEqual(['(“Why?”)', 'Because', 'so.']);
   });
 
   it('block: a turn of several lines is one, and so is each paragraph of a quote', () => {
-    expect(choiceTexts(passageOf('# Frogs\nAda:\nFrogs sing.\n\nBen: Do they?\n> One.\n>\n> Two.', 'block')))
+    expect(selectableTexts(passageOf('# Frogs\nAda:\nFrogs sing.\n\nBen: Do they?\n> One.\n>\n> Two.', 'block')))
       .toEqual(['Frogs', 'Ada:\nFrogs sing.', 'Ben: Do they?', 'One.', 'Two.']);
   });
 
   it('piece: each word, without punctuation', () => {
-    expect(choiceTexts(passageOf('Frogs sing, loudly.'))).toEqual(['Frogs', 'sing', 'loudly']);
+    expect(selectableTexts(passageOf('Frogs sing, loudly.'))).toEqual(['Frogs', 'sing', 'loudly']);
   });
 
   it('bracketed: only what is in brackets, without punctuation', () => {
     const p = passageOf('I [went home.] to {the} ~~right~~ home.', 'bracketed');
-    expect(choiceTexts(p)).toEqual(['went home', 'the', 'right']);
-    expect(p.choices.map(c => c.role)).toEqual(['required', 'optional', 'decoy']);
+    expect(selectableTexts(p)).toEqual(['went home', 'the', 'right']);
+    expect(p.selectables.map(c => c.role)).toEqual(['required', 'optional', 'decoy']);
   });
 
   it('have the role of what they contain', () => {
     const p = passageOf('[a b] {c} § {d} § {e} f § ~~g~~ {h} i § [j § k] {l} § m', 'between-cuts');
-    expect(p.choices.map(c => c.role)).toEqual(
+    expect(p.selectables.map(c => c.role)).toEqual(
       ['required', 'optional', 'neutral', 'decoy', 'required', 'required', 'neutral']);
   });
 });
 
-describe.each(PASSAGES)('invariants of the passage: %s', (_, { text, blocks, pieces, choices, key }) => {
-  it('pieces are ascending, without whitespace, each in one block', () => {
-    pieces.forEach(({ start, end, block }, i) => {
+describe.each(PASSAGES)('invariants of the passage: %s', (_, { text, textBlocks, tokens, selectables, key }) => {
+  it('tokens are ascending, without whitespace, each in one text block', () => {
+    tokens.forEach(({ start, end, textBlock }, i) => {
       expect(text.slice(start, end)).toMatch(/^\S+$/);
-      expect(start).toBeGreaterThanOrEqual(i ? pieces[i - 1].end : 0);
-      expect(blocks[block].display.start <= start && end <= blocks[block].display.end).toBe(true);
+      expect(start).toBeGreaterThanOrEqual(i ? tokens[i - 1].end : 0);
+      expect(textBlocks[textBlock].display.start <= start && end <= textBlocks[textBlock].display.end).toBe(true);
     });
   });
 
-  it('choices are disjoint, ascending, each in one block', () => {
-    choices.forEach(({ first, last, start, end }, i) => {
-      expect(first).toBeGreaterThan(i ? choices[i - 1].last : -1);
+  it('selectable spans are disjoint, ascending, each in one text block', () => {
+    selectables.forEach(({ first, last, start, end }, i) => {
+      expect(first).toBeGreaterThan(i ? selectables[i - 1].last : -1);
       expect(last).toBeGreaterThanOrEqual(first);
-      expect(pieces[first].block).toBe(pieces[last].block);
-      expect(start <= pieces[first].start && pieces[last].end <= end).toBe(true);
+      expect(tokens[first].textBlock).toBe(tokens[last].textBlock);
+      expect(start <= tokens[first].start && tokens[last].end <= end).toBe(true);
     });
   });
 
-  it('a choice with required text has otherwise only optional text', () => {
-    for (const { first, last, role } of choices) {
+  it('a selectable span with required text has otherwise only optional text', () => {
+    for (const { first, last, role } of selectables) {
       if (role !== 'required') continue;
       for (let i = first; i <= last; i++) {
         expect(key.some(run => run.role !== 'decoy' && run.first <= i && i <= run.last)).toBe(true);
@@ -203,21 +203,21 @@ describe('another block\'s text', () => {
   it('becomes paragraphs without a key, and nothing in it is markup', () => {
     const { prompt, passage, rules, feedback } = activityOfText('# A [b] § *c*\r\nd\n \n\n---\n\\e')!;
     expect(passage.text).toBe('# A [b] § *c*\nd\n\n---\n\\e');
-    expect(passage.blocks.map(b => b.type)).toEqual(['paragraph', 'paragraph']);
+    expect(passage.textBlocks.map(b => b.type)).toEqual(['paragraph', 'paragraph']);
     expect([prompt, passage.key, rules, feedback]).toEqual(['', [], [], []]);
   });
 
   it.each(['\n', '\r', '\r\n'])('has the line ends of authored passages: %j', newline => {
     for (const [text, pick] of [[`a${newline}b`, 'between-cuts'], [`a${newline}${newline}b`, 'block']] as const) {
       const { passage } = activityOfText(text, pick)!;
-      expect(choiceTexts(passage)).toEqual(['a', 'b']);
+      expect(selectableTexts(passage)).toEqual(['a', 'b']);
       expect(passage.text).toBe(passageOf(text, pick).text);
     }
   });
 
   it('is cut at line breaks only, and may be empty', () => {
-    expect(choiceTexts(activityOfText('One § two.\nThree.', 'between-cuts')!.passage)).toEqual(['One § two.', 'Three.']);
-    expect(activityOfText('')!.passage).toMatchObject({ text: '', pieces: [], choices: [] });
+    expect(selectableTexts(activityOfText('One § two.\nThree.', 'between-cuts')!.passage)).toEqual(['One § two.', 'Three.']);
+    expect(activityOfText('')!.passage).toMatchObject({ text: '', tokens: [], selectables: [] });
     expect(activityOfText('[a]', 'bracketed')).toBeNull();
   });
 });
@@ -235,7 +235,7 @@ describe('answer key', () => {
     expect(p.text).toBe('The old grey dog slowly ate it.');
   });
 
-  it('may span several choices, and may cut through punctuation', () => {
+  it('may span several selectable spans, and may cut through punctuation', () => {
     expect(passageOf('[One. § Two.] § Three.', 'between-cuts').key).toMatchObject([{ first: 0, last: 1 }]);
     expect(passageOf('the [Local Aid Plan (LAP]) began').key).toMatchObject([{ first: 1, last: 4 }]);
   });
@@ -283,8 +283,8 @@ describe('authoring diagnostics', () => {
     ['[dog|id:]', 'piece', [['error', 'bad-suffix', '|']]],
     ['[a|x] [b|x]', 'piece', [['error', 'duplicate-id', '[b|x]']]],
     ['[a|:opinion]', 'piece', [['error', 'undeclared-category', '[a|:opinion]']]],
-    ['un[happy] dog', 'piece', [['error', 'split-piece', '[happy]']]],
-    ['low-§income homes', 'between-cuts', [['error', 'split-piece', '§']]],
+    ['un[happy] dog', 'piece', [['error', 'split-token', '[happy]']]],
+    ['low-§income homes', 'between-cuts', [['error', 'split-token', '§']]],
     ['a dog[!]', 'piece', [['error', 'empty-run', '[!]']]],
     ['a dog{.}~~,~~', 'piece', [['warning', 'empty-run', '{.}'], ['warning', 'empty-run', '~~,~~']]],
     ['a *dog ran', 'piece', [['warning', 'unclosed-emphasis', '*']]],
@@ -303,9 +303,9 @@ describe('authoring diagnostics', () => {
     ['{A} dog ran. § ~~A~~ dog.', 'between-cuts', []],
   ])('%s (%s)', (passage, pick, expected) => expect(problems(passage, pick)).toEqual(expected));
 
-  it('reports a bad choice once, however many runs are in it', () => {
-    const runs = Array.from({ length: 100 }, (_, i) => `[a${i}]`).join(' ');
-    expect(problems(`${runs} x`, 'block')).toEqual([['error', 'unanswerable', '[a0]']]);
+  it('reports a bad selectable span once, however many key runs are in it', () => {
+    const keyRuns = Array.from({ length: 100 }, (_, i) => `[a${i}]`).join(' ');
+    expect(problems(`${keyRuns} x`, 'block')).toEqual([['error', 'unanswerable', '[a0]']]);
   });
 
   it('an error means no activity', () => {

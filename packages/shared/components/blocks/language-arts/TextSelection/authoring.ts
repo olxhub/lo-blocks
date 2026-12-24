@@ -34,9 +34,12 @@ const namesIn = (list?: string) => list?.split(',').map(name => name.trim()) ?? 
 /** The attributes that both blocks accept. */
 export const passageAttributes = {
   ...src,
-  // TODO(later): a `piece` attribute for other kinds of piece than a word
-  // (letters, syllables, punctuation): a rule in passage.findPieces() and a
+  // TODO(later): a `piece` attribute for other kinds of token than a word
+  // (letters, syllables, punctuation): a rule in passage.tokenize() and a
   // spelling in address.ts for each.
+  //
+  // 'piece' and 'block' are the authors' words for a token and a text block
+  // (PickRule in types.ts).
   pick: z.enum(['piece', 'between-cuts', 'block', 'bracketed']).default('piece')
     .describe('What one click selects: a piece, a stretch between cuts (§ or a line break), ' +
       'a block such as a paragraph or list item, or only what the author bracketed'),

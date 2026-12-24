@@ -8,20 +8,20 @@
 // parse() is the grammar (textSelection.pegjs). buildActivity() works in
 // three steps, each of which needs the one before:
 //
-//   1. Display text  The source without its markup: what the learner reads.
-//   2. Pieces        The words of the display text.
-//   3. Choices       What one click selects, which depends on pick=. Each
-//                    gets a role from the key, the author's brackets.
+//   1. Display text      The source without its markup: what the learner reads.
+//   2. Tokens            The words of the display text.
+//   3. Selectable spans  What one click selects, which depends on pick=. Each
+//                        gets a role from the key, the author's brackets.
 //
 // Example. The authored passage
 //
 //   [Feedback helps.] § Praise *alone* does not.
 //
 //   display text   "Feedback helps. Praise alone does not."
-//   pieces         Feedback, helps, Praise, alone, does, not
-//   key            one required run: pieces 0-1
-//   choices, by pick=
-//     piece          six, one per piece; the first two are required
+//   tokens         Feedback, helps, Praise, alone, does, not
+//   key            one required key run: tokens 0-1
+//   selectable spans, by pick=
+//     piece          six, one per token; the first two are required
 //     between-cuts   "Feedback helps." (required), "Praise alone does not."
 //     bracketed      "Feedback helps", and nothing else can be selected
 //     block          the whole paragraph. That mixes required text with
@@ -32,12 +32,12 @@
 
 import { namesOf } from './address';
 import * as grammar from './_textSelectionParser';
-import { pieceIndices } from './indices';
+import { tokenIndices } from './indices';
 import { intersect, isCovered, meet } from './ranges';
 import { isKey, nodesIn, NOWHERE, type KeyNode } from './tree';
 import type {
-  Activity, Block, Choice, Diagnostic, InlineNode, KeyRun, LeafNode, Passage,
-  PassageOptions, PickRule, Piece, Run, TextRange, Tree, Unplaced,
+  Activity, Diagnostic, InlineNode, KeyRun, LeafNode, Passage, PassageOptions, PickRule,
+  SelectableSpan, TextBlock, TextRange, Token, TokenSpan, Tree, Unplaced,
 } from './types';
 import { error, validate } from './validation';
 
@@ -71,14 +71,14 @@ export function parse(source: string): { tree: Tree; diagnostics: Diagnostic[] }
 export function buildActivity(source: Tree | string, options: PassageOptions):
   { activity: Activity | null; diagnostics: Diagnostic[] } {
   const tree = typeof source === 'string' ? treeOfText(source) : source;
-  const { text, blocks } = layOut(tree.passage?.blocks ?? []);
-  const pieces = findPieces(text, blocks);
-  const keyNodes = nodesIn(blocks).filter(isKey);
-  const key = keyNodes.flatMap(node => keyRunOf(node, pieces) ?? []);
-  const choices = findChoices({ text, blocks, pieces, key }, options.pick)
-    .map(choice => ({ ...choice, role: roleOf(choice, key) }));
+  const { text, textBlocks } = layOut(tree.passage?.textBlocks ?? []);
+  const tokens = tokenize(text, textBlocks);
+  const keyNodes = nodesIn(textBlocks).filter(isKey);
+  const key = keyNodes.flatMap(node => keyRunOf(node, tokens) ?? []);
+  const selectables = findSelectables({ text, textBlocks, tokens, key }, options.pick)
+    .map(selectable => ({ ...selectable, role: roleOf(selectable, key) }));
   const passage: Passage = {
-    text, blocks, pick: options.pick, pieces, choices, key, categories: options.categories,
+    text, textBlocks, pick: options.pick, tokens, selectables, key, categories: options.categories,
   };
 
   const diagnostics = validate(passage, keyNodes, typeof source === 'string' ? null : tree);
@@ -100,7 +100,7 @@ export function buildActivity(source: Tree | string, options: PassageOptions):
 function treeOfText(text: string): Tree {
   // The same line endings as the grammar's NewLine rule accepts.
   const paragraphs = text.replace(/\r\n?/g, '\n').split(/\n(?:[ \t]*\n)+/);
-  const blocks = paragraphs.map((paragraph): Unplaced<Block> => ({
+  const textBlocks = paragraphs.map((paragraph): Unplaced<TextBlock> => ({
     type: 'paragraph',
     source: NOWHERE,
     children: paragraph.split('\n').flatMap((value, i): Unplaced<InlineNode>[] => [
@@ -108,7 +108,7 @@ function treeOfText(text: string): Tree {
       { type: 'text', value, source: NOWHERE },
     ]),
   }));
-  return { prompt: '', passage: { blocks, source: NOWHERE }, rules: [], feedback: [] };
+  return { prompt: '', passage: { textBlocks, source: NOWHERE }, rules: [], feedback: [] };
 }
 
 const isLeaf = (node: InlineNode | Unplaced<InlineNode>) => !('children' in node);
@@ -123,11 +123,11 @@ const isLeaf = (node: InlineNode | Unplaced<InlineNode>) => !('children' in node
  * the start or end of a line are dropped. So "One. § Two." has a single space
  * between the sentences, though the source has one on each side of the cut.
  */
-function layOut(blocks: Unplaced<Block>[]): { text: string; blocks: Block[] } {
+function layOut(textBlocks: Unplaced<TextBlock>[]): { text: string; textBlocks: TextBlock[] } {
   let text = '';
-  const placed = blocks.map(block => {
-    const leaves = nodesIn([block]).filter(isLeaf) as Unplaced<LeafNode>[];
-    // A block of only images adds nothing, not even a separator.
+  const placed = textBlocks.map(textBlock => {
+    const leaves = nodesIn([textBlock]).filter(isLeaf) as Unplaced<LeafNode>[];
+    // A text block of only images adds nothing, not even a separator.
     const visible = leaves.some(leaf => leaf.type === 'text' && leaf.value.trim());
     if (visible && text) text += '\n\n';
     const start = text.length;
@@ -137,12 +137,12 @@ function layOut(blocks: Unplaced<Block>[]): { text: string; blocks: Block[] } {
       ranges.set(leaf, { start: text.length, end: text.length + strings[i].length });
       text += strings[i];
     });
-    return place(block, start, ranges) as Block;
+    return place(textBlock, start, ranges) as TextBlock;
   });
-  return { text, blocks: placed };
+  return { text, textBlocks: placed };
 }
 
-/** What each leaf of a block adds to the display text. */
+/** What each leaf of a text block adds to the display text. */
 function displayStrings(leaves: Unplaced<LeafNode>[]): string[] {
   const strings: string[] = [];
   // False at the start of a line and after a space: a space here would double up.
@@ -174,8 +174,8 @@ function displayStrings(leaves: Unplaced<LeafNode>[]): string[] {
  * range at `at`.
  */
 function place(
-  node: Unplaced<Block> | Unplaced<InlineNode>, at: number, ranges: Map<unknown, TextRange>,
-): Block | InlineNode {
+  node: Unplaced<TextBlock> | Unplaced<InlineNode>, at: number, ranges: Map<unknown, TextRange>,
+): TextBlock | InlineNode {
   if (!('children' in node)) return { ...node, display: ranges.get(node)! } as InlineNode;
   let end = at;
   const children = node.children.map(child => {
@@ -183,23 +183,23 @@ function place(
     end = placed.display.end;
     return placed;
   });
-  return { ...node, children, display: { start: at, end } } as Block | InlineNode;
+  return { ...node, children, display: { start: at, end } } as TextBlock | InlineNode;
 }
 
-// --- Step 2. Pieces ---
+// --- Step 2. Tokens ---
 //
-// A piece is what a reader would point at as one thing: a word, a number, a
-// URL. Punctuation, whitespace and emoji are not pieces.
+// A token is what a reader would point at as one thing: a word, a number, a
+// URL. Punctuation, whitespace and emoji are not tokens.
 //
-// Stored answers name pieces by their text (address.ts), so if these rules
+// Stored answers name tokens by their text (address.ts), so if these rules
 // split a passage differently, existing answers stop resolving. That is why
 // the rules are explicit regexes and not Intl.Segmenter, whose output varies
 // between browsers and Node versions.
 //
 // TODO(later): Chinese, Japanese and Thai need another rule: here an unspaced
-// run of text is one piece.
+// run of text is one token.
 
-// A URL or DOI is one piece. It ends in a letter, digit or slash, which leaves
+// A URL or DOI is one token. It ends in a letter, digit or slash, which leaves
 // out the sentence's own punctuation.
 const URL_PATTERN = String.raw`https?:\/\/[^\s<>"“”—]*[\p{L}\p{N}\/]`;
 const DOI_PATTERN = String.raw`10\.\p{Nd}{4,9}\/[^\s<>"“”—]*[\p{L}\p{N}]`;
@@ -224,104 +224,109 @@ const WORD_PATTERN = [
   String.raw`(?:(?<=\p{N})%)?`,
 ].join('');
 
-const PIECE = new RegExp(
+const TOKEN = new RegExp(
   [URL_PATTERN, DOI_PATTERN, INITIALISM_PATTERN, WORD_PATTERN].join('|'),
   'gu',
 );
 
 /**
- * The pieces of the display text, in order. They do not overlap and none is
- * empty. None contains whitespace, so none crosses a block, and address.ts
- * can separate two names with a space.
+ * The tokens of the display text, in order. They do not overlap and none is
+ * empty. None contains whitespace, so none crosses a text block, and
+ * address.ts can separate two names with a space.
  */
-function findPieces(text: string, blocks: Block[]): Piece[] {
-  const words = Array.from(text.matchAll(PIECE));
+function tokenize(text: string, textBlocks: TextBlock[]): Token[] {
+  const words = Array.from(text.matchAll(TOKEN));
   const names = namesOf(words.map(([word]) => word));
-  let block = 0;
+  let textBlock = 0;
   return words.map(({ index, 0: word }, i) => {
     const end = index + word.length;
-    while (blocks[block].display.end < end) block++;
-    return { start: index, end, block, name: names[i] };
+    while (textBlocks[textBlock].display.end < end) textBlock++;
+    return { start: index, end, textBlock, name: names[i] };
   });
 }
 
-// --- Step 3. The key and the choices ---
+// --- Step 3. The key and the selectable spans ---
 
-/** The pieces that a range of text touches, as a run. Null if it touches none. */
-function runTouching(range: TextRange, pieces: Piece[]): Run | null {
-  const touched = pieceIndices(pieces).filter(i => intersect(pieces[i], range));
+/** The tokens that a range of text touches, as a token span. Null if it touches none. */
+function spanTouching(range: TextRange, tokens: Token[]): TokenSpan | null {
+  const touched = tokenIndices(tokens).filter(i => intersect(tokens[i], range));
   return touched.length ? { first: touched[0], last: touched[touched.length - 1] } : null;
 }
 
-function keyRunOf({ role, id, category, display }: KeyNode, pieces: Piece[]): KeyRun | null {
-  const run = runTouching(display, pieces);
-  return run && { ...run, role, ...(id && { id }), ...(category && { category }) };
+function keyRunOf({ role, id, category, display }: KeyNode, tokens: Token[]): KeyRun | null {
+  const tokenSpan = spanTouching(display, tokens);
+  return tokenSpan && { ...tokenSpan, role, ...(id && { id }), ...(category && { category }) };
 }
 
-function findChoices(
-  { text, blocks, pieces, key }: Pick<Passage, 'text' | 'blocks' | 'pieces' | 'key'>, pick: PickRule,
-): (Run & TextRange)[] {
-  // A run with its text range: from its first piece through its last, with no
-  // punctuation around them.
-  const bare = ({ first, last }: Run) =>
-    ({ first, last, start: pieces[first].start, end: pieces[last].end });
+function findSelectables(
+  { text, textBlocks, tokens, key }: Pick<Passage, 'text' | 'textBlocks' | 'tokens' | 'key'>, pick: PickRule,
+): (TokenSpan & TextRange)[] {
+  // A token span with its text range: from its first token through its last,
+  // with no punctuation around them.
+  const bare = ({ first, last }: TokenSpan) =>
+    ({ first, last, start: tokens[first].start, end: tokens[last].end });
+  // 'piece' and 'block' are pick= values as authors write them: a token and
+  // a text block (PickRule in types.ts).
   switch (pick) {
-    case 'piece': return pieceIndices(pieces).map(i => bare({ first: i, last: i }));
-    // Disjoint and ascending, as choices must be: the grammar reports nested brackets.
+    case 'piece': return tokenIndices(tokens).map(i => bare({ first: i, last: i }));
+    // Disjoint and ascending, as selectable spans must be: the grammar reports
+    // nested brackets.
     case 'bracketed': return key.map(bare);
-    case 'block': return stretches(blocks.map(block => block.display), pieces, text);
-    case 'between-cuts': return stretches(blocks.flatMap(betweenCuts), pieces, text);
+    case 'block': return stretches(textBlocks.map(textBlock => textBlock.display), tokens, text);
+    case 'between-cuts': return stretches(textBlocks.flatMap(betweenCuts), tokens, text);
   }
 }
 
 /**
- * The ranges of a block between its cuts: authored § marks and line breaks.
+ * The ranges of a text block between its cuts: authored § marks and line breaks.
  * TODO(later): stretches found by a sentence splitter or an author's pattern.
  */
-function betweenCuts(block: Block): TextRange[] {
-  const cuts = nodesIn([block]).filter(node => node.type === 'cut' || node.type === 'break');
-  const starts = [block.display.start, ...cuts.map(cut => cut.display.end)];
-  const ends = [...cuts.map(cut => cut.display.start), block.display.end];
+function betweenCuts(textBlock: TextBlock): TextRange[] {
+  const cuts = nodesIn([textBlock]).filter(node => node.type === 'cut' || node.type === 'break');
+  const starts = [textBlock.display.start, ...cuts.map(cut => cut.display.end)];
+  const ends = [...cuts.map(cut => cut.display.start), textBlock.display.end];
   return starts.map((start, i) => ({ start, end: ends[i] }));
 }
 
 /**
- * One choice per range. A range with no pieces in it, such as a line holding
- * only "…", is not a choice.
+ * One selectable span per range. A range with no tokens in it, such as a line
+ * holding only "…", is not a selectable span.
  */
-function stretches(ranges: TextRange[], pieces: Piece[], text: string): (Run & TextRange)[] {
+function stretches(ranges: TextRange[], tokens: Token[], text: string): (TokenSpan & TextRange)[] {
   return ranges.flatMap(range => {
-    const run = runTouching(range, pieces);
-    return run ? [{ ...run, ...withPunctuation(run, range, pieces, text) }] : [];
+    const tokenSpan = spanTouching(range, tokens);
+    return tokenSpan
+      ? [{ ...tokenSpan, ...withPunctuation(tokenSpan, range, tokens, text) }]
+      : [];
   });
 }
 
 /**
- * The text of a stretch as displayed: from its first piece to its last, plus
+ * The text of a stretch as displayed: from its first token to its last, plus
  * any punctuation attached to them without a space. `"Really?" she asked.`
  * keeps both quotation marks and the full stop.
  */
-function withPunctuation({ first, last }: Run, within: TextRange, pieces: Piece[], text: string): TextRange {
-  let { start } = pieces[first];
-  let { end } = pieces[last];
+function withPunctuation({ first, last }: TokenSpan, within: TextRange, tokens: Token[], text: string): TextRange {
+  let { start } = tokens[first];
+  let { end } = tokens[last];
   while (start > within.start && text[start - 1].trim()) start--;
   while (end < within.end && text[end].trim()) end++;
   return { start, end };
 }
 
 /**
- * A choice's role, from the key runs it touches. If any is required, the
- * choice is required; otherwise if any is a decoy, it is a decoy. It is
- * optional only if optional runs cover every one of its pieces. Otherwise it
- * is neutral.
+ * A selectable span's role, from the key runs it touches. If any is required,
+ * the selectable span is required; otherwise if any is a decoy, it is a decoy.
+ * It is optional only if optional key runs cover every one of its tokens.
+ * Otherwise it is neutral.
  *
- * A choice that mixes required text with text outside the key also comes out
- * as `required` here. That is an authoring error, which
- * validation.checkChoices() reports.
+ * A selectable span that mixes required text with text outside the key also
+ * comes out as `required` here. That is an authoring error, which
+ * validation.checkSelectables() reports.
  */
-function roleOf(choice: Run, key: KeyRun[]): Choice['role'] {
-  const touching = key.filter(run => meet(run, choice));
+function roleOf(selectable: TokenSpan, key: KeyRun[]): SelectableSpan['role'] {
+  const touching = key.filter(run => meet(run, selectable));
   if (touching.some(run => run.role === 'required')) return 'required';
   if (touching.some(run => run.role === 'decoy')) return 'decoy';
-  return isCovered(choice, touching) ? 'optional' : 'neutral';
+  return isCovered(selectable, touching) ? 'optional' : 'neutral';
 }

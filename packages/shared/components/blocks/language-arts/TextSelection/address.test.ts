@@ -2,21 +2,23 @@
 import { describe, expect, it } from 'vitest';
 import { addressOf, resolveAddress } from './address';
 import { passageOf, PASSAGES } from './testPassages';
-import type { Passage, Run } from './types';
+import type { Passage, TokenSpan } from './types';
 
-function allRuns({ pieces }: Passage): Run[] {
-  return pieces.flatMap(({ block }, first) => pieces.flatMap((piece, last) =>
-    (last >= first && piece.block === block ? [{ first, last }] : [])));
+function allTokenSpans({ tokens }: Passage): TokenSpan[] {
+  return tokens.flatMap(({ textBlock }, first) => tokens.flatMap((token, last) =>
+    (last >= first && token.textBlock === textBlock ? [{ first, last }] : [])));
 }
-const singles = (p: Passage) => p.pieces.map((_, i) => addressOf(p, { first: i, last: i }));
+const singles = (p: Passage) => p.tokens.map((_, i) => addressOf(p, { first: i, last: i }));
 
-describe.each(PASSAGES)('every run of: %s', (_, p) => {
+describe.each(PASSAGES)('every token span of: %s', (_, p) => {
   it('resolves from its address', () => {
-    for (const run of allRuns(p)) expect(resolveAddress(p, addressOf(p, run))).toEqual(run);
+    for (const tokenSpan of allTokenSpans(p)) {
+      expect(resolveAddress(p, addressOf(p, tokenSpan))).toEqual(tokenSpan);
+    }
   });
 
   it('has an address of its own', () => {
-    const addresses = allRuns(p).map(run => addressOf(p, run));
+    const addresses = allTokenSpans(p).map(tokenSpan => addressOf(p, tokenSpan));
     expect(new Set(addresses).size).toBe(addresses.length);
   });
 });
@@ -34,7 +36,7 @@ describe('spelling', () => {
     expect(singles(passageOf('\u00e9 e\u0301'))).toEqual(['\u00e9', '\u00e9.1']);
   });
 
-  it('names a run by its ends, or by the ID of exactly that run', () => {
+  it('names a token span by its ends, or by the ID of exactly that key run', () => {
     const p = passageOf('The [big dog|dog] saw the dog.');
     expect(addressOf(p, { first: 1, last: 2 })).toBe('#dog');
     expect(addressOf(p, { first: 0, last: 2 })).toBe('The dog');
@@ -51,7 +53,7 @@ describe('strict resolution', () => {
     'home I', 'went went', 'home And', '#nope', '#', '#verb out', 'verb', '#went',
   ])('%j does not resolve', address => expect(resolveAddress(p, address)).toBeNull());
 
-  it('accepts the address by pieces of a run that has an ID', () => {
+  it('accepts the address by tokens of a key run that has an ID', () => {
     expect(resolveAddress(passageOf('The child [asks|verb].'), 'asks')).toEqual({ first: 2, last: 2 });
     expect(resolveAddress(p, 'went.2')).toEqual(resolveAddress(p, '#verb'));
   });

@@ -10,8 +10,8 @@ function parseAnnotated(markedText: string): {
   marks: { content: string; span: HighlightSpan }[];
 } {
   const { tree } = parse(`Prompt\n---\n${markedText}`);
-  const { text, pieces, key } = buildActivity(tree, { piece: 'word', pick: 'piece', categories: [] }).activity!.passage;
-  const marks = key.map(({ first, last }) => ({ start: pieces[first].start, end: pieces[last].end })).map(({ start, end }) => ({
+  const { text, tokens, key } = buildActivity(tree, { piece: 'word', pick: 'piece', categories: [] }).activity!.passage;
+  const marks = key.map(({ first, last }) => ({ start: tokens[first].start, end: tokens[last].end })).map(({ start, end }) => ({
     content: text.slice(start, end),
     span: { offset: start, length: end - start },
   }));

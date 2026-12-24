@@ -4,7 +4,7 @@
 //
 //   Radios         A labelled group of radio buttons, for the category that
 //                  new selections get.
-//   SelectionList  "Your selections": each selected run with a menu to
+//   SelectionList  "Your selections": each selected token span with a menu to
 //                  change its category and a button to remove it. Shown
 //                  only when the passage has categories. It lets a learner
 //                  review and fix an answer without finding each word in
@@ -12,7 +12,7 @@
 
 import React, { useEffect, useId, useRef } from 'react';
 import type { SelectedRange } from './marks';
-import type { ChoiceIndex } from './types';
+import type { SelectableIndex } from './types';
 
 interface RadiosProps {
   /** The group's visible name. */
@@ -50,25 +50,25 @@ export function Radios({ legend, options, value, onChange }: RadiosProps) {
 }
 
 interface SelectionListProps {
-  /** The selected runs, in passage order. */
+  /** The selected token spans, in passage order. */
   items: SelectedRange[];
   categories: string[];
   t: (key: string, values?: Record<string, unknown>) => string;
   /**
-   * Called to change a run's category, or with `category` null to remove it.
+   * Called to change a token span's category, or with `category` null to remove it.
    * The arguments are those of marks.setRange().
    */
-  onChange: (from: ChoiceIndex, to: ChoiceIndex, category: string | null) => void;
+  onChange: (from: SelectableIndex, to: SelectableIndex, category: string | null) => void;
 }
 
 export function SelectionList({ items, categories, t, onChange }: SelectionListProps) {
   const heading = useId();
   const group = useRef<HTMLDivElement>(null);
-  // Keeping keyboard focus across a change of category. Changing a run's
-  // category can merge it with a neighbour, and then the menu that had focus
-  // no longer exists. So the handler notes a choice in the run here, and once
-  // the new rows are rendered, the effect below focuses the row that now
-  // holds that choice.
+  // Keeping keyboard focus across a change of category. Changing a token
+  // span's category can merge it with a neighbour, and then the menu that had
+  // focus no longer exists. So the handler notes a selectable span in the
+  // token span here, and once the new rows are rendered, the effect below
+  // focuses the row that now holds that selectable span.
   //
   // useRef: holds a pending focus between an event and the next render.
   // Replay: focus is not in the log, so there is nothing to restore; nothing
@@ -79,11 +79,11 @@ export function SelectionList({ items, categories, t, onChange }: SelectionListP
   // the change has arrived from the store.
   const rows = JSON.stringify(items.map(({ from, to, category }) => [from, to, category]));
   useEffect(() => {
-    const choiceIndex = focusOn.current;
-    if (choiceIndex === null) return;
+    const selectableIndex = focusOn.current;
+    if (selectableIndex === null) return;
     focusOn.current = null;
     const ranges = JSON.parse(rows) as [number, number, string][];
-    const row = ranges.findIndex(([from, to]) => from <= choiceIndex && choiceIndex <= to);
+    const row = ranges.findIndex(([from, to]) => from <= selectableIndex && selectableIndex <= to);
     group.current!.querySelectorAll('select')[row]?.focus();
   }, [rows]);
   return (
@@ -99,7 +99,7 @@ export function SelectionList({ items, categories, t, onChange }: SelectionListP
         <ul>
           {items.map(({ from, to, text, category }, i) => (
             // The key cannot be `from` alone: a stored answer can have the same
-            // choice in two categories, as two rows.
+            // selectable span in two categories, as two rows.
             <li key={`${from}-${items.slice(0, i).filter(item => item.from === from).length}`}>
               <span dir="auto">{text}</span>
               <select

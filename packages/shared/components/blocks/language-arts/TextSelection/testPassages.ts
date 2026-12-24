@@ -5,7 +5,7 @@
 import { expect } from 'vitest';
 import { buildActivity, parse } from './passage';
 import type {
-  Activity, ChoiceIndex, Passage, PassageOptions, PickRule, PieceIndex, SourceRange, TextRange,
+  Activity, Passage, PassageOptions, PickRule, SelectableIndex, SourceRange, TextRange, TokenIndex,
 } from './types';
 
 export function build(body: string, pick: PickRule = 'piece', categories: string[] = []) {
@@ -23,10 +23,10 @@ export function activityFrom(body: string, pick?: PickRule, categories?: string[
 export const passageOf = (...args: Parameters<typeof activityFrom>): Passage =>
   activityFrom(...args).passage;
 
-export const pieceTexts = ({ text, pieces }: Passage) =>
-  pieces.map(({ start, end }) => text.slice(start, end));
-export const choiceTexts = ({ text, choices }: Passage) =>
-  choices.map(({ start, end }) => text.slice(start, end));
+export const tokenTexts = ({ text, tokens }: Passage) =>
+  tokens.map(({ start, end }) => text.slice(start, end));
+export const selectableTexts = ({ text, selectables }: Passage) =>
+  selectables.map(({ start, end }) => text.slice(start, end));
 
 const LEARNER_TEXT = 'I tried § it.\nThen I tried 3.5 more [times].\r\n\r\n \nIt worked, it did.';
 
@@ -35,7 +35,7 @@ const plain = (text: string, options: PassageOptions) =>
 
 /**
  * Repeated words, words that end like an occurrence ("3.5"), IDs, line breaks,
- * blocks, categories: everything that addresses and marks depend on.
+ * text blocks, categories: everything that addresses and marks depend on.
  */
 export const PASSAGES: [string, Passage][] = [
   ['repeats', passageOf(
@@ -52,7 +52,7 @@ export const PASSAGES: [string, Passage][] = [
     'between-cuts',
     ['x', 'y'],
   )],
-  ['blocks', passageOf(
+  ['text blocks', passageOf(
     '# Talk\n[**Ada:**\nWhy? Why?|ada]\n\nBen: Why?\n> Why?\n>\n> Why not?',
     'block',
   )],
@@ -81,10 +81,10 @@ export function randomizer(seed: number): (n: number) => number {
 // Here and not in a *.test.ts file: tsc checks this one, and fails if either
 // line below starts to compile.
 
-export function refusedByTheTypes(piece: PieceIndex, inSource: SourceRange) {
-  // @ts-expect-error an index into pieces is not an index into choices
-  const choice: ChoiceIndex = piece;
+export function refusedByTheTypes(token: TokenIndex, inSource: SourceRange) {
+  // @ts-expect-error an index into tokens is not an index into selectables
+  const selectable: SelectableIndex = token;
   // @ts-expect-error a range of the source is not a range of the display text
   const inDisplay: TextRange = inSource;
-  return [choice, inDisplay];
+  return [selectable, inDisplay];
 }

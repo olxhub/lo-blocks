@@ -26,16 +26,16 @@ export async function mount(olx: string, inputId: string) {
   });
   const { container, reduxStore } = mounted;
   const key = `${TEST_NS}/${inputId}`;
-  const choices = () => Array.from(container.querySelectorAll<HTMLElement>('[data-choice]'));
-  const choice = (text: string) => choices().find(element => element.textContent === text)!;
-  const box = (text: string) => choice(text).querySelector('input')!;
+  const selectables = () => Array.from(container.querySelectorAll<HTMLElement>('[data-selectable]'));
+  const selectable = (text: string) => selectables().find(element => element.textContent === text)!;
+  const box = (text: string) => selectable(text).querySelector('input')!;
   return {
     ...mounted,
     key,
     events,
-    choice,
+    selectable,
     box,
-    checked: () => choices()
+    checked: () => selectables()
       .filter(element => element.querySelector('input')!.checked)
       .map(element => element.textContent),
     stored: () => (reduxStore.getState() as any).application_state.component[key]?.selections,
@@ -57,7 +57,7 @@ export async function mount(olx: string, inputId: string) {
 }
 
 // jsdom has no layout, nor what a PointerEvent adds to a MouseEvent. The
-// helpers find choices by [data-choice], as useGesture.ts does.
+// helpers find selectable spans by [data-selectable], as useGesture.ts does.
 let under: Element = document.body;
 export function installPointer() {
   window.PointerEvent = class extends MouseEvent {

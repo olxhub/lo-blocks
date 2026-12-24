@@ -1,9 +1,9 @@
 // packages/shared/components/blocks/language-arts/TextSelection/TextSelectionCountGrader.ts
 //
 // The block definition of TextSelectionCountGrader. It checks only how many
-// choices the learner selected in a TextSelectionInput, not which ones. It is
-// for prompts with no right answer, such as "choose the two sentences you
-// find most convincing".
+// selectable spans the learner selected in a TextSelectionInput, not which
+// ones. It is for prompts with no right answer, such as "choose the two
+// sentences you find most convincing".
 //
 //   <TextSelectionCountGrader min="2" max="2">
 //     <TextSelectionInput pick="between-cuts">...</TextSelectionInput>
@@ -25,7 +25,7 @@ import { selectionsSchema } from './TextSelectionInput';
 
 export const fields = state.fields(state.graderFields());
 
-/** The grade for `selected` choices, when from `min` to `max` are wanted. */
+/** The grade for `selected` selectable spans, when from `min` to `max` are wanted. */
 export function gradeCount(selected: number, min = 1, max = Infinity): RawGraderResult {
   // As in TextSelectionGrader: nothing selected is not yet an answer.
   if (selected === 0) return { correct: correctness.unsubmitted, message: '' };

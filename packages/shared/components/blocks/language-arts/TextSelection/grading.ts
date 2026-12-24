@@ -14,7 +14,7 @@
 //
 //   [Feedback] helps [learners] when it is ~~frequent~~ and {really} timely.
 //
-// two runs are required, "frequent" is a decoy, and "really" is optional. A
+// two key runs are required, "frequent" is a decoy, and "really" is optional. A
 // learner who selects "Feedback", "frequent" and "really" has
 //
 //   selected 3   required 2   found 1   errors 1
@@ -25,18 +25,18 @@
 // instructors want.
 //
 // TODO(later), each as another grader:
-//   - every choice has to be given a category;
+//   - every selectable span has to be given a category;
 //   - a selection that counts only if another one is right, as evidence for a claim;
 //   - credit by how near the selection is to a target range.
 
 import {
   countSelected, isSelected, selectedRanges, toMarks, type Marks, type SelectedRange,
 } from './marks';
-import { choiceIndices } from './indices';
+import { selectableIndices } from './indices';
 import { meet } from './ranges';
 import {
-  NO_CATEGORY, type Activity, type Choice, type ChoiceIndex, type Condition, type KeyRun,
-  type Passage, type Run,
+  NO_CATEGORY, type Activity, type Condition, type KeyRun, type Passage, type SelectableIndex,
+  type SelectableSpan, type TokenSpan,
 } from './types';
 
 /** The values of the grader's scoring= attribute. See scoreOf(). */
@@ -46,28 +46,28 @@ export type Scoring = typeof SCORING[number];
 /**
  * The counts that score and feedback are computed from.
  *
- * The units differ on purpose. `required` and `found` count runs of the key,
- * because the author bracketed runs: a three-word phrase is one thing to
- * find. `selected` and `errors` count choices, because that is what the
+ * The units differ on purpose. `required` and `found` count key runs, because
+ * the author bracketed key runs: a three-word phrase is one thing to find.
+ * `selected` and `errors` count selectable spans, because that is what the
  * learner clicks.
  */
 export interface Stats {
-  /** Choices the learner has selected. */
+  /** Selectable spans the learner has selected. */
   selected: number;
-  /** Required runs in the key. */
+  /** Required key runs. */
   required: number;
-  /** Required runs selected in full, in their category if they have one. */
+  /** Required key runs selected in full, in their category if they have one. */
   found: number;
   /**
-   * Selected choices that are wrong: neutral or decoy text, or required text
-   * put in the wrong category. One error per choice, however many categories
-   * it is in. Optional text is never an error.
+   * Selected selectable spans that are wrong: neutral or decoy text, or
+   * required text put in the wrong category. One error per selectable span,
+   * however many categories it is in. Optional text is never an error.
    */
   errors: number;
   /**
-   * IDs of the key runs whose authored note should be shown. A required run's
-   * note shows once the whole run is found; an optional or decoy run's note
-   * shows as soon as any part of it is selected.
+   * IDs of the key runs whose authored note should be shown. A required key
+   * run's note shows once the whole key run is found; an optional or decoy key
+   * run's note shows as soon as any part of it is selected.
    */
   notedIds: string[];
 }
@@ -75,24 +75,25 @@ export interface Stats {
 export function computeStats(passage: Passage, marks: Marks): Stats {
   const required = passage.key.filter(run => run.role === 'required');
   const isFound = (run: KeyRun) =>
-    choicesOf(passage, run).every(choiceIndex => isSelected(marks, choiceIndex, run.category));
-  // Neutral and decoy choices are wrong; optional ones are not. A required
-  // choice is wrong only if the key wants a category for it and the learner
-  // has put it in a different one.
-  const isWrong = (choiceIndex: ChoiceIndex) => {
-    const choice = passage.choices[choiceIndex];
-    if (choice.role !== 'required') return choice.role !== 'optional';
-    const wanted = requiredCategoryOf(passage, choice);
+    selectablesOf(passage, run).every(selectableIndex =>
+      isSelected(marks, selectableIndex, run.category));
+  // Neutral and decoy selectable spans are wrong; optional ones are not. A
+  // required selectable span is wrong only if the key wants a category for it
+  // and the learner has put it in a different one.
+  const isWrong = (selectableIndex: SelectableIndex) => {
+    const selectable = passage.selectables[selectableIndex];
+    if (selectable.role !== 'required') return selectable.role !== 'optional';
+    const wanted = requiredCategoryOf(passage, selectable);
     return wanted !== undefined && passage.categories.some(category =>
-      category !== wanted && isSelected(marks, choiceIndex, category));
+      category !== wanted && isSelected(marks, selectableIndex, category));
   };
-  const wrong = choiceIndices(passage.choices).filter(choiceIndex =>
-    isSelected(marks, choiceIndex) && isWrong(choiceIndex));
+  const wrong = selectableIndices(passage.selectables).filter(selectableIndex =>
+    isSelected(marks, selectableIndex) && isWrong(selectableIndex));
   // A note on a required phrase usually says "yes, because...", so it waits
   // until the whole phrase is found.
   const isNoted = (run: KeyRun) => (run.role === 'required'
     ? isFound(run)
-    : choicesOf(passage, run).some(choiceIndex => isSelected(marks, choiceIndex)));
+    : selectablesOf(passage, run).some(selectableIndex => isSelected(marks, selectableIndex)));
   return {
     selected: countSelected(marks),
     required: required.length,
@@ -102,57 +103,58 @@ export function computeStats(passage: Passage, marks: Marks): Stats {
   };
 }
 
-/** The choices that share a piece with `run`. */
-const choicesOf = ({ choices }: Passage, run: Run) =>
-  choiceIndices(choices).filter(choiceIndex => meet(choices[choiceIndex], run));
+/** The selectable spans that share a token with `tokenSpan`. */
+const selectablesOf = ({ selectables }: Passage, tokenSpan: TokenSpan) =>
+  selectableIndices(selectables).filter(selectableIndex =>
+    meet(selectables[selectableIndex], tokenSpan));
 
 /**
- * The category the key requires for a choice. Undefined if any category
- * would do. There is at most one: validation.checkChoices() refuses a choice
- * that is required in two.
+ * The category the key requires for a selectable span. Undefined if any
+ * category would do. There is at most one: validation.checkSelectables()
+ * refuses a selectable span that is required in two.
  */
-const requiredCategoryOf = ({ key }: Passage, choice: Run) =>
-  key.find(run => run.role === 'required' && run.category && meet(run, choice))?.category;
+const requiredCategoryOf = ({ key }: Passage, selectable: TokenSpan) =>
+  key.find(run => run.role === 'required' && run.category && meet(run, selectable))?.category;
 
 /**
- * The correct answer as marks: every required choice, in the category the key
- * requires for it. Used to show the answer, never stored.
+ * The correct answer as marks: every required selectable span, in the category
+ * the key requires for it. Used to show the answer, never stored.
  *
  * Where the key requires no particular category, the mark has NO_CATEGORY,
  * even in a passage that declares categories. Picking one would tell the
- * learner that the category matters there, and would merge the choice into a
- * neighbouring run where it does.
+ * learner that the category matters there, and would merge the selectable span
+ * into a neighbouring token span where it does.
  */
 export function correctMarks(passage: Passage): Marks {
-  const required = passage.choices.filter(choice => choice.role === 'required');
-  return toMarks(passage, required.map(choice => ({
-    run: choice,
-    category: requiredCategoryOf(passage, choice) ?? NO_CATEGORY,
+  const required = passage.selectables.filter(selectable => selectable.role === 'required');
+  return toMarks(passage, required.map(selectable => ({
+    tokenSpan: selectable,
+    category: requiredCategoryOf(passage, selectable) ?? NO_CATEGORY,
   })));
 }
 
 /** A range to mark when the answer is shown, and what the key says about it. */
 export interface AnswerRange extends SelectedRange {
-  role: Exclude<Choice['role'], 'neutral'>;
+  role: Exclude<SelectableSpan['role'], 'neutral'>;
 }
 
 /**
  * Everything to mark when the answer is shown, in passage order: required
  * text (the correct answer), optional text (allowed, not needed) and decoys
- * (tempting, wrong). The ranges follow choices, as selections do, and do not
- * overlap.
+ * (tempting, wrong). The ranges follow selectable spans, as selections do, and
+ * do not overlap.
  */
 export function answerRanges(passage: Passage): AnswerRange[] {
   const withRole = (role: AnswerRange['role'], marks: Marks) =>
     selectedRanges(passage, marks).map(range => ({ ...range, role }));
-  const choicesOfRole = (role: Choice['role']) => {
-    const choices = passage.choices.filter(choice => choice.role === role);
-    return toMarks(passage, choices.map(run => ({ run, category: NO_CATEGORY })));
+  const selectablesOfRole = (role: SelectableSpan['role']) => {
+    const selectables = passage.selectables.filter(selectable => selectable.role === role);
+    return toMarks(passage, selectables.map(tokenSpan => ({ tokenSpan, category: NO_CATEGORY })));
   };
   return [
     ...withRole('required', correctMarks(passage)),
-    ...withRole('optional', choicesOfRole('optional')),
-    ...withRole('decoy', choicesOfRole('decoy')),
+    ...withRole('optional', selectablesOfRole('optional')),
+    ...withRole('decoy', selectablesOfRole('decoy')),
   ].sort((a, b) => a.start - b.start);
 }
 

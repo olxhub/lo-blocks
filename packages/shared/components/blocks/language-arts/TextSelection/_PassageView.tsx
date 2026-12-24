@@ -1,20 +1,20 @@
 // packages/shared/components/blocks/language-arts/TextSelection/_PassageView.tsx
 //
 // The document structure of a passage, as HTML. A passage is a flat list of
-// blocks (types.ts); this file turns each into its element (<p>, <h3>, <li>,
-// <blockquote>) and nests list items into lists.
+// text blocks (types.ts); this file turns each into its element (<p>, <h3>,
+// <li>, <blockquote>) and nests list items into lists.
 //
 // It knows nothing about selections. The caller passes `contentOf`, which
-// supplies what goes inside each block's element (_annotations.tsx).
+// supplies what goes inside each text block's element (_annotations.tsx).
 //
-// The second half of the file, from Part on, renders a block's inline
-// content: text, emphasis, links, images. _annotations.tsx calls it with
-// callbacks for how to draw text and links, which is where the two views
-// differ.
+// The second half of the file, from TextSlice on, renders a text block's
+// inline content: text, emphasis, links, images. _annotations.tsx calls it
+// with callbacks for how to draw text and links, which is where the two
+// renderings differ.
 
 import React, { Fragment, type ReactNode } from 'react';
 import { resolveContentPath } from '@/lib/content/contentPaths';
-import type { Block, ChoiceIndex, InlineNode, Passage, TextRange } from './types';
+import type { InlineNode, Passage, SelectableIndex, TextBlock, TextRange } from './types';
 
 /** A link node of the syntax tree: its href and its range of the display text. */
 export type Link = Extract<InlineNode, { type: 'link' }>;
@@ -25,40 +25,40 @@ const HEADINGS = ['h3', 'h4', 'h5', 'h6'] as const;
 
 interface PassageViewProps {
   passage: Passage;
-  /** What goes inside a block's element. */
-  contentOf: (block: Block) => ReactNode;
+  /** What goes inside a text block's element. */
+  contentOf: (textBlock: TextBlock) => ReactNode;
 }
 
 export function PassageView({ passage, contentOf }: PassageViewProps) {
   const elements: ReactNode[] = [];
-  for (let i = 0; i < passage.blocks.length; i++) {
-    const block = passage.blocks[i];
-    // Each block gets dir="auto", so that a passage can mix left-to-right and
-    // right-to-left paragraphs.
-    if (block.type === 'listItem') {
+  for (let i = 0; i < passage.textBlocks.length; i++) {
+    const textBlock = passage.textBlocks[i];
+    // Each text block gets dir="auto", so that a passage can mix left-to-right
+    // and right-to-left paragraphs.
+    if (textBlock.type === 'listItem') {
       // Gather this item and the list items that follow it, to render together.
       // The loop leaves `i` on the last of them.
-      const items: ListItem[] = [block];
-      let next = passage.blocks[i + 1];
+      const items: ListItem[] = [textBlock];
+      let next = passage.textBlocks[i + 1];
       while (next?.type === 'listItem') {
         items.push(next);
         i++;
-        next = passage.blocks[i + 1];
+        next = passage.textBlocks[i + 1];
       }
       elements.push(<Fragment key={i}>{renderLists(items, contentOf)}</Fragment>);
-    } else if (block.type === 'heading') {
-      const Heading = HEADINGS[Math.min(block.level, HEADINGS.length) - 1];
-      elements.push(<Heading key={i} dir="auto">{contentOf(block)}</Heading>);
-    } else if (block.type === 'blockquote') {
-      elements.push(<blockquote key={i} dir="auto"><p>{contentOf(block)}</p></blockquote>);
+    } else if (textBlock.type === 'heading') {
+      const Heading = HEADINGS[Math.min(textBlock.level, HEADINGS.length) - 1];
+      elements.push(<Heading key={i} dir="auto">{contentOf(textBlock)}</Heading>);
+    } else if (textBlock.type === 'blockquote') {
+      elements.push(<blockquote key={i} dir="auto"><p>{contentOf(textBlock)}</p></blockquote>);
     } else {
-      elements.push(<p key={i} dir="auto">{contentOf(block)}</p>);
+      elements.push(<p key={i} dir="auto">{contentOf(textBlock)}</p>);
     }
   }
   return <>{elements}</>;
 }
 
-type ListItem = Extract<Block, { type: 'listItem' }>;
+type ListItem = Extract<TextBlock, { type: 'listItem' }>;
 
 /**
  * A flat run of list items as nested lists. Items are grouped into a <ul> or
@@ -69,7 +69,9 @@ type ListItem = Extract<Block, { type: 'listItem' }>;
  *     - b            <ul><li>b</li></ul></li>
  *   - c          <li>c</li></ul>
  */
-function renderLists(items: ListItem[], contentOf: (block: Block) => ReactNode): ReactNode[] {
+function renderLists(
+  items: ListItem[], contentOf: (textBlock: TextBlock) => ReactNode,
+): ReactNode[] {
   const lists: ReactNode[] = [];
   let i = 0;
   while (i < items.length) {
@@ -119,26 +121,27 @@ export function linksIn(nodes: InlineNode[]): Link[] {
 // --- Inline content ---
 
 /**
- * A stretch of a block to render. It is either one choice, or text that is
- * not a choice (`choiceIndex: null`): the text between two choices, or, in
- * the Read view, the whole block.
+ * A slice of a text block to render. It is either one selectable span, or
+ * text that is not a selectable span (`selectableIndex: null`): the text
+ * between two selectable spans, or, in the read-only rendering, the whole
+ * text block.
  */
-export interface Part extends TextRange {
-  choiceIndex: ChoiceIndex | null;
+export interface TextSlice extends TextRange {
+  selectableIndex: SelectableIndex | null;
 }
 
 /**
- * Whether a part includes a node, given the node's range. For a node with
+ * Whether a slice includes a node, given the node's range. For a node with
  * text: whether they overlap. A node with no text, such as an image, has an
- * empty range; one that sits exactly at the edge of a choice goes to the part
- * beside the choice, so that an image is never inside a checkbox's label
- * unless it is strictly inside the choice.
+ * empty range; one that sits exactly at the edge of a selectable span goes to
+ * the slice beside the selectable span, so that an image is never inside a
+ * checkbox's label unless it is strictly inside the selectable span.
  */
-export function takes(part: Part, { start, end }: TextRange): boolean {
-  if (start < end) return part.start < end && start < part.end;
-  return part.choiceIndex === null
-    ? part.start <= start && start <= part.end
-    : part.start < start && start < part.end;
+export function takes(slice: TextSlice, { start, end }: TextRange): boolean {
+  if (start < end) return slice.start < end && start < slice.end;
+  return slice.selectableIndex === null
+    ? slice.start <= start && start <= slice.end
+    : slice.start < start && start < slice.end;
 }
 
 /** How the caller wants text and links drawn. */
@@ -148,28 +151,28 @@ interface InlineRenderers {
 }
 
 /**
- * The portion of `nodes` that lies within `part`, rendered. Null if nothing
- * does. Markup that extends past the part is cut at its edge: for the choice
- * "words" in "*new words*", the result is <em>words</em>.
+ * The portion of `nodes` that lies within `slice`, rendered. Null if nothing
+ * does. Markup that extends past the slice is cut at its edge: for the
+ * selectable span "words" in "*new words*", the result is <em>words</em>.
  */
 export function renderInline(
-  nodes: InlineNode[], part: Part, render: InlineRenderers,
+  nodes: InlineNode[], slice: TextSlice, render: InlineRenderers,
 ): ReactNode[] | null {
   const rendered = nodes.map((node, i) => {
-    const content = renderNode(node, part, render);
+    const content = renderNode(node, slice, render);
     return content === null ? null : <Fragment key={i}>{content}</Fragment>;
   });
   return rendered.some(content => content !== null) ? rendered : null;
 }
 
-function renderNode(node: InlineNode, part: Part, render: InlineRenderers): ReactNode {
-  if (!('children' in node) && !takes(part, node.display)) return null;
-  const content = 'children' in node ? renderInline(node.children, part, render) : null;
+function renderNode(node: InlineNode, slice: TextSlice, render: InlineRenderers): ReactNode {
+  if (!('children' in node) && !takes(slice, node.display)) return null;
+  const content = 'children' in node ? renderInline(node.children, slice, render) : null;
   const { start, end } = node.display;
   switch (node.type) {
     case 'text':
       if (start >= end) return null;
-      return render.text({ start: Math.max(start, part.start), end: Math.min(end, part.end) });
+      return render.text({ start: Math.max(start, slice.start), end: Math.min(end, slice.end) });
     case 'break': return <br />;
     case 'cut': return null;
     // An image cannot be selected. Its path is relative to the content root,

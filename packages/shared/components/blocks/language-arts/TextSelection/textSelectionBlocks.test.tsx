@@ -21,14 +21,14 @@ beforeAll(async () => {
 afterEach(() => { cleanup(); });
 
 describe('structure', () => {
-  it('renders the document tree, with each choice one checkbox', async () => {
+  it('renders the document tree, with each selectable span one checkbox', async () => {
     const { container, getByRole } = await mount(inputOlx('doc', [
       '# Tides', 'The *sea rises. § It* falls![moon](moon.png).', '- Spring', '  1. Neap', '> Quoted'].join('\n'),
     'pick="between-cuts"'), 'doc');
 
     expect(getByRole('group', { name: 'Pick some.' })).toBeTruthy();
     expect(getByRole('heading', { level: 3 }).textContent).toBe('Tides');
-    // Emphasis crossing a cut is split; the choices are not.
+    // Emphasis crossing a cut is split; the selectable spans are not.
     const [rises, falls] = Array.from(container.querySelectorAll('p label > span'));
     expect(rises.innerHTML).toBe('The <em>sea rises.</em>');
     expect(falls.innerHTML).toMatch(/^<em>It<\/em> falls<img [^>]*alt="moon"[^>]*>\.$/);
@@ -111,10 +111,10 @@ describe('target=', () => {
   }
 
   it('selects from what the learner wrote, none of it markup', async () => {
-    const { container, box, choice, write, stored, fingerprint, writes } = await mountPage('own');
+    const { container, box, selectable, write, stored, fingerprint, writes } = await mountPage('own');
     write(FIRST);
-    await waitFor(() => expect(choice('Because.')).toBeTruthy());
-    expect(choice('I think so. § [Yes]')).toBeTruthy();
+    await waitFor(() => expect(selectable('Because.')).toBeTruthy());
+    expect(selectable('I think so. § [Yes]')).toBeTruthy();
     expect(container.querySelector('[role="group"]')!.getAttribute('aria-label')).toBe('Passage');
     fireEvent.click(box('Because.'));
     await waitFor(() => expect(container.textContent).toContain('Chosen: Because.; 1, 1.'));
@@ -126,15 +126,15 @@ describe('target=', () => {
   });
 
   it('reads an answer as empty once its text changes, and as it was when the text is back', async () => {
-    const { container, box, choice, checked, write, stored, fingerprint, writes } = await mountPage('edited');
+    const { container, box, selectable, checked, write, stored, fingerprint, writes } = await mountPage('edited');
     write(FIRST);
-    await waitFor(() => expect(choice('Because.')).toBeTruthy());
+    await waitFor(() => expect(selectable('Because.')).toBeTruthy());
     fireEvent.click(box('Because.'));
     await waitFor(() => expect(container.textContent).toContain('✅'));
 
     // "Because." is still there, at the same address.
     write(EDITED);
-    await waitFor(() => expect(choice('I think so!')).toBeTruthy());
+    await waitFor(() => expect(selectable('I think so!')).toBeTruthy());
     await waitFor(() => expect(container.textContent).toContain('Chosen: ; 0, 0.'));
     await waitFor(() => expect(container.textContent).not.toContain('✅'));
     expect(checked()).toEqual([]);
@@ -158,9 +158,9 @@ describe('target=', () => {
   });
 
   it('writes the fingerprint once for a text, not with every answer on it', async () => {
-    const { box, choice, checked, write, fingerprint, writes } = await mountPage('repeated');
+    const { box, selectable, checked, write, fingerprint, writes } = await mountPage('repeated');
     write(FIRST);
-    await waitFor(() => expect(choice('Because.')).toBeTruthy());
+    await waitFor(() => expect(selectable('Because.')).toBeTruthy());
     fireEvent.click(box('Because.'));
     await waitFor(() => expect(checked()).toEqual(['Because.']));
     fireEvent.click(box('I think so. § [Yes]'));
@@ -176,13 +176,13 @@ describe('target=', () => {
   });
 
   it('starts the next answer from nothing, on the new text', async () => {
-    const { container, box, choice, checked, write, stored, fingerprint, writes } = await mountPage('again');
+    const { container, box, selectable, checked, write, stored, fingerprint, writes } = await mountPage('again');
     write(FIRST);
-    await waitFor(() => expect(choice('Because.')).toBeTruthy());
+    await waitFor(() => expect(selectable('Because.')).toBeTruthy());
     fireEvent.click(box('Because.'));
     await waitFor(() => expect(stored()).toEqual([{ span: 'Because' }]));
     write(EDITED);
-    await waitFor(() => expect(choice('I think so!')).toBeTruthy());
+    await waitFor(() => expect(selectable('I think so!')).toBeTruthy());
     fireEvent.click(box('I think so!'));
     await waitFor(() => expect(container.textContent).toContain('Chosen: I think so!; 1, 1.'));
     expect(checked()).toEqual(['I think so!']);
@@ -194,13 +194,13 @@ describe('target=', () => {
   });
 
   it('writes both for the same words selected again on a changed text', async () => {
-    const { box, choice, checked, write, fingerprint, writes } = await mountPage('same');
+    const { box, selectable, checked, write, fingerprint, writes } = await mountPage('same');
     write(FIRST);
-    await waitFor(() => expect(choice('Because.')).toBeTruthy());
+    await waitFor(() => expect(selectable('Because.')).toBeTruthy());
     fireEvent.click(box('Because.'));
     await waitFor(() => expect(checked()).toEqual(['Because.']));
     write(EDITED);
-    await waitFor(() => expect(choice('I think so!')).toBeTruthy());
+    await waitFor(() => expect(selectable('I think so!')).toBeTruthy());
     expect(checked()).toEqual([]);
     fireEvent.click(box('Because.'));
     await waitFor(() => expect(checked()).toEqual(['Because.']));
@@ -211,9 +211,9 @@ describe('target=', () => {
   });
 
   it('reads a stored answer without a fingerprint, or with another, as empty', async () => {
-    const { container, choice, checked, write, writeElsewhere } = await mountPage('bare');
+    const { container, selectable, checked, write, writeElsewhere } = await mountPage('bare');
     write(FIRST);
-    await waitFor(() => expect(choice('Because.')).toBeTruthy());
+    await waitFor(() => expect(selectable('Because.')).toBeTruthy());
     writeElsewhere('selections', [{ span: 'Because' }]);
     writeElsewhere('activeCategory', 'a sign that the write above has arrived');
     await waitFor(() => expect(container.textContent).toContain('Chosen: ; 0, 0.'));
@@ -224,9 +224,9 @@ describe('target=', () => {
   });
 
   it('replays: the logged events give the same fields, and so the same answer', async () => {
-    const { box, choice, checked, write, stored, fingerprint, events, key, reduxStore } = await mountPage('logged');
+    const { box, selectable, checked, write, stored, fingerprint, events, key, reduxStore } = await mountPage('logged');
     write(FIRST);
-    await waitFor(() => expect(choice('Because.')).toBeTruthy());
+    await waitFor(() => expect(selectable('Because.')).toBeTruthy());
     fireEvent.click(box('Because.'));
     await waitFor(() => expect(stored()).toEqual([{ span: 'Because' }]));
     write(EDITED);
@@ -406,7 +406,7 @@ describe('authoring errors', () => {
 
   it('reports warnings but keeps the block', async () => {
     const { container } = await mount(inputOlx('warned', 'One § two.'), 'warned');
-    expect(container.querySelectorAll('[data-choice]')).toHaveLength(2);
+    expect(container.querySelectorAll('[data-selectable]')).toHaveLength(2);
     expect(await errorsIn(inputOlx('warned', 'One § two.'))).toContain('pick="between-cuts"');
   });
 

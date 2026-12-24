@@ -327,11 +327,11 @@ The [cat] sat on the [mat].
       const key = scopedKey('_grader_0');
       return key ? comp[key]?.correct : undefined;
     };
-    const selectionCount = () => container.querySelectorAll('[data-choice] > input:checked').length;
+    const selectionCount = () => container.querySelectorAll('[data-selectable] > input:checked').length;
     // Click a word and wait for the selection to fold into the store (lo_event
     // dispatch is queued) before the caller submits.
     const selectWord = async (word: string, expectedCount: number) => {
-      const label = Array.from(container.querySelectorAll('[data-choice]'))
+      const label = Array.from(container.querySelectorAll('[data-selectable]'))
         .find(s => s.textContent?.trim() === word);
       expect(label, `word "${word}"`).toBeTruthy();
       fireEvent.click(label!);

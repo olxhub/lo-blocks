@@ -15,8 +15,8 @@ description: A passage in which learners select words, phrases, sentences or par
 {
   const diagnostics = [];
   // Context that a PEG cannot express.
-  let block = null;   // the open block; decides which next lines continue it
-  let closer = null;  // what closes the innermost open bracket
+  let textBlock = null;  // the open text block; decides which next lines continue it
+  let closer = null;     // what closes the innermost open bracket
   // Peggy counts braces inside strings too, so keep them paired in actions.
   const CLOSER = { '[': ']', '{': '}', '~~': '~~' };
 
@@ -136,25 +136,25 @@ ExtraSection
 RawLines = (!Separator RawLine)*
 RawLine = [^\r\n]* NewLine / [^\r\n]+
 
-// ─── Passage: blocks ────────────────────────────────────────────────────────
+// ─── Passage: text blocks ───────────────────────────────────────────────────
 
 Passage "passage"
   = lines:(
       EmptyLine { return null; }
-      / !Separator @Block
+      / !Separator @TextBlock
     )* {
-      const blocks = lines.filter(Boolean);
+      const textBlocks = lines.filter(Boolean);
       const { start, end } = here();
-      return { blocks, source: { start: blocks[0]?.source.start ?? start, end } };
+      return { textBlocks, source: { start: textBlocks[0]?.source.start ?? start, end } };
     }
 
 // A flat list: nesting shows only as the `indent` of a list item. The
-// predicate sets `block` for Continuation.
-Block
+// predicate sets `textBlock` for Continuation.
+TextBlock
   = indent:Indent start:Offset kind:(Heading / Blockquote / ListItem / Paragraph)
-    &{ block = { ...kind, indent: indent.length }; return true; }
+    &{ textBlock = { ...kind, indent: indent.length }; return true; }
     content:Inline+ end:Offset LineEnd {
-      const head = kind.type === 'listItem' ? block : kind;
+      const head = kind.type === 'listItem' ? textBlock : kind;
       return { ...head, children: inline(content), source: { start, end } };
     }
 
@@ -173,7 +173,8 @@ QuoteMarker = ">" Blank*
 // A bare ">" separates paragraphs of a quote.
 EmptyLine = BlankLine / Indent QuoteMarker LineEnd
 
-// The next line belongs to the same block if it looks like it, by the kind of block.
+// The next line belongs to the same text block if it looks like it, by the
+// kind of text block.
 LineBreak "line break" = br:BreakNode next:Inline? { return [br, next]; }
 BreakNode
   = Space* NewLine Continuation {
@@ -181,12 +182,12 @@ BreakNode
       return { type: 'break', source: { start, end: start + 1 } };
     }
 Continuation
-  = &{ return block.type === 'blockquote'; } Indent QuoteMarker !LineEnd
-  / &{ return block.type === 'paragraph'; } Indent !BlockStart
-  / indent:Indent &{ return block.type === 'listItem' && indent.length > block.indent; } !BlockStart
-BlockStart = LineEnd / Separator / Heading / QuoteMarker / ListItem
+  = &{ return textBlock.type === 'blockquote'; } Indent QuoteMarker !LineEnd
+  / &{ return textBlock.type === 'paragraph'; } Indent !TextBlockStart
+  / indent:Indent &{ return textBlock.type === 'listItem' && indent.length > textBlock.indent; } !TextBlockStart
+TextBlockStart = LineEnd / Separator / Heading / QuoteMarker / ListItem
 
-// ─── Passage: text inside a block ───────────────────────────────────────────
+// ─── Passage: text inside a text block ──────────────────────────────────────
 
 Inline
   = PlainText / Spaces / LineBreak / Escape / Cut / Image
@@ -343,7 +344,7 @@ Properties "properties by ID"
     }
 FeedbackById "id & id: feedback"
   = ids:IdReference|1.., "&"| ":" text:Feedback { return { ids, text, source: here() }; }
-// Any text: passage.ts reports a name that no run in the passage has.
+// Any text: passage.ts reports a name that no key run in the passage has.
 IdReference = [^&:\r\n]* { return text().trim(); }
 
 // ─── Lines and characters ───────────────────────────────────────────────────

@@ -19,7 +19,7 @@ describe('the correct answer', () => {
     const marks = correctMarks(passage);
     const { found, required, errors } = computeStats(passage, marks);
     expect([found, errors]).toEqual([required, 0]);
-    passage.choices.forEach(({ role }, i) => expect(isSelected(marks, i)).toBe(role === 'required'));
+    passage.selectables.forEach(({ role }, i) => expect(isSelected(marks, i)).toBe(role === 'required'));
   });
 
   it.each([
@@ -49,16 +49,16 @@ describe('the answer by role', () => {
     ]);
   });
 
-  it('is by choices: a stretch has the role that grading gives it', () => {
+  it('is by selectable spans: a stretch has the role that grading gives it', () => {
     expect(roles(passageOf('One ~~two~~ {three} § {four} § [five] § six', 'between-cuts'))).toEqual([
       ['One two three', 'decoy', ''], ['four', 'optional', ''], ['five', 'required', ''],
     ]);
   });
 
-  it.each(PASSAGES)('covers every choice of the key once, and agrees with correctMarks: %s', (_, passage) => {
+  it.each(PASSAGES)('covers every selectable span of the key once, and agrees with correctMarks: %s', (_, passage) => {
     const ranges = answerRanges(passage);
     ranges.slice(1).forEach(({ start }, i) => expect(start).toBeGreaterThanOrEqual(ranges[i].end));
-    passage.choices.forEach(({ role }, i) =>
+    passage.selectables.forEach(({ role }, i) =>
       expect(ranges.find(({ from, to }) => from <= i && i <= to)?.role).toBe(role === 'neutral' ? undefined : role));
     expect(ranges.filter(({ role }) => role === 'required')).toEqual(
       selectedRanges(passage, correctMarks(passage)).map(range => ({ ...range, role: 'required' })));
@@ -104,14 +104,14 @@ describe('statistics, score and feedback', () => {
     }
   });
 
-  it('counts selected choices, apart from what they are worth', () => {
+  it('counts selected selectable spans, apart from what they are worth', () => {
     expect(computeStats(activity.passage, decode(activity.passage, words('The')))).toEqual({
       selected: 1, required: 2, found: 0, errors: 0, notedIds: [],
     });
   });
 });
 
-it('does not grade a passage without required runs, but still gives feedback', () => {
+it('does not grade a passage without required key runs, but still gives feedback', () => {
   const activity = activityFrom('Pick any word.\n---\nfound=0: Noted.');
   expect(scoreOf(computeStats(activity.passage, NONE), 'rightMinusWrong', 1)).toBeNull();
   expect(grade(activity, words('any'))).toEqual({ correct: 'unsubmitted', message: 'Noted.' });
@@ -129,18 +129,18 @@ describe('categories', () => {
   const statsOf = (...records: [string, string][]) =>
     computeStats(p, decode(p, records.map(([span, category]) => ({ span, category }))));
 
-  it('a run with a category is found only in it; one without, in any', () => {
+  it('a key run with a category is found only in it; one without, in any', () => {
     expect(statsOf(['red blue', 'claim'], ['green', 'evidence'])).toMatchObject({ found: 2, errors: 0 });
     expect(statsOf(['red blue', 'evidence'])).toMatchObject({ found: 0, errors: 2 });
   });
 
-  it('part of a run is an error in the wrong category, and nothing in the right one', () => {
+  it('part of a key run is an error in the wrong category, and nothing in the right one', () => {
     expect(statsOf(['red', 'evidence'])).toMatchObject({ found: 0, errors: 1 });
     expect(statsOf(['red', 'claim'])).toMatchObject({ found: 0, errors: 0 });
     expect(statsOf(['red', 'claim'], ['blue', 'evidence'])).toMatchObject({ found: 0, errors: 1 });
   });
 
-  it('a choice stored in both is found, and one error', () => {
+  it('a selectable span stored in both is found, and one error', () => {
     expect(statsOf(['red blue', 'claim'], ['red', 'evidence'])).toMatchObject({ found: 1, errors: 1 });
   });
 });
@@ -171,18 +171,18 @@ describe('scoring', () => {
     expect(scores).toEqual([1, 0.5, 0, 0]);
   });
 
-  it.each(PASSAGES)('is between 0 and 1, and never rises with a wrong choice: %s', (_, p: Passage) => {
+  it.each(PASSAGES)('is between 0 and 1, and never rises with a wrong selectable span: %s', (_, p: Passage) => {
     const random = randomizer(3);
     const value = p.categories[0] ?? '';
-    const wrong = p.choices.flatMap(({ role }, i) => (role === 'neutral' || role === 'decoy' ? [i] : []));
+    const wrong = p.selectables.flatMap(({ role }, i) => (role === 'neutral' || role === 'decoy' ? [i] : []));
     for (let n = 0; n < 40; n++) {
-      const marks = p.choices.reduce<Marks>((m, _choice, i) => (random(2) ? setRange(p, m, i, i, value) : m), NONE);
+      const marks = p.selectables.reduce<Marks>((m, _selectable, i) => (random(2) ? setRange(p, m, i, i, value) : m), NONE);
       for (const scoring of SCORING) {
         const before = scoreOf(computeStats(p, marks), scoring, 0.3);
         if (before === null) continue;
         expect(before).toBeGreaterThanOrEqual(0);
         expect(before).toBeLessThanOrEqual(1);
-        for (const i of wrong.filter(choice => !isSelected(marks, choice))) {
+        for (const i of wrong.filter(selectable => !isSelected(marks, selectable))) {
           expect(scoreOf(computeStats(p, setRange(p, marks, i, i, value)), scoring, 0.3)).toBeLessThanOrEqual(before);
         }
       }
@@ -200,10 +200,10 @@ describe('the note of an ID', () => {
 
   it.each([
     ['solar', ''], ['panels', ''], ['solar panels', 'Renewable.'],
-  ])('of a required run is shown only when all of it is selected: %s', (list, note) =>
+  ])('of a required key run is shown only when all of it is selected: %s', (list, note) =>
     expect(notes('[solar panels|solar] help\n---\n---\nsolar: Renewable.', list)).toBe(note));
 
-  it('of a required run with a category is shown only in that category', () => {
+  it('of a required key run with a category is shown only in that category', () => {
     const body = '[solar panels|solar:b] help\n---\n---\nsolar: Renewable.';
     expect(notes(body, 'solar panels', ['a', 'b'])).toBe('');
     expect(notes(body, 'solar panels', ['b', 'a'])).toBe('Renewable.');
@@ -216,7 +216,7 @@ describe('the note of an ID', () => {
     ['[solar panels|solar] ~~coal plants|coal~~\n---\n---\nsolar & coal: Energy.', 'solar', ''],
     ['[solar panels|solar] ~~coal plants|coal~~\n---\n---\nsolar & coal: Energy.', 'solar plants', 'Energy.'],
     ['[solar panels|solar] ~~coal plants|coal~~\n---\n---\nsolar & coal: Energy.', 'solar panels', 'Energy.'],
-  ])('of a decoy or optional run is shown for any part; of several IDs, when either qualifies: %s / %s', (body, list, note) =>
+  ])('of a decoy or optional key run is shown for any part; of several IDs, when either qualifies: %s / %s', (body, list, note) =>
     expect(notes(body, list)).toBe(note));
 });
 

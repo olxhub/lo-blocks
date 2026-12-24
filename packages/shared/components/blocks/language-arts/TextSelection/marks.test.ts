@@ -9,10 +9,10 @@ import type { Passage } from './types';
 const NONE: Marks = new Set();
 const categoriesOf = (p: Passage) => (p.categories.length ? p.categories : ['']);
 
-/** Any set of marks, several categories to a choice included, which only decoding can produce. */
+/** Any set of marks, several categories to a selectable span included, which only decoding can produce. */
 function randomMarks(p: Passage, random: (n: number) => number): Marks {
-  return new Set(p.choices.flatMap((_, choice) => categoriesOf(p).flatMap(category =>
-    (random(2) ? [...setRange(p, NONE, choice, choice, category)] : []))));
+  return new Set(p.selectables.flatMap((_, selectable) => categoriesOf(p).flatMap(category =>
+    (random(2) ? [...setRange(p, NONE, selectable, selectable, category)] : []))));
 }
 
 const JUNK = [
@@ -42,7 +42,7 @@ describe.each(PASSAGES)('with the passage: %s', (_, p) => {
   });
 
   it('normalize is total, and idempotent, on junk', () => {
-    const spans = [...p.pieces.map(({ start, end }) => p.text.slice(start, end)), 'went.1', '#went', 'nowhere', 'a  b'];
+    const spans = [...p.tokens.map(({ start, end }) => p.text.slice(start, end)), 'went.1', '#went', 'nowhere', 'a  b'];
     const records = Array.from({ length: 100 }, () => Array.from({ length: random(5) }, () => ({
       span: `${spans[random(spans.length)]}${random(2) ? ` ${spans[random(spans.length)]}` : ''}`,
       category: [undefined, 'claim', 'x', 'a', 7][random(5)],
@@ -50,18 +50,18 @@ describe.each(PASSAGES)('with the passage: %s', (_, p) => {
     for (const stored of [...JUNK, ...records]) {
       const once = normalize(p, stored);
       expect(normalize(p, once)).toEqual(once);
-      expect(countSelected(decode(p, stored))).toBeLessThanOrEqual(p.choices.length);
+      expect(countSelected(decode(p, stored))).toBeLessThanOrEqual(p.selectables.length);
     }
   });
 
-  it('setRange sets exactly its choices, in either direction', () => {
-    if (!p.choices.length) return;
+  it('setRange sets exactly its selectable spans, in either direction', () => {
+    if (!p.selectables.length) return;
     for (const marks of samples) {
-      const [from, to] = [random(p.choices.length), random(p.choices.length)];
+      const [from, to] = [random(p.selectables.length), random(p.selectables.length)];
       const value = [null, ...categoriesOf(p)][random(categoriesOf(p).length + 1)];
       const next = setRange(p, marks, from, to, value);
       expect(setRange(p, marks, to, from, value)).toEqual(next);
-      p.choices.forEach((_choice, i) => {
+      p.selectables.forEach((_selectable, i) => {
         const inside = Math.min(from, to) <= i && i <= Math.max(from, to);
         for (const category of categoriesOf(p)) {
           expect(isSelected(next, i, category)).toBe(inside ? category === value : isSelected(marks, i, category));
@@ -71,8 +71,8 @@ describe.each(PASSAGES)('with the passage: %s', (_, p) => {
     }
   });
 
-  it('selecting and then clearing a choice leaves the others alone', () => {
-    p.choices.forEach((_choice, a) => {
+  it('selecting and then clearing a selectable span leaves the others alone', () => {
+    p.selectables.forEach((_selectable, a) => {
       const marks = samples[a % samples.length];
       const cleared = setRange(p, setRange(p, marks, a, a, categoriesOf(p)[0]), a, a, null);
       expect(cleared).toEqual(setRange(p, marks, a, a, null));
@@ -88,7 +88,7 @@ describe.each(PASSAGES)('with the passage: %s', (_, p) => {
       expect(found.map(r => r.start)).toEqual(found.map(r => r.start).sort((a, b) => a - b));
       for (const { from, to, start, end } of found) {
         expect(start < end).toBe(true);
-        expect([p.choices[from].start, p.choices[to].end]).toEqual([start, end]);
+        expect([p.selectables[from].start, p.selectables[to].end]).toEqual([start, end]);
       }
       const again = found.reduce<Marks>((all, { from, to, category }) =>
         new Set([...all, ...setRange(p, NONE, from, to, category)]), NONE);
@@ -128,11 +128,11 @@ describe('normalize, one issue each', () => {
     expect(normalize(passageOf('a [d|stable] c'), spans(['#stable', 'a b']))).toEqual(spans(['#stable']));
   });
 
-  it('partial choice: the record is ignored whole, so repair cannot improve a grade', () => {
+  it('partial selectable span: the record is ignored whole, so repair cannot improve a grade', () => {
     // "a c" begins inside "x a"; "x b" ends inside "b c".
     expect(normalize(cut, [{ span: 'a c', category: 'claim' }, { span: 'x b', category: 'claim' }])).toEqual([]);
     expect(normalize(cut, [{ span: 'x c', category: 'claim' }])).toHaveLength(2);
-    // Inert text between bracketed choices is not part of any.
+    // Inert text between bracketed selectable spans is not part of any.
     expect(normalize(passageOf('[a] b [c]', 'bracketed'), spans(['a c']))).toEqual(spans(['a', 'c']));
   });
 
@@ -140,7 +140,7 @@ describe('normalize, one issue each', () => {
     expect(normalize(passageOf('a b c'), spans(['b c', 'a b', 'b', 'b']))).toEqual(spans(['a c']));
   });
 
-  it('grouping: neighbouring pieces are one record, but not other choices, lines or blocks', () => {
+  it('grouping: neighbouring tokens are one record, but not other selectable spans, lines or text blocks', () => {
     expect(normalize(p, spans(['The', 'big', 'dog', 'asleep', 'The.1', 'dog.1'])))
       .toEqual(spans(['The asleep', 'The.1 dog.1']));
     expect(normalize(passageOf('a b\nc d'), spans(['a d']))).toEqual(spans(['a b', 'c d']));
@@ -175,7 +175,7 @@ describe('reading marks', () => {
       [{ from: 0, to: 0, start: 3, end: 10, text: '“𝒳yz.”', category: 'c' }]);
   });
 
-  it('gives each selection as choices, for the list of selections', () => {
+  it('gives each selection as selectable spans, for the list of selections', () => {
     const p = passageOf('One two, three four', 'piece', ['claim', 'evidence']);
     const marks = setRange(p, setRange(p, NONE, 0, 1, 'evidence'), 3, 3, 'claim');
     expect(selectedRanges(p, marks)).toEqual([
@@ -184,7 +184,7 @@ describe('reading marks', () => {
     ]);
   });
 
-  it('gives the category of a choice: "" without categories, null if not selected', () => {
+  it('gives the category of a selectable span: "" without categories, null if not selected', () => {
     const p = passageOf('a b', 'piece', ['claim', 'evidence']);
     const both = decode(p, [{ span: 'a', category: 'evidence' }, { span: 'a', category: 'claim' }]);
     expect(categoryOf(p, both, 0)).toBe('claim');
@@ -202,7 +202,7 @@ describe('setRange', () => {
     expect(encode(p, marks)).toEqual([{ span: 'a c', category: 'claim' }]);
   });
 
-  it('never leaves the passage: undeclared categories and missing choices change nothing', () => {
+  it('never leaves the passage: undeclared categories and missing selectable spans change nothing', () => {
     const p = passageOf('a b', 'piece', ['claim']);
     expect(setRange(p, NONE, 0, 0, 'other')).toEqual(NONE);
     expect(setRange(p, NONE, 0, 0, '')).toEqual(NONE);

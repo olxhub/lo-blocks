@@ -65,17 +65,17 @@
   max-inline-size: 100%;
 }
 
-/* A drag selects choices, so it must not also select text. */
-.lo-text-selection__passage--mark-view {
+/* A drag selects selectable spans, so it must not also select text. */
+.lo-text-selection__passage--editable {
   -webkit-user-select: none;
   user-select: none;
 }
 
-/* --- Choices --- */
+/* --- Selectable spans --- */
 
 /* Inline, not inline-block: that would let a line begin with the comma after a
  * word, and would reverse the words of a phrase in the other direction. */
-.lo-text-selection__choice {
+.lo-text-selection__selectable {
   position: relative;
   cursor: pointer;
 }
@@ -83,7 +83,7 @@
 /* The checkbox is invisible and lies over its text, on the first line. Not
  * clipped to a pixel: a phone's screen reader finds a control by where the
  * finger is. 1.2em is about the height of a line's text. */
-.lo-text-selection__choice > input {
+.lo-text-selection__selectable > input {
   position: absolute;
   inset-block-start: calc((1.2em - 1lh) / 2);
   inset-inline-start: 0;
@@ -96,16 +96,16 @@
 }
 
 /* As wide as the first line, whose end only an anchor gives: 100% is nothing
- * for a choice that wraps. Without anchors the box is at the start of the text;
- * the rest is still its label. */
-@supports (anchor-scope: --choice) {
-  .lo-text-selection__choice {
-    anchor-name: --choice;
-    anchor-scope: --choice;
+ * for a selectable span that wraps. Without anchors the box is at the start of
+ * the text; the rest is still its label. */
+@supports (anchor-scope: --selectable) {
+  .lo-text-selection__selectable {
+    anchor-name: --selectable;
+    anchor-scope: --selectable;
   }
 
-  .lo-text-selection__choice > input {
-    position-anchor: --choice;
+  .lo-text-selection__selectable > input {
+    position-anchor: --selectable;
     inset-inline-end: anchor(end);
     inline-size: auto;
   }
@@ -113,30 +113,30 @@
 
 /* A fill is taller than its text without moving it, and square, so that the
  * words of one selection and the gaps between them are one bar. */
-.lo-text-selection__choice > span,
+.lo-text-selection__selectable > span,
 .lo-text-selection__passage :is([data-preview], .lo-text-selection__selected) {
   padding-block: 0.2em;
   text-underline-offset: 0.3em;
   text-decoration-skip-ink: none;
 }
 
-/* What can be selected: the gaps in the line show where each choice ends. */
-.lo-text-selection__choice > span {
+/* What can be selected: the gaps in the line show where each selectable span ends. */
+.lo-text-selection__selectable > span {
   text-decoration: underline dotted 1px color-mix(in srgb, currentColor 40%, transparent);
 }
 
 @media (hover: hover) {
   /* :where(), so that it yields to a selection and to a preview. */
-  :where(.lo-text-selection__choice:hover) > span {
+  :where(.lo-text-selection__selectable:hover) > span {
     background-color: color-mix(in srgb, currentColor 9%, transparent);
   }
 
-  .lo-text-selection__choice:hover > .lo-text-selection__selected:not([data-preview]) {
+  .lo-text-selection__selectable:hover > .lo-text-selection__selected:not([data-preview]) {
     text-decoration-thickness: 3px;
   }
 }
 
-.lo-text-selection__choice:has(> input:focus-visible) > span {
+.lo-text-selection__selectable:has(> input:focus-visible) > span {
   outline: var(--lo-focus-ring-width) solid var(--lo-focus-ring);
   outline-offset: 1px;
 }
@@ -148,14 +148,14 @@
 }
 
 .lo-text-selection__open {
-  /* Above the checkbox of a very short choice before it. */
+  /* Above the checkbox of a very short selectable span before it. */
   position: relative;
   padding-inline: 0.3em;
 }
 
 @media (pointer: coarse) {
-  /* Lines far enough apart for a finger to meet one choice. */
-  .lo-text-selection__passage--mark-view {
+  /* Lines far enough apart for a finger to meet one selectable span. */
+  .lo-text-selection__passage--editable {
     line-height: 2.25;
   }
 
@@ -253,7 +253,7 @@
     text-decoration-color: HighlightText;
   }
 
-  .lo-text-selection__choice:has(> input:focus-visible) > span {
+  .lo-text-selection__selectable:has(> input:focus-visible) > span {
     outline-color: CanvasText;
   }
 }
