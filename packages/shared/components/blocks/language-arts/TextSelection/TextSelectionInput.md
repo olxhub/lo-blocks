@@ -128,11 +128,11 @@ draft as a reader would.
   TextSelectionCountGrader can still check that something was marked.
 - *No prompt.* With `target` the input has no source of its own. Put the
   instructions in a Markdown block.
-- *Editing clears the selection.* A selection holds only for exactly the text
-  it was made on. If the learner changes the draft, even by a comma, nothing
-  is selected any more, and they mark it again. Tell learners to finish
-  writing first. If the text returns to exactly what it was, for example by
-  undoing the edit, the selection returns too.
+- *Editing can disturb the selection.* A selection is remembered by its first
+  and last words. If the learner changes the draft, a marked sentence stays
+  marked as long as those two words are still there. It is lost if one of them
+  is changed, and it can move if the same word is added earlier in the draft.
+  Tell learners to finish writing first.
 
 ## A formatted passage
 
@@ -227,20 +227,25 @@ it.
 
 ### Changing a passage
 
-A selection is valid only for exactly the text it was made on. Once the text of
-the passage changes, nothing is selected: not in the passage, not in `@id.value`
-or `@id.selectedSegments`, and not for a grader. This holds when the author
-corrects a typo, when the passage is shown in another language, and, with
-`target`, when the learner edits the other block. It is intended, because the
-same IDs could otherwise refer to different words without anyone noticing. So
-avoid editing a passage that learners have started to answer.
+When the text of a passage changes, a stored selection is read against the new
+text. Each span is kept if both of its IDs still exist, and dropped otherwise.
+This holds when the author corrects a typo, when the passage is shown in
+another language, and, with `target`, when the learner edits the other block.
 
-Changing only the brackets, `§` or the attributes does not change the text. The
-selection then stays, except for parts that can no longer be selected.
+- A span stored by an ID you assigned, such as `verb`, stays on that text
+  however you reword it.
+- A span stored by generated IDs survives changes elsewhere in the passage. It
+  is dropped if its first or last word is changed. It moves, without warning,
+  if a copy of that word is added earlier in the passage, and it grows if words
+  are added between its two ends.
 
-The old selection stays stored, with a fingerprint of the text it was made on
-(a short hash). If the text becomes exactly that text again, the selection is
-back. A new selection replaces it.
+So assign IDs to the text that matters, and avoid adding repeated words to a
+passage that learners have started to answer.
+
+A dropped span stays in storage until the learner changes the selection. If the
+text returns to what it was, the span is selected again. The stored selection
+also holds a fingerprint of the text it was made on (a short hash), which is
+not used yet.
 
 ### Events
 

@@ -50,8 +50,9 @@
 // verb.
 //
 // A generated ID means something only in the passage it was generated for. If
-// an earlier "went" is inserted above, "#went" is then that one. So an answer
-// is stored with a fingerprint of its passage (storedSelection.ts).
+// an earlier "went" is inserted above, "#went" is then that one, and a stored
+// answer follows it there (storedSelection.migrate() says what is done about
+// a passage that changes).
 //
 // TODO(later): IDs that the author assigns to single tokens. The rules agreed
 // for that, so that the generator below need not change:

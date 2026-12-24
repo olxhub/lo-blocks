@@ -62,15 +62,14 @@
 //      answer still replays exactly. And which control has keyboard focus is
 //      not recorded (_Controls.tsx).
 //
-//   6. An answer counts only on the text it was made on. The passage can
-//      change: an author edits it, or, with target=, the learner does. The
-//      same IDs could then refer to other words. So every answer holds a
-//      fingerprint of its text. If that is not the fingerprint of the current
-//      text, every reader sees nothing selected. The answer counts again if
-//      the text returns to what it was.
+//   6. The passage can change under a stored answer: an author edits it, or,
+//      with target=, the learner does. A stored span is kept while both of
+//      its IDs still refer to something in the passage, and is dropped
+//      otherwise. Every answer also holds a fingerprint of the text it was
+//      made on, which nothing reads yet.
 //
-//      This rule is storedSelection.migrate(), and is in no other place. It is
-//      expected to become less strict.
+//      This rule is storedSelection.migrate(), and is in no other place. Its
+//      comment says what the rule gets wrong, and it is expected to change.
 
 import { z } from 'zod';
 import { core, input } from '@/lib/blocks';

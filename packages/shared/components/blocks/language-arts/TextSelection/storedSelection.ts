@@ -8,11 +8,13 @@
 // text it was selected in. They are one value, so one write records an answer
 // and the two cannot disagree.
 //
-// The fingerprint is needed because a token's ID means something only in the
-// passage it was generated for. Suppose "Learners" is selected in "Learners
-// forget new words quickly.", and the author then inserts a sentence before it
-// that also contains "Learners". The stored ID would now refer to the inserted
-// word, and nobody would notice.
+// The passage can change after an answer is stored: an author edits it, it is
+// shown in another language, or, with target=, the learner edits their own
+// text. migrate() below decides what an old answer means on the new text.
+//
+// The fingerprint records which text the answer was made on. Today's rule does
+// not use it. It is stored so that a later rule can tell that the text has
+// changed, and so that an analyst can.
 
 import { z } from 'zod';
 import { epochOf } from '@/lib/crdt/docText';
@@ -39,19 +41,32 @@ export const fingerprintOf = ({ text }: Passage): string => epochOf(text);
  * The migration rule: which spans of a stored answer still apply to this
  * passage, which may not be the one that the answer was made on.
  *
- * Today: all of them if the text is exactly the same, and otherwise none.
+ * Today: all of them. readStored() then normalizes what this returns, which
+ * drops every span with an ID that the passage does not have. So the whole
+ * rule is: a span is kept while both of its IDs still refer to something.
  *
- * This rule is expected to become smarter. When a learner switches language,
- * for example, spans stored by an assigned ID could carry over while those
- * stored by token ID are dropped. Such a rule replaces the body of this
- * function and nothing else. What it returns need not fit the passage, since
- * readStored() normalizes it. It must stay pure: reading never writes, so the
- * stored answer is left as it was.
+ * What that does, for the generated IDs of "Learners forget new words
+ * quickly." with "Learners" selected (#Learners):
+ *
+ *   a word is added: "... new words very quickly."    still selected
+ *   the word is changed: "Students forget ..."        dropped
+ *   a copy is put before it: "Learners really forget. Learners forget ..."
+ *                                  moves to the first "Learners". Wrong, and
+ *                                  nothing reports it.
+ *
+ * The last case is accepted for now. A span also grows if words are added
+ * between its two ends. Spans stored by an assigned ID (ids.ts) have neither
+ * fault, which is one reason for an author to assign IDs.
+ *
+ * This rule is expected to become smarter, for example by using the
+ * fingerprint to treat generated IDs with suspicion once the text has changed.
+ * Such a rule replaces the body of this function and nothing else. It must
+ * stay pure: reading never writes, so the stored answer is left as it was.
  */
 export function migrate(
-  passage: Passage, { spans, fingerprint }: { spans: UntrustedSpan[]; fingerprint: string },
+  _passage: Passage, { spans }: { spans: UntrustedSpan[]; fingerprint: string },
 ): UntrustedSpan[] {
-  return fingerprint === fingerprintOf(passage) ? spans : [];
+  return spans;
 }
 
 /** Any stored value, as the canonical list of the spans that are selected in this passage. */

@@ -121,22 +121,21 @@ describe('whatever is stored', () => {
     await waitFor(() => expect(stored()).toEqual(answerOn('One two three.', [at('#two', '#three')])));
   });
 
-  it('is empty if the author has edited the passage since, and starts again from nothing', async () => {
+  it('keeps what still has its IDs after the author edits the passage, and writes nothing by reading', async () => {
     const BEFORE = 'Learners forget new words quickly.';
-    const AFTER = `Learners really forget new words quickly. ${BEFORE}`;
+    const AFTER = 'Learners forget most words very quickly.';
     const { container, writes, writeElsewhere, checked, stored, box } = await mount(page('inserted', AFTER), 'inserted');
-    // The passage still has the ID "Learners", but now it is the inserted word's.
-    const old = answerOn(BEFORE, [at('#Learners')]);
+    // "new" is gone from the passage; "Learners" is still there.
+    const old = answerOn(BEFORE, [at('#Learners'), at('#new')]);
     writeElsewhere('selection', old);
-    writeElsewhere('activeCategory', 'a sign that the write above has arrived');
-    await waitFor(() => expect(container.textContent).toContain('Chosen: ; 0, 0.'));
-    await waitFor(() => expect(stored()).toEqual(old));
-    expect(checked()).toEqual([]);
-    expect(writes()).toEqual([]);
-    // The same ID, selected on this text, is another answer.
-    fireEvent.click(box('Learners'));
     await waitFor(() => expect(container.textContent).toContain('Chosen: Learners; 1, 1.'));
-    expect(stored()).toEqual(answerOn(AFTER, [at('#Learners')]));
+    expect(stored()).toEqual(old);
+    expect(checked()).toEqual(['Learners']);
+    expect(writes()).toEqual([]);
+    // The next answer is written whole, on this text: the span that no longer fits is gone from storage.
+    fireEvent.click(box('very'));
+    await waitFor(() => expect(checked()).toEqual(['Learners', 'very']));
+    expect(stored()).toEqual(answerOn(AFTER, [at('#Learners'), at('#very')]));
   });
 
   it.each([
@@ -188,7 +187,7 @@ describe('target=', () => {
     expect(writes()).toHaveLength(1);
   });
 
-  it('reads an answer as empty once its text changes, and as it was when the text is back', async () => {
+  it('keeps a selection while the learner edits around it, loses it with its words, and has it back with them', async () => {
     const { container, box, selectable, checked, write, stored, writes } = await mountPage('edited');
     fireEvent.click(box('Because.'));
     await waitFor(() => expect(container.textContent).toContain('✅'));
@@ -196,6 +195,12 @@ describe('target=', () => {
     // "Because." is still there, with the same ID.
     write(EDITED);
     await waitFor(() => expect(selectable('I think so!')).toBeTruthy());
+    expect(checked()).toEqual(['Because.']);
+    expect(container.textContent).toContain('Chosen: Because.; 1, 1.');
+    expect(container.textContent).toContain('✅');
+
+    // Now it is not.
+    write('I think so!');
     await waitFor(() => expect(container.textContent).toContain('Chosen: ; 0, 0.'));
     await waitFor(() => expect(container.textContent).not.toContain('✅'));
     expect(checked()).toEqual([]);
@@ -216,29 +221,16 @@ describe('target=', () => {
     expect(writes()).toHaveLength(2);
   });
 
-  it('starts the next answer from nothing, on the new text', async () => {
+  it('adds the next answer to what was kept, with the fingerprint of the new text', async () => {
     const { container, box, selectable, checked, write, stored, writes } = await mountPage('again');
     fireEvent.click(box('Because.'));
     await waitFor(() => expect(checked()).toEqual(['Because.']));
     write(EDITED);
     await waitFor(() => expect(selectable('I think so!')).toBeTruthy());
     fireEvent.click(box('I think so!'));
-    await waitFor(() => expect(container.textContent).toContain('Chosen: I think so!; 1, 1.'));
-    expect(checked()).toEqual(['I think so!']);
-    expect(stored()).toEqual(answerOn(EDITED, [at('#I', '#so')]));
-    expect(writes()).toHaveLength(2);
-  });
-
-  it('writes an answer for the same words selected again on a changed text', async () => {
-    const { box, selectable, checked, write, stored, writes } = await mountPage('same');
-    fireEvent.click(box('Because.'));
-    await waitFor(() => expect(checked()).toEqual(['Because.']));
-    write(EDITED);
-    await waitFor(() => expect(selectable('I think so!')).toBeTruthy());
-    expect(checked()).toEqual([]);
-    fireEvent.click(box('Because.'));
-    await waitFor(() => expect(checked()).toEqual(['Because.']));
-    expect(stored()).toEqual(answerOn(EDITED, [at('#Because')]));
+    await waitFor(() => expect(container.textContent).toContain('Chosen: I think so! / Because.; 2, 2.'));
+    expect(checked()).toEqual(['I think so!', 'Because.']);
+    expect(stored()).toEqual(answerOn(EDITED, [at('#I', '#so'), at('#Because')]));
     expect(writes()).toHaveLength(2);
   });
 
@@ -246,7 +238,7 @@ describe('target=', () => {
     const { box, checked, write, stored, events, key, reduxStore } = await mountPage('logged');
     fireEvent.click(box('Because.'));
     await waitFor(() => expect(checked()).toEqual(['Because.']));
-    write(EDITED);
+    write('I think so!');
     await waitFor(() => expect(checked()).toEqual([]));
 
     const replayed = replayToEvent(events).component as any;

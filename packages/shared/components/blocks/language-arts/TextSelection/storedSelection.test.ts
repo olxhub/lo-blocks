@@ -1,5 +1,6 @@
 // packages/shared/components/blocks/language-arts/TextSelection/storedSelection.test.ts
 import { describe, expect, it } from 'vitest';
+import { decode, selectedRanges } from './marks';
 import { fingerprintOf, migrate, readStored, toStored } from './storedSelection';
 import { at, passageOf } from './testPassages';
 
@@ -18,12 +19,30 @@ describe('a stored answer', () => {
       .toEqual([at('#words', '#quickly')]);
   });
 
-  it('is not moved to an earlier copy of the word that the author inserts', () => {
-    const edited = passageOf(`Learners really forget new words quickly. ${TEXT}`);
+  it('keeps a span on a changed text while its IDs are there, and is itself unchanged', () => {
     const before = JSON.stringify(stored);
-    expect(readStored(edited, stored)).toEqual([]);
-    expect(migrate(edited, stored)).toEqual([]);
+    expect(readStored(passageOf('Learners forget new words very quickly.'), stored)).toEqual([at('#Learners')]);
+    expect(readStored(passageOf('Students forget new words quickly.'), stored)).toEqual([]);
+    expect(migrate(passageOf('Students forget.'), stored)).toEqual(stored.spans);
     expect(JSON.stringify(stored)).toBe(before);
+  });
+
+  it('known fault: follows a generated ID to an earlier copy of the word, and grows with words put inside', () => {
+    const copied = passageOf(`Learners really forget. ${TEXT}`);
+    const [moved] = selectedRanges(copied, decode(copied, readStored(copied, stored)));
+    expect(moved).toMatchObject({ start: 0, text: 'Learners' });
+    const phrase = { ...stored, spans: [at('#words', '#quickly')] };
+    const wider = passageOf('Learners forget new words very quickly.');
+    expect(selectedRanges(wider, decode(wider, readStored(wider, phrase))).map(({ text }) => text))
+      .toEqual(['words very quickly']);
+  });
+
+  it('keeps a span with an assigned ID when its words are rewritten', () => {
+    const named = passageOf('[Learners|who] forget new words quickly.');
+    const answer = toStored(named, readStored(named, { ...stored, spans: [at('who')] }));
+    const reworded = passageOf('[Most students|who] forget new words quickly.');
+    expect(selectedRanges(reworded, decode(reworded, readStored(reworded, answer))).map(({ text }) => text))
+      .toEqual(['Most students']);
   });
 
   it('survives a change to the brackets, which is no change to the text', () => {
