@@ -1,0 +1,124 @@
+// packages/shared/components/blocks/language-arts/TextSelection/ids.ts
+//
+// The IDs by which a stored answer refers to parts of a passage. Only this
+// module knows how they are made and what they refer to.
+//
+// Every token has an ID, which is its identity in the passage. As everywhere in
+// OLX, an author may choose an ID, and the system generates one where none was
+// chosen. generateTokenIds() is that generator. It builds the ID from the
+// token's text, so that a person can follow an event log, but that is only how
+// it generates: an ID is not a quotation, and must never be used as the text.
+//
+// Every ID refers to a token span, and there are two kinds:
+//
+//   Token ID      "forget.1". Refers to one token. Always generated today: there
+//                 is no syntax yet for an author to give a single token an ID.
+//   Semantic ID   "#verb". Refers to the key span that the author named "verb",
+//                 as in [went|verb], however many tokens it has.
+//
+// The two cannot be confused: "#" is punctuation, so no token begins with it,
+// and so no token's ID does.
+//
+// A stored span has two IDs, `first` and `last`. It runs from the first token
+// of what `first` refers to, through the last token of what `last` refers to.
+// In the passage "I went home, then went out." the six tokens get the IDs
+//
+//   I   went   home   then   went.1   out
+//
+// and these are some of its spans:
+//
+//   the first "went"           { first: 'went', last: 'went' }
+//   "home, then went"          { first: 'home', last: 'went.1' }
+//   the first "went", if the
+//   source has [went|verb]     { first: '#verb', last: '#verb' }
+//
+// The two IDs mark where a span begins and ends. They are not its text, and
+// nothing in them shows what is between.
+//
+// Why a key span the author named is stored by that name: the name says what
+// the text is for. A translated passage can have a key span "verb" too, though
+// it shares no token with this one, and an analyst can count who selected the
+// verb.
+//
+// A generated ID means something only in the passage it was generated for. If an
+// earlier "went" is inserted above, "went" is then that one. So an answer is
+// stored with a fingerprint of its passage (storedSelection.ts).
+//
+// TODO(later):
+//   - Token IDs that the author assigns, supplied before the rest are generated.
+//   - Tokens within a word.
+//   - Text that a learner is still editing needs stable IDs from the editor.
+
+import { findToken } from './indices';
+import type { Passage, SpanEnds, SpanId, TokenSpan } from './types';
+
+/** The one place where a string becomes a SpanId. */
+const mint = (id: string) => id as SpanId;
+
+/**
+ * Generates an ID for each token, given the texts of all tokens in passage
+ * order. passage.ts calls this once and keeps each ID on its token (Token.id).
+ *
+ * The first token with a given text has that text as its ID. Later ones get a
+ * count: "went", "went.1", "went.2". Case matters: "Went" is another text.
+ *
+ * A text that itself ends in a dot and digits gets a count even the first
+ * time, so "3.5" has the ID "3.5.0". Otherwise two tokens could share an ID:
+ * in "3 3 3.1", the second token and the third would both be "3.1". As it is,
+ * their IDs are "3", "3.1" and "3.1.0".
+ */
+export function generateTokenIds(texts: string[]): SpanId[] {
+  const seen = new Map<string, number>();
+  return texts.map(written => {
+    // Composed and decomposed forms of one word count as the same text.
+    const text = written.normalize('NFC');
+    const occurrence = seen.get(text) ?? 0;
+    seen.set(text, occurrence + 1);
+    return mint(occurrence > 0 || /\.[0-9]+$/.test(text) ? `${text}.${occurrence}` : text);
+  });
+}
+
+/** The ID that refers to the key span an author named `name`. */
+const semanticIdOf = (name: string) => mint(`#${name}`);
+
+/**
+ * The IDs to store for a token span. If it is exactly a key span that the
+ * author named, both are that key span's semantic ID. Otherwise they are the
+ * IDs of its first and last tokens, also where a named key span begins or ends
+ * there. So every token span has one stored form, and no two share it.
+ */
+export function idsOf({ tokens, key }: Passage, { first, last }: TokenSpan): SpanEnds {
+  const named = key.find(keySpan => keySpan.id && keySpan.first === first && keySpan.last === last);
+  if (!named?.id) return { first: tokens[first].id, last: tokens[last].id };
+  const id = semanticIdOf(named.id);
+  return { first: id, last: id };
+}
+
+/**
+ * The token span that a stored span covers in this passage, or null. Takes any
+ * strings, since what is in storage may not be the ID of anything here. Such a
+ * string refers to nothing; the nearest match is never guessed.
+ *
+ * This accepts more than idsOf() writes. A named key span can be given by its
+ * tokens, so an author can name a key span, which leaves the passage's text as
+ * it was, without losing the answers stored for it. And the two kinds of ID can
+ * be mixed: { first: '#verb', last: 'home' } is
+ * "went home" in the passage at the top.
+ */
+export function resolveIds(passage: Passage, ids: { first: string; last: string }): TokenSpan | null {
+  const from = resolveId(passage, ids.first);
+  const to = resolveId(passage, ids.last);
+  if (!from || !to) return null;
+  const { first } = from;
+  const { last } = to;
+  const { tokens } = passage;
+  // A token span reads forwards, and stays inside one text block.
+  return first <= last && tokens[first].textBlock === tokens[last].textBlock ? { first, last } : null;
+}
+
+/** The token span that one ID refers to, or null. */
+function resolveId({ tokens, key }: Passage, id: string): TokenSpan | null {
+  const token = findToken(tokens, candidate => candidate.id === id);
+  if (token !== null) return { first: token, last: token };
+  return key.find(keySpan => keySpan.id && semanticIdOf(keySpan.id) === id) ?? null;
+}

@@ -30,8 +30,8 @@
 // This file builds the model whether or not it makes sense. validation.ts
 // then says what is wrong with it.
 
-import { namesOf } from './address';
 import * as grammar from './_textSelectionParser';
+import { generateTokenIds } from './ids';
 import { tokenIndices } from './indices';
 import { intersect, isCovered, meet } from './ranges';
 import { isKey, nodesIn, NOWHERE, type KeyNode } from './tree';
@@ -191,8 +191,9 @@ function place(
 // A token is what a reader would point at as one thing: a word, a number, a
 // URL. Punctuation, whitespace and emoji are not tokens.
 //
-// Stored answers name tokens by their text (address.ts), so if these rules
-// split a passage differently, existing answers stop resolving. That is why
+// Stored answers refer to tokens by IDs, which are generated from their text
+// (ids.ts). So if these rules split a passage differently, the IDs in existing
+// answers no longer refer to the same tokens, or to any. That is why
 // the rules are explicit regexes and not Intl.Segmenter, whose output varies
 // between browsers and Node versions.
 //
@@ -231,17 +232,16 @@ const TOKEN = new RegExp(
 
 /**
  * The tokens of the display text, in order. They do not overlap and none is
- * empty. None contains whitespace, so none crosses a text block, and
- * address.ts can separate two names with a space.
+ * empty. None contains whitespace, so none crosses a text block.
  */
 function tokenize(text: string, textBlocks: TextBlock[]): Token[] {
   const words = Array.from(text.matchAll(TOKEN));
-  const names = namesOf(words.map(([word]) => word));
+  const ids = generateTokenIds(words.map(([word]) => word));
   let textBlock = 0;
   return words.map(({ index, 0: word }, i) => {
     const end = index + word.length;
     while (textBlocks[textBlock].display.end < end) textBlock++;
-    return { start: index, end, textBlock, name: names[i] };
+    return { start: index, end, textBlock, id: ids[i] };
   });
 }
 

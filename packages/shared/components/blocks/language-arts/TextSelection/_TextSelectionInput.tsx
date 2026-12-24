@@ -41,20 +41,18 @@ import { useGraderAnswer } from '@/lib/player/useGraderAnswer';
 import { updateField, useFieldState, useValue } from '@/lib/state';
 import type { RuntimeProps } from '@/lib/types';
 import { DisplayError } from '@/lib/util/debug';
-import { addressOf } from './address';
-import { activityOf, fingerprintOf, parsedOf } from './authoring';
+import { activityOf, parsedOf } from './authoring';
 import { answerRanges } from './grading';
+import { idsOf } from './ids';
 import { countSelected, decode, encode, isSelected, setRange } from './marks';
 import {
   contentOf, markedOf, selectableSlicesOf, toneOf, type SelectionRenderState,
 } from './_annotations';
 import { Radios, SelectionList } from './_Controls';
 import { PassageView } from './_PassageView';
-import { NO_CATEGORY, type SelectableIndex, type Selection, type TextBlock } from './types';
+import { toStored } from './storedSelection';
+import { NO_CATEGORY, type SelectableIndex, type TextBlock } from './types';
 import { useGesture } from './useGesture';
-
-// One array for "nothing stored", so that the default keeps its identity.
-const NO_SELECTIONS: Selection[] = [];
 
 export default function TextSelectionInput(props: RuntimeProps) {
   // --- Content and stored state ---
@@ -77,18 +75,17 @@ export default function TextSelectionInput(props: RuntimeProps) {
   const { t } = useBlockTranslation(props);
   const id = useId();
 
-  // The answer, read through the block's `selections` selector. So it is
-  // already normalized to this passage, and with target= it is empty unless
-  // it was made on the target's current text.
-  const [selections, setSelections] = useFieldState(props, fields.selections, NO_SELECTIONS);
-  // With target= only: the hash of the text the stored answer was made on.
-  const [answeredOn, setAnsweredOn] = useFieldState(props, fields.targetTextFingerprint, null);
+  // What is read and what is written differ. The block's `selection` selector
+  // gives the list of spans that are selected in this passage, already
+  // normalized, and empty if the answer was made on another text. What is
+  // stored is an object around such a list (storedSelection.ts).
+  const [spans, setSelection] = useFieldState(props, fields.selection);
   const [storedCategory, setActiveCategory] = useFieldState(props, fields.activeCategory, null);
   const readOnly = useInputReadOnly(props) || props.readonly;
   const { showAnswer } = useGraderAnswer(props);
 
   // --- Derived from the above at every render ---
-  const marks = decode(passage, selections);
+  const marks = decode(passage, spans);
   // The stored category if the passage still declares it, otherwise the first.
   const activeCategory = categories.includes(storedCategory)
     ? storedCategory
@@ -108,14 +105,8 @@ export default function TextSelectionInput(props: RuntimeProps) {
     const next = encode(passage, setRange(passage, marks, from, to, category));
     // Writes nothing if the answer is unchanged, since the platform logs every
     // write. encode() is canonical, so equal answers are equal as JSON.
-    if (JSON.stringify(next) === JSON.stringify(selections)) return;
-    setSelections(next);
-    // With target=: record which text this answer was made on, unless that is
-    // already recorded (TextSelectionInput.ts, invariant 6). The answer is
-    // written first, so that the state between the two writes reads as no
-    // selections and never as an answer on the wrong text.
-    const answeringOn = fingerprintOf(targetText);
-    if (target && answeredOn !== answeringOn) setAnsweredOn(answeringOn);
+    if (JSON.stringify(next) === JSON.stringify(spans)) return;
+    setSelection(toStored(passage, next));
   };
 
   // What pressing a selectable span will do to it. A press toggles: a
@@ -127,13 +118,13 @@ export default function TextSelectionInput(props: RuntimeProps) {
     passage,
     enabled: canEdit,
     categoryOnPress,
-    // The pressed selectable span is stored as an address, like the answer,
+    // The pressed selectable span is stored by its IDs, like the answer, and
     // not as an index.
     setAnchor: selectableIndex => {
-      const address = selectableIndex === null
+      const ids = selectableIndex === null
         ? null
-        : addressOf(passage, passage.selectables[selectableIndex]);
-      updateField(props, fields.gestureAnchor, address);
+        : idsOf(passage, passage.selectables[selectableIndex]);
+      updateField(props, fields.gestureAnchor, ids);
     },
     commit: edit,
   });

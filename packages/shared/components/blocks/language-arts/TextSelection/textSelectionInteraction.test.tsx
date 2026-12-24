@@ -7,10 +7,10 @@ import { act, cleanup, fireEvent, render, waitFor, within } from '@testing-libra
 import { BLOCK_REGISTRY } from '@/components/blockRegistry';
 import { preloadBlockComponents } from '@/lib/blocks/loader/componentLoader';
 import { correctness } from '@/lib/grading/correctness';
-import { fingerprintOf } from './authoring';
 import { SelectableControl } from './_ChoiceControl';
 import { SelectionList } from './_Controls';
-import { clickWithMouse, installPointer, mount, inputOlx, pointer } from './testMount';
+import { answerOn, clickWithMouse, installPointer, mount, inputOlx, pointer } from './testMount';
+import { at } from './testPassages';
 
 beforeAll(async () => {
   installPointer();
@@ -25,42 +25,42 @@ const settle = () => act(() => new Promise(resolve => { setTimeout(resolve, 20);
 describe('checkbox', () => {
   // Space on a focused checkbox reaches the page as a click on it.
   it('toggles with one write, and no gesture', async () => {
-    const { box, stored, writes } = await mount(inputOlx('space', 'One two three.'), 'space');
+    const { box, spans, writes } = await mount(inputOlx('space', 'One two three.'), 'space');
     fireEvent.click(box('two'));
     await waitFor(() => expect(box('two').checked).toBe(true));
     fireEvent.click(box('two'));
-    await waitFor(() => expect(stored()).toEqual([]));
-    expect(writes()).toEqual([['selections', [{ span: 'two' }]], ['selections', []]]);
+    await waitFor(() => expect(spans()).toEqual([]));
+    expect(writes()).toEqual([['selection', [at('two')]], ['selection', []]]);
   });
 
   it('toggles by its label, as with a tap', async () => {
-    const { selectable, stored, writes } = await mount(inputOlx('tap', 'One two.'), 'tap');
+    const { selectable, spans, writes } = await mount(inputOlx('tap', 'One two.'), 'tap');
     pointer.down(selectable('two'), { pointerType: 'touch' });
     fireEvent.click(selectable('two').querySelector('span')!);
-    await waitFor(() => expect(stored()).toEqual([{ span: 'two' }]));
+    await waitFor(() => expect(spans()).toEqual([at('two')]));
     expect(writes()).toHaveLength(1);
   });
 
   it('starts each change from the one before', async () => {
-    const { box, stored, writes } = await mount(inputOlx('quick', 'One two three four.'), 'quick');
+    const { box, spans, writes } = await mount(inputOlx('quick', 'One two three four.'), 'quick');
     for (const word of ['One', 'two', 'two', 'three', 'four']) {
       fireEvent.click(box(word));
       await nextTask();
     }
-    expect(stored()).toEqual([{ span: 'One' }, { span: 'three four' }]);
+    expect(spans()).toEqual([at('One'), at('three', 'four')]);
     expect(writes()).toHaveLength(5);
   });
 
   it('changes what is displayed, also when that came from another tab', async () => {
-    const { box, checked, stored, writeElsewhere } = await mount(inputOlx('tabs', 'One two three.'), 'tabs');
+    const { box, checked, spans, writeElsewhere } = await mount(inputOlx('tabs', 'One two three.'), 'tabs');
     fireEvent.click(box('One'));
-    act(() => writeElsewhere('selections', [{ span: 'three' }]));
+    act(() => writeElsewhere('selection', answerOn('One two three.', [at('three')])));
     await nextTask();
     expect(checked()).toEqual(['three']);
     fireEvent.click(box('One'));
     await nextTask();
     expect(checked()).toEqual(['One', 'three']);
-    expect(stored()).toEqual([{ span: 'One' }, { span: 'three' }]);
+    expect(spans()).toEqual([at('One'), at('three')]);
   });
 
   it('is a tab stop for every selectable span, with a way past them', async () => {
@@ -73,7 +73,7 @@ describe('checkbox', () => {
 });
 
 describe('mouse', () => {
-  it('click: anchor, selections, anchor; toggled once', async () => {
+  it('click: anchor, selection, anchor; toggled once', async () => {
     const { selectable, checked, writes } = await mount(inputOlx('click', 'One two.'), 'click');
     clickWithMouse(selectable('two').querySelector('span')!);
     await settle();
@@ -82,8 +82,8 @@ describe('mouse', () => {
     await waitFor(() => expect(checked()).toEqual([]));
     await settle();
     expect(writes()).toEqual([
-      ['gestureAnchor', 'two'], ['selections', [{ span: 'two' }]], ['gestureAnchor', null],
-      ['gestureAnchor', 'two'], ['selections', []], ['gestureAnchor', null],
+      ['gestureAnchor', at('two')], ['selection', [at('two')]], ['gestureAnchor', null],
+      ['gestureAnchor', at('two')], ['selection', []], ['gestureAnchor', null],
     ]);
   });
 
@@ -96,25 +96,25 @@ describe('mouse', () => {
     expect(container.querySelectorAll('[data-preview="select"]')).toHaveLength(3);
     pointer.move(document.body);
     expect(checked()).toEqual(['two', 'three']);
-    expect(writes()).toEqual([['gestureAnchor', 'three']]);
+    expect(writes()).toEqual([['gestureAnchor', at('three')]]);
     pointer.up();
     await settle();
     expect(checked()).toEqual(['two', 'three']);
     expect(container.querySelector('[data-preview]')).toBeNull();
-    expect(writes().slice(1)).toEqual([['selections', [{ span: 'two three' }]], ['gestureAnchor', null]]);
+    expect(writes().slice(1)).toEqual([['selection', [at('two', 'three')]], ['gestureAnchor', null]]);
   });
 
   it('drag from a selected selectable span clears', async () => {
-    const { container, selectable, stored, writes } = await mount(inputOlx('clear', 'One two three.'), 'clear');
+    const { container, selectable, spans, writes } = await mount(inputOlx('clear', 'One two three.'), 'clear');
     pointer.down(selectable('One'));
     pointer.move(selectable('three'));
     pointer.up();
-    await waitFor(() => expect(stored()).toEqual([{ span: 'One three' }]));
+    await waitFor(() => expect(spans()).toEqual([at('One', 'three')]));
     pointer.down(selectable('two'));
     pointer.move(selectable('three'));
     expect(Array.from(container.querySelectorAll('[data-preview="clear"]')).map(e => e.textContent)).toEqual([' ', 'two', ' ', 'three']);
     pointer.up();
-    await waitFor(() => expect(stored()).toEqual([{ span: 'One' }]));
+    await waitFor(() => expect(spans()).toEqual([at('One')]));
     expect(writes()).toHaveLength(6);
   });
 
@@ -151,32 +151,32 @@ describe('mouse', () => {
     pointer.down(selectable('One'));
     pointer.move(selectable('two'));
     // The same selection arrives from another tab.
-    act(() => writeElsewhere('selections', [{ span: 'One two' }]));
+    act(() => writeElsewhere('selection', answerOn('One two.', [at('One', 'two')])));
     await settle();
     pointer.up();
     await settle();
     expect(checked()).toEqual(['One', 'two']);
-    expect(writes()).toEqual([['gestureAnchor', 'One'], ['gestureAnchor', null]]);
+    expect(writes()).toEqual([['gestureAnchor', at('One')], ['gestureAnchor', null]]);
   });
 
   it.each([
-    ['back to where it began: a click', ['three', 'One'], [{ span: 'One' }]],
-    ['off the selectable span', [null], [{ span: 'One' }]],
-    ['moves that are not rendered in between', ['two', 'three', null], [{ span: 'One three' }]],
+    ['back to where it began: a click', ['three', 'One'], [at('One')]],
+    ['off the selectable span', [null], [at('One')]],
+    ['moves that are not rendered in between', ['two', 'three', null], [at('One', 'three')]],
   ])('drag %s', async (name, path, expected) => {
-    const { selectable, stored, writes } = await mount(inputOlx(name.slice(0, 3), 'One two three.'), name.slice(0, 3));
+    const { selectable, spans, writes } = await mount(inputOlx(name.slice(0, 3), 'One two three.'), name.slice(0, 3));
     pointer.down(selectable('One'));
     act(() => { for (const word of path) pointer.move(word ? selectable(word) : document.body); });
     pointer.up();
     await settle();
-    expect(stored()).toEqual(expected);
-    expect(writes()).toEqual([['gestureAnchor', 'One'], ['selections', expected], ['gestureAnchor', null]]);
+    expect(spans()).toEqual(expected);
+    expect(writes()).toEqual([['gestureAnchor', at('One')], ['selection', expected], ['gestureAnchor', null]]);
   });
 
   // The order of the writes of a click comes from the events, not from their timing.
   describe('click, whatever the timing', () => {
-    const CLICK_ONE = [['gestureAnchor', 'One'], ['selections', [{ span: 'One' }]], ['gestureAnchor', null]];
-    const CLICK_TWO = [['gestureAnchor', 'two'], ['selections', [{ span: 'One two' }]], ['gestureAnchor', null]];
+    const CLICK_ONE = [['gestureAnchor', at('One')], ['selection', [at('One')]], ['gestureAnchor', null]];
+    const CLICK_TWO = [['gestureAnchor', at('two')], ['selection', [at('One', 'two')]], ['gestureAnchor', null]];
 
     it('late: the anchor is cleared after the write of the click', async () => {
       const { selectable, writes } = await mount(inputOlx('late', 'One two.'), 'late');
@@ -214,7 +214,7 @@ describe('mouse', () => {
       pointer.release();
       await settle();
       next();
-      expect(writes()).toEqual([['gestureAnchor', 'One'], ['gestureAnchor', null]]);
+      expect(writes()).toEqual([['gestureAnchor', at('One')], ['gestureAnchor', null]]);
     });
 
     it('never, and the next press comes first: the old anchor is cleared, the new one is not', async () => {
@@ -222,12 +222,12 @@ describe('mouse', () => {
       pointer.down(selectable('One'));
       pointer.release();
       pointer.down(selectable('two'));
-      const begun = [['gestureAnchor', 'One'], ['gestureAnchor', null], ['gestureAnchor', 'two']];
+      const begun = [['gestureAnchor', at('One')], ['gestureAnchor', null], ['gestureAnchor', at('two')]];
       expect(writes()).toEqual(begun);
       await settle();
       expect(writes()).toEqual(begun);
       pointer.up();
-      expect(writes()).toEqual([...begun, ['selections', [{ span: 'two' }]], ['gestureAnchor', null]]);
+      expect(writes()).toEqual([...begun, ['selection', [at('two')]], ['gestureAnchor', null]]);
     });
   });
 
@@ -241,7 +241,7 @@ describe('mouse', () => {
     cancel();
     await settle();
     expect(checked()).toEqual([]);
-    expect(writes()).toEqual([['gestureAnchor', 'One'], ['gestureAnchor', null]]);
+    expect(writes()).toEqual([['gestureAnchor', at('One')], ['gestureAnchor', null]]);
     // As a screen reader does: a click and nothing else.
     fireEvent.click(box('two'));
     await settle();
@@ -260,22 +260,22 @@ describe('mouse', () => {
   });
 
   it.each([
-    ['on another selectable span than the last move', ['two'], 'three', 'One three'],
-    ['with no move before it', [], 'two', 'One two'],
-    ['back on a selectable span nearer than the last move', ['three'], 'two', 'One two'],
+    ['on another selectable span than the last move', ['two'], 'three', at('One', 'three')],
+    ['with no move before it', [], 'two', at('One', 'two')],
+    ['back on a selectable span nearer than the last move', ['three'], 'two', at('One', 'two')],
   ])('release %s ends the range there', async (name, path, end, span) => {
-    const id = `end${span.length}${path.length}`;
-    const { selectable, stored, writes } = await mount(inputOlx(id, 'One two three.'), id);
+    const id = `end${end}${path.length}`;
+    const { selectable, spans, writes } = await mount(inputOlx(id, 'One two three.'), id);
     pointer.down(selectable('One'));
     for (const word of path) pointer.move(selectable(word));
     pointer.up(selectable(end));
     await settle();
-    expect(stored()).toEqual([{ span }]);
-    expect(writes()).toEqual([['gestureAnchor', 'One'], ['selections', [{ span }]], ['gestureAnchor', null]]);
+    expect(spans()).toEqual([span]);
+    expect(writes()).toEqual([['gestureAnchor', at('One')], ['selection', [span]], ['gestureAnchor', null]]);
   });
 
   it('a press during a gesture starts no other', async () => {
-    const { selectable, stored, writes } = await mount(inputOlx('second', 'One two three four.'), 'second');
+    const { selectable, spans, writes } = await mount(inputOlx('second', 'One two three four.'), 'second');
     pointer.down(selectable('One'));
     for (const other of [{ pointerId: 2, pointerType: 'pen' }, { pointerId: 3 }]) {
       pointer.down(selectable('four'), other);
@@ -284,8 +284,8 @@ describe('mouse', () => {
     pointer.move(selectable('two'));
     pointer.up();
     await settle();
-    expect(stored()).toEqual([{ span: 'One two' }]);
-    expect(writes()).toEqual([['gestureAnchor', 'One'], ['selections', [{ span: 'One two' }]], ['gestureAnchor', null]]);
+    expect(spans()).toEqual([at('One', 'two')]);
+    expect(writes()).toEqual([['gestureAnchor', at('One')], ['selection', [at('One', 'two')]], ['gestureAnchor', null]]);
   });
 
   it('ignores the other buttons', async () => {
@@ -296,27 +296,27 @@ describe('mouse', () => {
   });
 
   it('covers no inert text between bracketed selectable spans', async () => {
-    const { selectable, stored } = await mount(inputOlx('inert', 'I [went] to the ~~right~~ {home}.', 'pick="bracketed"'), 'inert');
+    const { selectable, spans } = await mount(inputOlx('inert', 'I [went] to the ~~right~~ {home}.', 'pick="bracketed"'), 'inert');
     pointer.down(selectable('home'));
     pointer.move(selectable('went'));
     pointer.up();
-    await waitFor(() => expect(stored()).toEqual([{ span: 'went' }, { span: 'right' }, { span: 'home' }]));
+    await waitFor(() => expect(spans()).toEqual([at('went'), at('right'), at('home')]));
   });
 });
 
 // Both are captured by what they press, and their click goes there.
 describe.each(['pen', 'touch'])('%s', pointerType => {
   it('taps, and does not drag', async () => {
-    const { selectable, stored, writes } = await mount(inputOlx(pointerType, 'One two three.'), pointerType);
+    const { selectable, spans, writes } = await mount(inputOlx(pointerType, 'One two three.'), pointerType);
     pointer.down(selectable('One'), { pointerId: 5, pointerType });
     pointer.up(selectable('One'), { pointerId: 5 });
     await settle();
-    expect(stored()).toEqual([{ span: 'One' }]);
+    expect(spans()).toEqual([at('One')]);
     pointer.down(selectable('two'), { pointerId: 5, pointerType });
     pointer.move(selectable('three'), { pointerId: 5 });
     pointer.up(selectable('three'), { pointerId: 5 });
     await settle();
-    expect(writes()).toEqual([['selections', [{ span: 'One' }]], ['selections', [{ span: 'One two' }]]]);
+    expect(writes()).toEqual([['selection', [at('One')]], ['selection', [at('One', 'two')]]]);
   });
 });
 
@@ -336,13 +336,13 @@ describe('a gesture ends with what it started on', () => {
     pointer.up();
     await settle();
     expect(checked()).toEqual([]);
-    expect(writes()).toEqual([['gestureAnchor', 'two'], ['gestureAnchor', null]]);
+    expect(writes()).toEqual([['gestureAnchor', at('two')], ['gestureAnchor', null]]);
   });
 
   it('but not when equal content is built again', async () => {
     // Many other target passages are built during the gesture; equal text is the same passage.
     const others = Array.from({ length: 25 }, (_, i) => `other${i}`);
-    const { container, selectable, stored, writes, writeElsewhere } = await mount(
+    const { container, selectable, spans, writes, writeElsewhere } = await mount(
       `<Vertical id="equal_all">${essay('equal')}${others.map(essay).join('')}</Vertical>`, 'equal');
     fireEvent.change(container.querySelector('textarea')!, { target: { value: 'One two.' } });
     await waitFor(() => expect(selectable('two')).toBeTruthy());
@@ -353,11 +353,10 @@ describe('a gesture ends with what it started on', () => {
     await settle();
     pointer.up();
     await waitFor(() => expect(writes().at(-1)).toEqual(['gestureAnchor', null]));
-    expect(stored()).toEqual([{ span: 'One two' }]);
+    expect(spans()).toEqual([at('One', 'two')]);
     expect(writes()).toEqual([
-      ['gestureAnchor', 'One'],
-      ['selections', [{ span: 'One two' }]],
-      ['targetTextFingerprint', fingerprintOf('One two.')],
+      ['gestureAnchor', at('One')],
+      ['selection', [at('One', 'two')]],
       ['gestureAnchor', null],
     ]);
   });
@@ -369,7 +368,7 @@ describe('a gesture ends with what it started on', () => {
     unmount();
     await settle();
     pointer.up(document.body);
-    expect(writes()).toEqual([['gestureAnchor', 'One'], ['gestureAnchor', null]]);
+    expect(writes()).toEqual([['gestureAnchor', at('One')], ['gestureAnchor', null]]);
   });
 
   it('when an answer being graded locks it, and then writes nothing', async () => {
@@ -384,20 +383,20 @@ describe('a gesture ends with what it started on', () => {
     pointer.move(container.querySelector('[role="group"] p')!);
     pointer.up();
     await settle();
-    expect(writes()).toEqual([['gestureAnchor', 'One'], ['gestureAnchor', null]]);
+    expect(writes()).toEqual([['gestureAnchor', at('One')], ['gestureAnchor', null]]);
   });
 });
 
 it('takes no notice of an anchor left in the store', async () => {
-  const { selectable, checked, stored, writeElsewhere, writes } = await mount(inputOlx('stale', 'One two three.'), 'stale');
-  act(() => writeElsewhere('gestureAnchor', 'One'));
+  const { selectable, checked, spans, writeElsewhere, writes } = await mount(inputOlx('stale', 'One two three.'), 'stale');
+  act(() => writeElsewhere('gestureAnchor', at('One')));
   await settle();
   pointer.move(selectable('three'));
   pointer.up();
   expect(checked()).toEqual([]);
   expect(writes()).toEqual([]);
   clickWithMouse(selectable('three'));
-  await waitFor(() => expect(stored()).toEqual([{ span: 'three' }]));
+  await waitFor(() => expect(spans()).toEqual([at('three')]));
 });
 
 describe('links', () => {
@@ -411,7 +410,7 @@ describe('links', () => {
 
   it('are text to select, with one anchor after it to open them', async () => {
     const mounted = await mount(inputOlx('words', 'See [the “old” guide](guide.html) now.'), 'words');
-    const { container, selectable, box, stored, checked } = mounted;
+    const { container, selectable, box, spans, checked } = mounted;
     expect(links(container)).toEqual([['Open link: the “old” guide', 'guide.html']]);
     const link = container.querySelector('[role="group"] a')!;
     expect(link.closest('label')).toBeNull();
@@ -422,15 +421,15 @@ describe('links', () => {
     link.addEventListener('click', event => event.preventDefault());
     clickWithMouse(link);
     await settle();
-    expect(stored()).toEqual([{ span: 'old' }]);
+    expect(spans()).toEqual([at('old')]);
   });
 
   it('are after a longer selectable span that contains them, whose text toggles it', async () => {
-    const { container, selectable, stored } = await mount(
+    const { container, selectable, spans } = await mount(
       inputOlx('within', 'See [the guide](guide.html) now. § Then go.', 'pick="between-cuts"'), 'within');
     expect(container.querySelector('[role="group"] a')!.previousElementSibling).toBe(selectable('See the guide now.'));
     clickWithMouse(selectable('See the guide now.').querySelector('.lo-text-selection__linked')!);
-    await waitFor(() => expect(stored()).toEqual([{ span: 'See now' }]));
+    await waitFor(() => expect(spans()).toEqual([at('See', 'now')]));
   });
 
   it('are whole when read-only, whatever is selected', async () => {
@@ -467,7 +466,7 @@ describe('categories', () => {
     box.getAttribute('aria-describedby')?.split(' ').map(ref => document.getElementById(ref)!.textContent);
 
   it('are assigned to new selections, replace the old, and are shown in words', async () => {
-    const { selectable, box, getByRole, stored, writes } = await mount(olx('assign'), 'assign');
+    const { selectable, box, getByRole, spans, writes } = await mount(olx('assign'), 'assign');
     expect(getByRole<HTMLInputElement>('radio', { name: 'claim' }).checked).toBe(true);
     clickWithMouse(selectable('two'));
     await waitFor(() => expect(described(box('two'))).toEqual(['claim']));
@@ -476,47 +475,47 @@ describe('categories', () => {
     pointer.down(selectable('One'));
     pointer.move(selectable('three'));
     pointer.up();
-    await waitFor(() => expect(stored()).toEqual([{ span: 'One three', category: 'evidence' }]));
+    await waitFor(() => expect(spans()).toEqual([{ first: 'One', last: 'three', category: 'evidence' }]));
     expect(described(box('two'))).toEqual(['evidence']);
     expect(writes().filter(([field]) => field === 'activeCategory')).toEqual([['activeCategory', 'evidence']]);
   });
 
   it('can be changed, and selections removed, in the list', async () => {
-    const { box, getByRole, stored } = await mount(olx('list'), 'list');
+    const { box, getByRole, spans } = await mount(olx('list'), 'list');
     fireEvent.click(box('One'));
     await nextTask();
     fireEvent.click(box('two'));
     await nextTask();
     fireEvent.click(box('four'));
-    await waitFor(() => expect(stored()).toHaveLength(2));
+    await waitFor(() => expect(spans()).toHaveLength(2));
     const list = within(getByRole('group', { name: 'Your selections' }));
     fireEvent.change(list.getByRole('combobox', { name: 'Category of “One two”' }), { target: { value: 'evidence' } });
-    await waitFor(() => expect(stored()).toEqual(
-      [{ span: 'One two', category: 'evidence' }, { span: 'four', category: 'claim' }]));
+    await waitFor(() => expect(spans()).toEqual(
+      [{ first: 'One', last: 'two', category: 'evidence' }, { first: 'four', last: 'four', category: 'claim' }]));
     fireEvent.click(list.getByRole('button', { name: 'Remove “One two”' }));
-    await waitFor(() => expect(stored()).toEqual([{ span: 'four', category: 'claim' }]));
+    await waitFor(() => expect(spans()).toEqual([{ first: 'four', last: 'four', category: 'claim' }]));
     expect(document.activeElement).toBe(getByRole('group', { name: 'Your selections' }));
   });
 
   it('apply to a selection made straight after the choice', async () => {
-    const { box, getByRole, stored } = await mount(olx('straight'), 'straight');
+    const { box, getByRole, spans } = await mount(olx('straight'), 'straight');
     fireEvent.click(getByRole('radio', { name: 'evidence' }));
     await nextTask();
     fireEvent.click(box('One'));
     await nextTask();
-    expect(stored()).toEqual([{ span: 'One', category: 'evidence' }]);
+    expect(spans()).toEqual([{ first: 'One', last: 'One', category: 'evidence' }]);
   });
 
   it('keep the focus on the same text when they are changed', async () => {
-    const { getByRole, stored, writeElsewhere } = await mount(olx('focus'), 'focus');
-    act(() => writeElsewhere('selections', [
-      { span: 'One', category: 'claim' }, { span: 'two', category: 'evidence' }, { span: 'four', category: 'claim' }]));
+    const { getByRole, spans, writeElsewhere } = await mount(olx('focus'), 'focus');
+    act(() => writeElsewhere('selection', answerOn('One two three four.', [
+      { first: 'One', last: 'One', category: 'claim' }, { first: 'two', last: 'two', category: 'evidence' }, { first: 'four', last: 'four', category: 'claim' }])));
     await nextTask();
     const control = (text: string) => getByRole<HTMLSelectElement>('combobox', { name: `Category of “${text}”` });
     control('two').focus();
     fireEvent.change(control('two'), { target: { value: 'claim' } });
     await nextTask();
-    expect(stored()).toEqual([{ span: 'One two', category: 'claim' }, { span: 'four', category: 'claim' }]);
+    expect(spans()).toEqual([{ first: 'One', last: 'two', category: 'claim' }, { first: 'four', last: 'four', category: 'claim' }]);
     expect(document.activeElement).toBe(control('One two'));
     fireEvent.change(control('One two'), { target: { value: 'evidence' } });
     await nextTask();
@@ -546,12 +545,12 @@ describe('categories', () => {
   });
 
   it('falls back to the first when the stored one is not declared', async () => {
-    const { getByRole, writeElsewhere, box, stored } = await mount(olx('undeclared'), 'undeclared');
+    const { getByRole, writeElsewhere, box, spans } = await mount(olx('undeclared'), 'undeclared');
     act(() => writeElsewhere('activeCategory', 'gone'));
     await settle();
     expect(getByRole<HTMLInputElement>('radio', { name: 'claim' }).checked).toBe(true);
     fireEvent.click(box('One'));
-    await waitFor(() => expect(stored()).toEqual([{ span: 'One', category: 'claim' }]));
+    await waitFor(() => expect(spans()).toEqual([{ first: 'One', last: 'One', category: 'claim' }]));
   });
 });
 
@@ -578,19 +577,19 @@ describe('Read-only', () => {
     expect(readonly.querySelectorAll('input, button, a, [tabindex]')).toHaveLength(0);
     clickWithMouse(readonly.querySelector('mark')!);
     await settle();
-    expect(writes()).toEqual([['selections', [{ span: 'two' }]]]);
+    expect(writes()).toEqual([['selection', [at('two')]]]);
   });
 });
 
 it('leaves direction to each text block, in right-to-left text too', async () => {
-  const { container, selectable, stored } = await mount(
+  const { container, selectable, spans } = await mount(
     inputOlx('rtl', '# פועל\nהילדה קוראת book אחד.\n\n- אחת'), 'rtl');
   expect(container.querySelector('[role="group"]')!.innerHTML.match(/<(h3|p|ul|ol)[^>]*>/g))
     .toEqual(['<h3 dir="auto">', '<p dir="auto">', '<ul dir="auto">']);
   pointer.down(selectable('book'));
   pointer.move(selectable('הילדה'));
   pointer.up();
-  await waitFor(() => expect(stored()).toEqual([{ span: 'הילדה book' }]));
+  await waitFor(() => expect(spans()).toEqual([at('הילדה', 'book')]));
 });
 
 it('renders the selectable spans that change, not the passage of 700', async () => {

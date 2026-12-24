@@ -15,8 +15,11 @@
 //                    selected.
 //   Marks            the learner's answer in memory: (selectable span, category)
 //                    pairs.
-//   Selection        the learner's answer as stored: one record per selected
-//                    token span, which it names by an address (address.ts).
+//   ID               identifies a token ("went.1") or a key span that the author
+//                    named ("#verb"). It is not a quotation (ids.ts).
+//   Stored selection the learner's answer as stored (storedSelection.ts): a list
+//                    of stored spans, which hold IDs, and a fingerprint of the
+//                    text that they were selected in.
 //   Tree             the syntax of a source. Activity: the checked model built from it.
 //
 // A range is in characters (TextRange, SourceRange). A span is in tokens
@@ -29,8 +32,8 @@ import type { Branded } from '@/lib/types/brand';
 // Four kinds of number point into four different things: the display text,
 // the authored source, Passage.tokens and Passage.selectables. A value of one
 // kind used as another is always a bug, and at run time nothing tells them
-// apart; these types do. So does Address, for the string that names a token
-// span in storage.
+// apart; these types do. SpanId does the same for strings: an ID often looks
+// like text of the passage, and must not be used as text.
 //
 // Counts, lengths and single offsets are plain numbers. An offset is used
 // beside the text it points into, and added to and compared freely; branding
@@ -85,15 +88,15 @@ export type TokenIndex = Branded<number, 'TokenIndex'>;
 export type SelectableIndex = Branded<number, 'SelectableIndex'>;
 
 /**
- * The stored name of a token span: "went.1", "went home", "#verb" (address.ts).
+ * Identifies a token span of one passage: "went.1" is a token, and "#verb" the
+ * key span that the author named "verb" (ids.ts). A token's ID is generated, and
+ * happens to be built from the token's text. It must never be used as that text.
  *
- * Made only by address.addressOf(), so a value of this type is canonical for
- * the passage it was made from. A string from storage is not one, and no cast
- * makes it one: address.resolveAddress() takes any string and gives a
- * TokenSpan, or null. Nothing else may be done with an address but store and
- * compare it.
+ * One type for both kinds, because either may stand wherever an ID is wanted.
+ * Made only in ids.ts. A string from storage is not one, and no cast makes it
+ * one: ids.resolveIds() takes any strings, and gives a TokenSpan or null.
  */
-export type Address = Branded<string, 'TextSelectionAddress'>;
+export type SpanId = Branded<string, 'TextSelectionSpanId'>;
 
 /** The category of every mark where none are declared. Never stored. */
 export const NO_CATEGORY = '';
@@ -198,8 +201,8 @@ export type PickRule = 'piece' | 'between-cuts' | 'block' | 'bracketed';
 export interface Token extends TextRange {
   /** Index into Passage.textBlocks. */
   textBlock: number;
-  /** What an address calls it (address.ts): unique in the passage. */
-  name: string;
+  /** Unique in the passage (ids.ts). For the token's text, slice Passage.text. */
+  id: SpanId;
 }
 
 /** Neighbouring tokens in one text block, both ends inclusive. */
@@ -218,6 +221,7 @@ export interface SelectableSpan extends TokenSpan, TextRange {
 
 export interface KeySpan extends TokenSpan {
   role: KeyRole;
+  /** As the author wrote it, "verb". The SpanId made from it is "#verb". */
   id?: string;
   category?: string;
 }
@@ -254,14 +258,30 @@ export interface Activity {
 // --- Stored answer ---
 
 /**
- * A record of the answer as this block writes it. `category` is present
- * exactly when the input declares categories.
- *
- * What comes back from storage is `unknown` until marks.decode() has read it:
- * there `span` is any string (selectionsSchema in TextSelectionInput.ts).
+ * A token span as storage refers to it: from the first token of what `first`
+ * refers to, through the last token of what `last` refers to. Both are always
+ * written, even if they are the same. TokenSpan is the same thing in memory,
+ * with indices in place of IDs. Made by ids.idsOf().
  */
-export interface Selection {
-  /** The name is the stored format's. */
-  span: Address;
+export interface SpanEnds {
+  first: SpanId;
+  last: SpanId;
+}
+
+/**
+ * One selected token span, as this block writes it. `category` is present
+ * exactly when the input declares categories.
+ */
+export interface StoredSpan extends SpanEnds {
   category?: string;
+}
+
+/**
+ * The value of the field `selection`. What comes back from storage is
+ * `unknown` until storedSelection.readStored() has read it.
+ */
+export interface StoredSelection {
+  spans: StoredSpan[];
+  /** A hash of the text that `spans` were selected in. */
+  fingerprint: string;
 }

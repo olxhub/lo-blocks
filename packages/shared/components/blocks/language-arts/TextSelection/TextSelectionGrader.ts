@@ -21,27 +21,26 @@ import type { RawGraderResult } from '@/lib/grading/model';
 import * as state from '@/lib/state';
 import type { RuntimeProps } from '@/lib/types';
 import { computeStats, feedbackFor, scoreOf, SCORING, type Scoring } from './grading';
-import { decode } from './marks';
-import { selectionsSchema } from './TextSelectionInput';
+import { decode, spansSchema } from './marks';
 import type { Activity } from './types';
 
 export const fields = state.fields(state.graderFields());
 
 /**
- * The grade for an answer. `selections` is the answer as stored or as the
- * input's value; `t` translates the keys of this block's i18n files.
+ * The grade for an answer. `spans` is the input's value, a list of the selected
+ * spans; `t` translates the keys of this block's i18n files.
  *
  * Nothing selected is `unsubmitted`, not `incorrect`: the learner has not
  * answered yet.
  */
 export function gradeSelections(
   activity: Activity,
-  selections: unknown,
+  spans: unknown,
   scoring: Scoring,
   penalty: number,
   t: Parameters<typeof feedbackFor>[2],
 ): RawGraderResult {
-  const stats = computeStats(activity.passage, decode(activity.passage, selections));
+  const stats = computeStats(activity.passage, decode(activity.passage, spans));
   if (stats.selected === 0) return { correct: correctness.unsubmitted, message: '' };
 
   const message = feedbackFor(activity, stats, t);
@@ -60,8 +59,8 @@ export function gradeSelections(
 }
 
 /**
- * The platform's grader function. `input` is the input's value (its
- * selections, in canonical form) and `inputApi` is the input's locals.
+ * The platform's grader function. `input` is the input's value (the
+ * selected spans, in canonical form) and `inputApi` is the input's locals.
  *
  * The defaults for scoring= and penalty= are applied here and not in the
  * attribute schema, because the grader that SimpleTextSelection generates has
@@ -92,7 +91,7 @@ const TextSelectionGrader = blocks.core({
   category: 'grading',
   componentLoader: () => import('@/components/blocks/grading/_GraderShell').then(m => m.default),
   fields,
-  inputSchema: selectionsSchema,
+  inputSchema: spansSchema,
   // The grader shows no answer of its own: the input marks the answer in the
   // passage.
   answerDisplayMode: 'custom',

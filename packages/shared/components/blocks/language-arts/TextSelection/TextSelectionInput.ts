@@ -11,8 +11,9 @@
 //   textSelection.pegjs      the authoring format's grammar
 //   passage.ts               source -> activity, the model everything reads
 //   validation.ts            authoring mistakes the grammar cannot see
-//   address.ts               how a stored answer names text
-//   marks.ts                 the answer: stored form, in-memory form, edits
+//   ids.ts                   the IDs by which a stored answer refers to text
+//   marks.ts                 the selected spans: stored form, in-memory form, edits
+//   storedSelection.ts       the stored answer, and whether it still applies
 //   grading.ts               comparing an answer with the key
 //   authoring.ts             attributes; where the activity comes from
 //   _TextSelectionInput.tsx  the component, with _PassageView, _annotations,
@@ -28,21 +29,26 @@
 //                     component. With target= there is none stored: it is
 //                     built from the target block's text whenever that
 //                     changes.
-//   One edit          field `selections` -> marks.decode -> marks.setRange
-//                     -> marks.encode -> field `selections`. This happens
-//                     in edit() in _TextSelectionInput.tsx, and nowhere else.
+//   One edit          field `selection` -> storedSelection.readStored
+//                     -> marks.decode -> marks.setRange -> marks.encode
+//                     -> storedSelection.toStored -> field `selection`. The
+//                     write is in edit() in _TextSelectionInput.tsx, and
+//                     nowhere else.
 //   Grading           A grader receives this input's `value` selector, which
-//                     is the answer in canonical form, and gets the activity
-//                     from locals.getActivity().
+//                     is the list of selected spans in canonical form, and gets
+//                     the activity from locals.getActivity().
 //
 // Invariants
 //
-//   1. One source of truth. The answer is the field `selections`. It is
-//      written in one place, edit(), and only in canonical form.
+//   1. One source of truth. The answer is the field `selection`. It is
+//      written in one place, edit(), and only in canonical form. One answer is
+//      one write, and so one event in the log.
 //
 //   2. Nothing derived is stored. Whatever is shown, graded or exported is
 //      computed from the passage and the stored fields when it is needed. No
-//      module keeps a cache.
+//      module keeps a cache. The fingerprint in an answer is not an exception:
+//      it records the text that the answer was made on, which nothing else
+//      stored here does.
 //
 //   3. Reading never writes. A stored answer may not fit the passage (the
 //      content changed, or the value is malformed). It is normalized each
@@ -56,25 +62,15 @@
 //      answer still replays exactly. And which control has keyboard focus is
 //      not recorded (_Controls.tsx).
 //
-//   6. With target=, an answer is valid only for exactly the text it was made
-//      on. The passage there is another block's text, which the learner may
-//      still be editing, and the same address could come to mean different
-//      words.
+//   6. An answer counts only on the text it was made on. The passage can
+//      change: an author edits it, or, with target=, the learner does. The
+//      same IDs could then refer to other words. So every answer holds a
+//      fingerprint of its text. If that is not the fingerprint of the current
+//      text, every reader sees nothing selected. The answer counts again if
+//      the text returns to what it was.
 //
-//      The field `targetTextFingerprint` holds a hash of the text the answer
-//      was made on. If it is missing, or is not the hash of the target's
-//      current text, every reader sees no selections (standingAnswerOf). The
-//      stored answer is left alone, and counts again if the text returns to
-//      what it was.
-//
-//      The fingerprint is written only when an answer is made on a different
-//      text from the one recorded, not at every change. It is written just
-//      after `selections`, in the same handler. Between those two writes the
-//      new answer sits beside the old text's fingerprint, and so reads as
-//      empty. It can never read as an answer on the wrong text.
-//
-//      An authored passage has no fingerprint. Its answer is checked against
-//      the passage alone, by invariant 3.
+//      This rule is storedSelection.migrate(), and is in no other place. It is
+//      expected to become less strict.
 
 import { z } from 'zod';
 import { core, input } from '@/lib/blocks';
@@ -82,58 +78,31 @@ import { childParser } from '@/lib/content/parsers';
 import * as state from '@/lib/state';
 import type { RuntimeProps } from '@/lib/types';
 import { stateKeyForGlobalRef } from '@/lib/types/id-grammar';
-import {
-  activityOf, fingerprintOf, loadPassage, parsedOf, passageAttributes,
-} from './authoring';
-import { decode, normalize, selectedRanges } from './marks';
+import { activityOf, loadPassage, parsedOf, passageAttributes } from './authoring';
+import { decode, selectedRanges, spansSchema } from './marks';
+import { readStored } from './storedSelection';
 import type { Activity, Passage, PickRule } from './types';
 
 // Everything this block stores. The first is the answer; the rest is
 // interaction state, kept in fields so that it is in the event log.
 export const fields = state.fields([
-  // The answer: [{ span: 'words quickly', category?: 'noun' }, ...]. Always
-  // written in canonical form (marks.encode).
-  'selections',
-  // With target= only: a hash of the text that `selections` was made on.
-  'targetTextFingerprint',
+  // The answer, a StoredSelection (types.ts):
+  // { spans: [{ first: 'words', last: 'quickly' }, ...], fingerprint: '79c605b3' }.
+  'selection',
   // The category that new selections get. Only written when categories= is set.
   'activeCategory',
-  // While a mouse button is down on a selectable span: that selectable span's
-  // address. Otherwise null.
+  // While a mouse button is down on a selectable span: the IDs of that
+  // selectable span, { first, last }. Otherwise null.
   'gestureAnchor',
   // TODO(later): the selectable spans a drag has reached. See the HACK in useGesture.ts.
   // 'gesturePath',
 ]);
-
-/**
- * The shape of this input's value, which is what a grader receives. `span` is
- * a plain string here and not an Address (types.ts), because the same schema
- * describes what storage may hold, and stored strings are not trusted.
- */
-export const selectionsSchema = z.array(z.object({
-  span: z.string(),
-  category: z.string().optional(),
-}));
 
 /** With target=, the current value of the target block. Otherwise undefined. */
 function targetTextOf(reduxState: unknown, props: RuntimeProps): unknown {
   if (!props.target) return undefined;
   const target = stateKeyForGlobalRef(props.target, props.runtime.ns);
   return state.valueSelector(props, reduxState, target, { fallback: '' }).value;
-}
-
-/**
- * The stored answer, or undefined where it must be ignored: with target=,
- * when the target's text is not the text the answer was made on (invariant 6).
- *
- * Returns the same array until a field or the text changes, so it can be a
- * selector dependency. It hashes the target's text at every call.
- */
-function standingAnswerOf(reduxState: unknown, props: RuntimeProps): unknown {
-  const stored = state.decodedFieldSelector(reduxState, props, fields.selections);
-  if (!props.target) return stored;
-  const madeOn = state.decodedFieldSelector(reduxState, props, fields.targetTextFingerprint);
-  return madeOn === fingerprintOf(targetTextOf(reduxState, props)) ? stored : undefined;
 }
 
 /** The activity, for graders (locals.getActivity). */
@@ -157,7 +126,7 @@ const derived = <T>(from: (passage: Passage, stored: unknown) => T) => ({
     targetTextOf(reduxState, props),
     props.pick,
     props.categories,
-    standingAnswerOf(reduxState, props),
+    state.decodedFieldSelector(reduxState, props, fields.selection),
   ],
   compute: (
     parsed: Activity | null, targetText: unknown, pick: PickRule, categories: string | undefined,
@@ -173,20 +142,22 @@ passageParser.childMode = 'text';
 
 const TextSelectionInput = core({
   ...passageParser(),
-  ...input({ valueSchema: selectionsSchema }),
+  ...input({ valueSchema: spansSchema }),
   name: 'TextSelectionInput',
   description: 'Select words, phrases, sentences or paragraphs in a passage, optionally in categories',
   grammars: ['textSelectionpeg'],
   fields,
   selectors: {
-    // The answer as graders and `@id.value` see it: always canonical.
-    value: derived(normalize),
-    // A read of the field by name gets the same canonical value, never the raw one.
-    selections: derived(normalize),
+    // The answer as graders and `@id.value` see it: the canonical list of the
+    // spans selected in the current passage. The fingerprint is bookkeeping for
+    // storage and is left out.
+    value: derived(readStored),
+    // A read of the field by name gets the same list, never the stored object.
+    selection: derived(readStored),
     // The selected texts: ['Learners', 'words quickly']. Course content reads
     // this by name, so the name is public.
     selectedSegments: derived((passage, stored) =>
-      selectedRanges(passage, decode(passage, stored)).map(({ text }) => text)),
+      selectedRanges(passage, decode(passage, readStored(passage, stored))).map(({ text }) => text)),
   },
   locals: {
     getActivity: (props: RuntimeProps, reduxState: unknown) => selectActivity(reduxState, props),

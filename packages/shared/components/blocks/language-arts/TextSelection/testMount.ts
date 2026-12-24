@@ -7,12 +7,18 @@ import { fireEvent } from '@testing-library/react';
 import * as lo_event from 'lo_event';
 import { mountOLXString } from '@/integration/demoRenderHarness';
 import { TEST_NS } from '@/lib/test-utils';
+import { fingerprintOf } from './storedSelection';
+import type { Passage } from './types';
 
 export const SOURCE_NAME = 'text-selection';
 
 /** OLX for a TextSelectionInput with the prompt "Pick some." */
 export const inputOlx = (id: string, body: string, attributes = '') =>
   `<TextSelectionInput id="${id}" ${attributes}><![CDATA[Pick some.\n---\n${body}]]></TextSelectionInput>`;
+
+/** A stored answer made on this text: what the field `selection` then holds. */
+export const answerOn = (text: string, spans: unknown) =>
+  ({ spans, fingerprint: fingerprintOf({ text } as Passage) });
 
 // The store outlives each test, so every test uses its own id.
 export async function mount(olx: string, inputId: string) {
@@ -29,6 +35,7 @@ export async function mount(olx: string, inputId: string) {
   const selectables = () => Array.from(container.querySelectorAll<HTMLElement>('[data-selectable]'));
   const selectable = (text: string) => selectables().find(element => element.textContent === text)!;
   const box = (text: string) => selectable(text).querySelector('input')!;
+  const stored = () => (reduxStore.getState() as any).application_state.component[key]?.selection;
   return {
     ...mounted,
     key,
@@ -38,9 +45,16 @@ export async function mount(olx: string, inputId: string) {
     checked: () => selectables()
       .filter(element => element.querySelector('input')!.checked)
       .map(element => element.textContent),
-    stored: () => (reduxStore.getState() as any).application_state.component[key]?.selections,
-    /** [field, value] of each write to the input's fields, in order. */
-    writes: () => events.filter(e => e.id === key && e.field).map(e => [e.field, e[e.field]]),
+    /** The whole value of the field `selection`. */
+    stored,
+    /** Its spans alone, for tests of what is selected. */
+    spans: () => stored()?.spans,
+    /**
+     * [field, value] of each write to the input's fields, in order. For
+     * `selection` the value is its spans alone.
+     */
+    writes: () => events.filter(e => e.id === key && e.field)
+      .map(e => [e.field, e.field === 'selection' ? e.selection.spans : e[e.field]]),
     /** As if from another tab. */
     writeElsewhere: (field: string, value: unknown, id = inputId) => {
       const name = field.replace(/[A-Z]/g, letter => `_${letter}`).toUpperCase();

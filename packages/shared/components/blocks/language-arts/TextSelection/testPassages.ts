@@ -5,7 +5,8 @@
 import { expect } from 'vitest';
 import { buildActivity, parse } from './passage';
 import type {
-  Activity, Passage, PassageOptions, PickRule, SelectableIndex, SourceRange, TextRange, TokenIndex,
+  Activity, Passage, PassageOptions, PickRule, SelectableIndex, SourceRange, SpanId,
+  TextRange, TokenIndex,
 } from './types';
 
 export function build(body: string, pick: PickRule = 'piece', categories: string[] = []) {
@@ -28,6 +29,9 @@ export const tokenTexts = ({ text, tokens }: Passage) =>
 export const selectableTexts = ({ text, selectables }: Passage) =>
   selectables.map(({ start, end }) => text.slice(start, end));
 
+/** A stored span from one ID through another, by default the same one. */
+export const at = (first: string, last = first) => ({ first, last });
+
 const LEARNER_TEXT = 'I tried § it.\nThen I tried 3.5 more [times].\r\n\r\n \nIt worked, it did.';
 
 const plain = (text: string, options: PassageOptions) =>
@@ -35,7 +39,7 @@ const plain = (text: string, options: PassageOptions) =>
 
 /**
  * Repeated words, words that end like an occurrence ("3.5"), IDs, line breaks,
- * text blocks, categories: everything that addresses and marks depend on.
+ * text blocks, categories: everything that IDs and marks depend on.
  */
 export const PASSAGES: [string, Passage][] = [
   ['repeats', passageOf(
@@ -78,7 +82,7 @@ export function randomizer(seed: number): (n: number) => number {
 
 // --- What the types refuse ---
 //
-// Here and not in a *.test.ts file: tsc checks this one, and fails if either
+// Here and not in a *.test.ts file: tsc checks this one, and fails if any
 // line below starts to compile.
 
 export function refusedByTheTypes(token: TokenIndex, inSource: SourceRange) {
@@ -86,5 +90,7 @@ export function refusedByTheTypes(token: TokenIndex, inSource: SourceRange) {
   const selectable: SelectableIndex = token;
   // @ts-expect-error a range of the source is not a range of the display text
   const inDisplay: TextRange = inSource;
-  return [selectable, inDisplay];
+  // @ts-expect-error text is not an ID, even if it is spelled like one
+  const id: SpanId = 'went.1';
+  return [selectable, inDisplay, id];
 }

@@ -22,7 +22,6 @@
 import { z } from 'zod';
 import { src, z_olx_boolean, z_stateRef } from '@/lib/blocks/attributeSchemas';
 import { extractTextFromXmlNodes, loadExternalSource } from '@/lib/content/parsers';
-import { epochOf } from '@/lib/crdt/docText';
 import type { RuntimeProps } from '@/lib/types';
 import type { OLXLoadingError } from '@/lib/types/errors';
 import { buildActivity, parse } from './passage';
@@ -36,7 +35,7 @@ export const passageAttributes = {
   ...src,
   // TODO(later): a `piece` attribute for other kinds of token than a word
   // (letters, syllables, punctuation): a rule in passage.tokenize() and a
-  // spelling in address.ts for each.
+  // form of token ID in ids.ts for each.
   //
   // 'piece' and 'block' are the authors' words for a token and a text block
   // (PickRule in types.ts).
@@ -153,19 +152,6 @@ export const parsedOf = (props: RuntimeProps) => (props.kids as unknown as Passa
 
 /** A target block's value as text. Empty until the block has a value. */
 const textOf = (targetText: unknown) => (typeof targetText === 'string' ? targetText : '');
-
-/**
- * A short hash of a target block's text. Stored beside an answer, it records
- * which text the answer was made on. If the learner then edits the text, the
- * hashes differ and the answer is treated as empty (TextSelectionInput.ts,
- * invariant 6), since its words may no longer mean what was selected.
- *
- * This is the platform's FNV-1a, 32 bits in hex. It is synchronous and gives
- * the same result in every browser and session. Two different texts get the
- * same hash with a chance of 1 in 2^32; an answer made on one would then be
- * read on the other.
- */
-export const fingerprintOf = (targetText: unknown): string => epochOf(textOf(targetText));
 
 /**
  * The activity, however the passage was given: `parsed` if content load built

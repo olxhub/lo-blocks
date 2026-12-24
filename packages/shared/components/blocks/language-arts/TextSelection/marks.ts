@@ -2,43 +2,48 @@
 //
 // The learner's answer, in its two forms, and the conversion between them.
 //
-//   Selections  The stored form (the `selections` field): a list of records,
-//               each naming a token span by its address (address.ts).
-//   Marks       The form in memory: a set of (selectable span, category) pairs.
+//   Spans   The stored form: a list with one entry for each selected token span,
+//           which holds the IDs of where it begins and ends (ids.ts).
+//   Marks   The form in memory: a set of (selectable span, category) pairs.
 //
 // For the passage "Learners forget new words quickly." with pick="piece",
 // when the learner has selected "Learners", "words" and "quickly":
 //
-//   selections  [{ span: 'Learners' }, { span: 'words quickly' }]
-//   marks       selectable spans 0, 3 and 4
+//   spans   [{ first: 'Learners', last: 'Learners' },
+//            { first: 'words', last: 'quickly' }]
+//   marks   selectable spans 0, 3 and 4
 //
 // With categories="noun,verb" and "forget" marked as a verb:
 //
-//   selections  [{ span: 'forget', category: 'verb' }]
-//   marks       (selectable span 1, verb)
+//   spans   [{ first: 'forget', last: 'forget', category: 'verb' }]
+//   marks   (selectable span 1, verb)
 //
-// Why two forms. Selections name words, so they survive edits to the passage
-// and can be read in a log; but "is this selectable span selected?" and
-// "toggle this selectable span" are awkward questions to ask of a list of
-// token spans. Marks make those trivial. Only selections are ever stored.
-// Marks are derived at each render.
+// Why two forms. A list of spans can be read in a log, where indices could
+// not; but "is this selectable span selected?" and "toggle this selectable
+// span" are awkward questions to ask of it. Marks make those trivial. Only
+// spans are ever stored. Marks are derived at each render.
 //
-// Stored values are not trusted. They may be from an older version of the
-// passage, from another version of this block, or malformed. So:
+// This file deals with the list of spans alone. The object that is stored
+// around it, and whether it still applies to the passage at all, are
+// storedSelection.ts.
 //
-//   decode     any stored value -> marks the passage supports
-//   encode     marks -> the one canonical list of selections for them
+// Stored spans are not trusted. The author may have changed the brackets,
+// pick= or categories=, or the value may be malformed. So:
+//
+//   decode     any value -> marks the passage supports
+//   encode     marks -> the one canonical list of spans for them
 //   normalize  decode, then encode
 //
-// A record is kept whole or dropped whole: a record whose words are gone is
-// dropped, never matched to something similar. Nothing here throws.
+// A stored span is kept whole or dropped whole. One whose IDs are not in the
+// passage is dropped, never matched to something similar. Nothing here throws.
 // normalize() is idempotent, and decode(encode(marks)) gives back the same
 // marks.
 
-import { addressOf, resolveAddress } from './address';
+import { z } from 'zod';
+import { idsOf, resolveIds } from './ids';
 import { findSelectable, selectableIndices, selectablesBetween } from './indices';
 import {
-  NO_CATEGORY, type Passage, type SelectableIndex, type Selection, type TextRange,
+  NO_CATEGORY, type Passage, type SelectableIndex, type StoredSpan, type TextRange,
   type TokenIndex, type TokenSpan,
 } from './types';
 
@@ -62,44 +67,63 @@ const selectableIndexOf = (mark: string) =>
 /** The categories a mark may have. With none declared, only NO_CATEGORY. */
 const categoriesOf = ({ categories }: Passage) => (categories.length ? categories : [NO_CATEGORY]);
 
-/** Any stored value, as the canonical value this block would write for it. */
-export const normalize = (passage: Passage, stored: unknown): Selection[] =>
-  encode(passage, decode(passage, stored));
+/** Any list of spans, as the canonical list this block would write for it. */
+export const normalize = (passage: Passage, spans: unknown): StoredSpan[] =>
+  encode(passage, decode(passage, spans));
 
-/** Any stored value, as marks. What the passage does not support is left out. */
-export const decode = (passage: Passage, stored: unknown): Marks =>
-  toMarks(passage, resolveRecords(passage, checkCategories(passage, readRecords(stored))));
+/** Any list of spans, as marks. What the passage does not support is left out. */
+export const decode = (passage: Passage, spans: unknown): Marks =>
+  toMarks(passage, resolveSpans(passage, checkCategories(passage, untrustedSpansSchema.parse(spans))));
 
-/** Marks, as the value to store. */
-export const encode = (passage: Passage, marks: Marks): Selection[] =>
-  writeRecords(passage, groupMarks(passage, marks));
+/** Marks, as the list of spans to store. */
+export const encode = (passage: Passage, marks: Marks): StoredSpan[] =>
+  writeSpans(passage, groupMarks(passage, marks));
 
 // --- The six stages of normalize, in order ---
 
-/** 1. Shape. Keeps the records that have a string `span`; anything else is dropped. */
-function readRecords(stored: unknown): { span: string; category?: unknown }[] {
-  return Array.isArray(stored) ? stored.filter(record => typeof record?.span === 'string') : [];
-}
+/**
+ * A stored span, with plain strings where StoredSpan (types.ts) has IDs: what
+ * is in storage may not be the ID of anything in this passage.
+ */
+const untrustedSpanSchema = z.object({
+  first: z.string(),
+  last: z.string(),
+  category: z.string().optional(),
+});
+export type UntrustedSpan = z.infer<typeof untrustedSpanSchema>;
+
+/** The shape of the input's value, which is what a grader receives. */
+export const spansSchema = z.array(untrustedSpanSchema);
 
 /**
- * 2. Categories. Drops a record whose category the passage does not declare.
- * If the passage declares none, every record is kept and its category ignored.
+ * 1. Shape. Accepts any value. An entry that is not a stored span is dropped,
+ * and a value that is not a list is read as an empty one.
+ */
+export const untrustedSpansSchema = z.array(untrustedSpanSchema.nullable().catch(null))
+  .transform(spans => spans.filter(span => span !== null))
+  .catch([]);
+
+/**
+ * 2. Categories. Drops a span whose category the passage does not declare. If
+ * the passage declares none, every span is kept and its category ignored.
  */
 function checkCategories(
-  { categories }: Passage, records: { span: string; category?: unknown }[],
-): { span: string; category: string }[] {
-  if (!categories.length) return records.map(({ span }) => ({ span, category: NO_CATEGORY }));
-  return records.flatMap(({ span, category }) =>
-    (typeof category === 'string' && categories.includes(category) ? [{ span, category }] : []));
+  { categories }: Passage, spans: UntrustedSpan[],
+): (UntrustedSpan & { category: string })[] {
+  if (!categories.length) return spans.map(span => ({ ...span, category: NO_CATEGORY }));
+  return spans.flatMap(span => {
+    const { category } = span;
+    return category !== undefined && categories.includes(category) ? [{ ...span, category }] : [];
+  });
 }
 
-/** 3. Addresses. Turns each `span` into a token span, and drops those that do not resolve. */
-function resolveRecords(
-  passage: Passage, records: { span: string; category: string }[],
+/** 3. IDs. Finds the token span that each refers to, and drops those that refer to none. */
+function resolveSpans(
+  passage: Passage, spans: (UntrustedSpan & { category: string })[],
 ): CategorizedSpan[] {
-  return records.flatMap(({ span, category }) => {
-    const tokenSpan = resolveAddress(passage, span);
-    return tokenSpan ? [{ tokenSpan, category }] : [];
+  return spans.flatMap(span => {
+    const tokenSpan = resolveIds(passage, span);
+    return tokenSpan ? [{ tokenSpan, category: span.category }] : [];
   });
 }
 
@@ -134,7 +158,7 @@ function selectableEndsOf(
 
 /**
  * 5. Grouping. Marks back to token spans, per category. With pick="piece",
- * selected words next to each other on a line are one token span ("words
+ * selected tokens next to each other on a line are one token span ("words
  * quickly"). With any other pick=, each selected selectable span is its own
  * token span.
  */
@@ -155,7 +179,7 @@ function groupMarks(passage: Passage, marks: Marks): CategorizedSpan[] {
   });
 }
 
-/** Whether the token `next` continues the token span: the next word, on the same line. */
+/** Whether the token `next` continues the token span: the next token, on the same line. */
 function extendsSpan(
   { pick, tokens, text }: Passage, { last }: TokenSpan, next: TokenIndex,
 ): boolean {
@@ -165,10 +189,10 @@ function extendsSpan(
     && !text.slice(tokens[last].end, tokens[next].start).includes('\n');
 }
 
-/** 6. Writing. One record per token span, in passage order, each with its canonical address. */
-function writeRecords(passage: Passage, spans: CategorizedSpan[]): Selection[] {
+/** 6. Writing. One stored span per token span, in passage order, each with its IDs. */
+function writeSpans(passage: Passage, spans: CategorizedSpan[]): StoredSpan[] {
   return inOrder(passage, spans).map(({ tokenSpan, category }) => ({
-    span: addressOf(passage, tokenSpan),
+    ...idsOf(passage, tokenSpan),
     ...(passage.categories.length && { category }),
   }));
 }
@@ -218,7 +242,7 @@ export interface SelectedRange extends TextRange {
   category: string;
 }
 
-/** The selected token spans. One for each record that encode() would write, in the same order. */
+/** The selected token spans. One for each stored span that encode() would write, in the same order. */
 export function selectedRanges(passage: Passage, marks: Marks): SelectedRange[] {
   const { selectables, text } = passage;
   return inOrder(passage, groupMarks(passage, marks)).map(({ tokenSpan, category }) => {

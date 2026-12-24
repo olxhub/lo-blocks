@@ -20,8 +20,7 @@ import { correctness } from '@/lib/grading/correctness';
 import type { RawGraderResult } from '@/lib/grading/model';
 import * as state from '@/lib/state';
 import type { RuntimeProps } from '@/lib/types';
-import { countSelected, decode } from './marks';
-import { selectionsSchema } from './TextSelectionInput';
+import { countSelected, decode, spansSchema } from './marks';
 
 export const fields = state.fields(state.graderFields());
 
@@ -62,7 +61,7 @@ const TextSelectionCountGrader = blocks.core({
   category: 'grading',
   componentLoader: () => import('@/components/blocks/grading/_GraderShell').then(m => m.default),
   fields,
-  inputSchema: selectionsSchema,
+  inputSchema: spansSchema,
   answerDisplayMode: 'none',
   attributes: z.object({
     min: limit.describe('Fewest choices the learner may select'),

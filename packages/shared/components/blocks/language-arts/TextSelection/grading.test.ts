@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { answerRanges, computeStats, correctMarks, scoreOf, SCORING, type Stats } from './grading';
 import { decode, isSelected, selectedRanges, setRange, type Marks } from './marks';
-import { activityFrom, passageOf, PASSAGES, randomizer } from './testPassages';
+import { activityFrom, at, passageOf, PASSAGES, randomizer } from './testPassages';
 import { gradeCount } from './TextSelectionCountGrader';
 import TextSelectionGrader, { gradeSelections } from './TextSelectionGrader';
 import type { Activity, Passage } from './types';
@@ -10,9 +10,9 @@ import type { Activity, Passage } from './types';
 const NONE: Marks = new Set();
 /** In place of a translation: the key and its counts. */
 const t = (key: string, { found, required, errors }: Stats) => `${key} ${found}/${required}/${errors}`;
-const grade = (activity: Activity, selections: unknown) => gradeSelections(activity, selections, 'rightMinusWrong', 1, t);
-/** Records for the given words, each at its first occurrence. */
-const words = (list: string) => list.split(' ').filter(Boolean).map(span => ({ span }));
+const grade = (activity: Activity, spans: unknown) => gradeSelections(activity, spans, 'rightMinusWrong', 1, t);
+/** One stored span for each of the given token IDs. */
+const words = (list: string) => list.split(' ').filter(Boolean).map(id => at(id));
 
 describe('the correct answer', () => {
   it.each(PASSAGES)('is fully right, and only what is required: %s', (_, passage) => {
@@ -126,22 +126,22 @@ it('does not grade continuity', () => {
 
 describe('categories', () => {
   const p = passageOf('[red blue|:claim] [green] plain', 'piece', ['claim', 'evidence']);
-  const statsOf = (...records: [string, string][]) =>
-    computeStats(p, decode(p, records.map(([span, category]) => ({ span, category }))));
+  const statsOf = (...spans: [first: string, last: string, category: string][]) =>
+    computeStats(p, decode(p, spans.map(([first, last, category]) => ({ first, last, category }))));
 
   it('a key span with a category is found only in it; one without, in any', () => {
-    expect(statsOf(['red blue', 'claim'], ['green', 'evidence'])).toMatchObject({ found: 2, errors: 0 });
-    expect(statsOf(['red blue', 'evidence'])).toMatchObject({ found: 0, errors: 2 });
+    expect(statsOf(['red', 'blue', 'claim'], ['green', 'green', 'evidence'])).toMatchObject({ found: 2, errors: 0 });
+    expect(statsOf(['red', 'blue', 'evidence'])).toMatchObject({ found: 0, errors: 2 });
   });
 
   it('part of a key span is an error in the wrong category, and nothing in the right one', () => {
-    expect(statsOf(['red', 'evidence'])).toMatchObject({ found: 0, errors: 1 });
-    expect(statsOf(['red', 'claim'])).toMatchObject({ found: 0, errors: 0 });
-    expect(statsOf(['red', 'claim'], ['blue', 'evidence'])).toMatchObject({ found: 0, errors: 1 });
+    expect(statsOf(['red', 'red', 'evidence'])).toMatchObject({ found: 0, errors: 1 });
+    expect(statsOf(['red', 'red', 'claim'])).toMatchObject({ found: 0, errors: 0 });
+    expect(statsOf(['red', 'red', 'claim'], ['blue', 'blue', 'evidence'])).toMatchObject({ found: 0, errors: 1 });
   });
 
   it('a selectable span stored in both is found, and one error', () => {
-    expect(statsOf(['red blue', 'claim'], ['red', 'evidence'])).toMatchObject({ found: 1, errors: 1 });
+    expect(statsOf(['red', 'blue', 'claim'], ['red', 'red', 'evidence'])).toMatchObject({ found: 1, errors: 1 });
   });
 });
 
@@ -194,8 +194,8 @@ describe('the note of an ID', () => {
   /** The message without the progress summary before it. */
   const notes = (body: string, list: string, categories: string[] = []) => {
     const activity = activityFrom(body, 'piece', categories);
-    const records = words(list).map(record => (categories.length ? { ...record, category: categories[0] } : record));
-    return grade(activity, records).message.replace(/^\S+ \S+ ?/, '');
+    const spans = words(list).map(span => (categories.length ? { ...span, category: categories[0] } : span));
+    return grade(activity, spans).message.replace(/^\S+ \S+ ?/, '');
   };
 
   it.each([

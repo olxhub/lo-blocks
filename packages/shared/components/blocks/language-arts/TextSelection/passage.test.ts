@@ -108,7 +108,7 @@ describe('links and images', () => {
 });
 
 describe('the token rule for words', () => {
-  // Stored answers name words, so a changed row can orphan them.
+  // Stored answers hold IDs made from these tokens, so a changed row can orphan them.
   it.each([
     ['“Well,” she said—quietly.', ['Well', 'she', 'said', 'quietly']],
     ["don't isn’t rock'n'roll", ["don't", 'isn’t', "rock'n'roll"]],
