@@ -5,7 +5,7 @@ description: A passage in which learners select words, phrases, sentences or par
 //
 // Syntax only; the format is described for authors in SimpleTextSelection.md.
 // Four sections: prompt, passage, scoring, feedback; separated by --- lines.
-// Passage supports the documented Markdown subset and nonnested key runs.
+// Passage supports the documented Markdown subset and nonnested key spans.
 // ]( always makes a link; ~~ always makes a decoy.
 // Recovery returns diagnostics; default parsing throws the first error.
 // Stateful reporting/opening rules must execute once, without backtracking:
@@ -207,7 +207,7 @@ Image "image: ![alt](url)"
       return { type: 'image', alt: alt.join(''), src, source: here() };
     }
 
-// One rule: whether "[" opens a key run or a link is known only at the other end.
+// One rule: whether "[" opens a key span or a link is known only at the other end.
 RequiredOrLink "[required] or [link](url)"
   = open:OpenSquare content:Inline* suffix:Suffix? close:CloseSquare? {
       if (!close?.link) return keyNode('required', open, content, suffix, close);
@@ -344,7 +344,7 @@ Properties "properties by ID"
     }
 FeedbackById "id & id: feedback"
   = ids:IdReference|1.., "&"| ":" text:Feedback { return { ids, text, source: here() }; }
-// Any text: passage.ts reports a name that no key run in the passage has.
+// Any text: passage.ts reports a name that no key span in the passage has.
 IdReference = [^&:\r\n]* { return text().trim(); }
 
 // ─── Lines and characters ───────────────────────────────────────────────────

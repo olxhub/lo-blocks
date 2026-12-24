@@ -31,7 +31,7 @@ const warning = problem('warning');
  * Every problem with the passage.
  *
  * `keyNodes` are the tree nodes the key was built from. The passage's key no
- * longer knows where in the source each key run was written; the nodes do, and a
+ * longer knows where in the source each key span was written; the nodes do, and a
  * diagnostic has to point there.
  *
  * `tree` is null when the passage is another block's text (target=), which
@@ -50,7 +50,7 @@ export function validate(passage: Passage, keyNodes: KeyNode[], tree: Tree | nul
 /**
  * Whether the bracketed node contains a word. Passage.key holds exactly the
  * nodes that do, in the same order, which is how checkSelectables() pairs a
- * key run with its node.
+ * key span with its node.
  */
 const hasWords = ({ tokens }: Passage, { display }: KeyNode) =>
   tokens.some(token => intersect(token, display));
@@ -76,7 +76,7 @@ function checkTokens({ text, textBlocks, tokens }: Passage, keyNodes: KeyNode[])
   ];
 }
 
-/** Each key run by itself: its ID, its category, and whether it has words. */
+/** Each key span by itself: its ID, its category, and whether it has words. */
 function checkKey(passage: Passage, keyNodes: KeyNode[]): Diagnostic[] {
   const { categories } = passage;
   return keyNodes.flatMap((node, i) => {
@@ -93,10 +93,10 @@ function checkKey(passage: Passage, keyNodes: KeyNode[]): Diagnostic[] {
       ));
     }
     if (!hasWords(passage, node)) {
-      // A required key run without words could never be found. The others are inert.
+      // A required key span without words could never be found. The others are inert.
       const report = role === 'required' ? error : warning;
       found.push(report(
-        'empty-run',
+        'empty-span',
         'There are no words in these brackets, so this cannot be selected. ' +
         'Punctuation needs no brackets.',
         source,
@@ -109,20 +109,20 @@ function checkKey(passage: Passage, keyNodes: KeyNode[]): Diagnostic[] {
 /**
  * Required selectable spans that no answer could get right: see the
  * pick="block" example at the top. Each problem is reported once per
- * selectable span, however many key runs are in it.
+ * selectable span, however many key spans are in it.
  */
 function checkSelectables(passage: Passage, keyNodes: KeyNode[]): Diagnostic[] {
   const { selectables, key } = passage;
   // nodes[i] is where key[i] was written.
   const nodes = keyNodes.filter(node => hasWords(passage, node));
   return selectables.filter(selectable => selectable.role === 'required').flatMap(selectable => {
-    const touching = key.flatMap((run, i) =>
-      (meet(run, selectable) ? [{ ...run, source: nodes[i].source }] : []));
-    const required = touching.filter(run => run.role === 'required');
-    const [first, ...others] = required.filter(run => run.category);
-    const conflict = others.find(run => run.category !== first.category);
+    const touching = key.flatMap((keySpan, i) =>
+      (meet(keySpan, selectable) ? [{ ...keySpan, source: nodes[i].source }] : []));
+    const required = touching.filter(keySpan => keySpan.role === 'required');
+    const [first, ...others] = required.filter(keySpan => keySpan.category);
+    const conflict = others.find(keySpan => keySpan.category !== first.category);
     const found: Diagnostic[] = [];
-    if (!isCovered(selectable, touching.filter(run => run.role !== 'decoy'))) {
+    if (!isCovered(selectable, touching.filter(keySpan => keySpan.role !== 'decoy'))) {
       found.push(error(
         'unanswerable',
         'One click selects this required text together with text that counts against the ' +

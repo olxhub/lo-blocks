@@ -14,7 +14,7 @@
 //
 //   [Feedback] helps [learners] when it is ~~frequent~~ and {really} timely.
 //
-// two key runs are required, "frequent" is a decoy, and "really" is optional. A
+// two key spans are required, "frequent" is a decoy, and "really" is optional. A
 // learner who selects "Feedback", "frequent" and "really" has
 //
 //   selected 3   required 2   found 1   errors 1
@@ -35,7 +35,7 @@ import {
 import { selectableIndices } from './indices';
 import { meet } from './ranges';
 import {
-  NO_CATEGORY, type Activity, type Condition, type KeyRun, type Passage, type SelectableIndex,
+  NO_CATEGORY, type Activity, type Condition, type KeySpan, type Passage, type SelectableIndex,
   type SelectableSpan, type TokenSpan,
 } from './types';
 
@@ -46,17 +46,17 @@ export type Scoring = typeof SCORING[number];
 /**
  * The counts that score and feedback are computed from.
  *
- * The units differ on purpose. `required` and `found` count key runs, because
- * the author bracketed key runs: a three-word phrase is one thing to find.
+ * The units differ on purpose. `required` and `found` count key spans, because
+ * the author bracketed key spans: a three-word phrase is one thing to find.
  * `selected` and `errors` count selectable spans, because that is what the
  * learner clicks.
  */
 export interface Stats {
   /** Selectable spans the learner has selected. */
   selected: number;
-  /** Required key runs. */
+  /** Required key spans. */
   required: number;
-  /** Required key runs selected in full, in their category if they have one. */
+  /** Required key spans selected in full, in their category if they have one. */
   found: number;
   /**
    * Selected selectable spans that are wrong: neutral or decoy text, or
@@ -65,18 +65,18 @@ export interface Stats {
    */
   errors: number;
   /**
-   * IDs of the key runs whose authored note should be shown. A required key
-   * run's note shows once the whole key run is found; an optional or decoy key
-   * run's note shows as soon as any part of it is selected.
+   * IDs of the key spans whose authored note should be shown. A required key
+   * span's note shows once the whole key span is found; an optional or decoy key
+   * span's note shows as soon as any part of it is selected.
    */
   notedIds: string[];
 }
 
 export function computeStats(passage: Passage, marks: Marks): Stats {
-  const required = passage.key.filter(run => run.role === 'required');
-  const isFound = (run: KeyRun) =>
-    selectablesOf(passage, run).every(selectableIndex =>
-      isSelected(marks, selectableIndex, run.category));
+  const required = passage.key.filter(keySpan => keySpan.role === 'required');
+  const isFound = (keySpan: KeySpan) =>
+    selectablesOf(passage, keySpan).every(selectableIndex =>
+      isSelected(marks, selectableIndex, keySpan.category));
   // Neutral and decoy selectable spans are wrong; optional ones are not. A
   // required selectable span is wrong only if the key wants a category for it
   // and the learner has put it in a different one.
@@ -91,15 +91,15 @@ export function computeStats(passage: Passage, marks: Marks): Stats {
     isSelected(marks, selectableIndex) && isWrong(selectableIndex));
   // A note on a required phrase usually says "yes, because...", so it waits
   // until the whole phrase is found.
-  const isNoted = (run: KeyRun) => (run.role === 'required'
-    ? isFound(run)
-    : selectablesOf(passage, run).some(selectableIndex => isSelected(marks, selectableIndex)));
+  const isNoted = (keySpan: KeySpan) => (keySpan.role === 'required'
+    ? isFound(keySpan)
+    : selectablesOf(passage, keySpan).some(selectableIndex => isSelected(marks, selectableIndex)));
   return {
     selected: countSelected(marks),
     required: required.length,
     found: required.filter(isFound).length,
     errors: wrong.length,
-    notedIds: passage.key.flatMap(run => (run.id && isNoted(run) ? [run.id] : [])),
+    notedIds: passage.key.flatMap(keySpan => (keySpan.id && isNoted(keySpan) ? [keySpan.id] : [])),
   };
 }
 
@@ -114,7 +114,7 @@ const selectablesOf = ({ selectables }: Passage, tokenSpan: TokenSpan) =>
  * refuses a selectable span that is required in two.
  */
 const requiredCategoryOf = ({ key }: Passage, selectable: TokenSpan) =>
-  key.find(run => run.role === 'required' && run.category && meet(run, selectable))?.category;
+  key.find(keySpan => keySpan.role === 'required' && keySpan.category && meet(keySpan, selectable))?.category;
 
 /**
  * The correct answer as marks: every required selectable span, in the category

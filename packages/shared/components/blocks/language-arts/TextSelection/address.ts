@@ -12,7 +12,7 @@
 //   went         the first "went"
 //   went.1       the second
 //   went home    the token span from the first "went" through "home"
-//   #verb        the key run the author named: [went|verb]
+//   #verb        the key span the author named: [went|verb]
 //
 // Two token spans never share an address. An address whose words are no longer in
 // the passage resolves to nothing; the nearest match is never guessed.
@@ -44,7 +44,7 @@ export function namesOf(texts: string[]): string[] {
 }
 
 /**
- * The address of a token span: "#id" if it is exactly a key run that the
+ * The address of a token span: "#id" if it is exactly a key span that the
  * author gave an ID, otherwise the name of its token, or of its first and last
  * tokens.
  */
@@ -54,7 +54,7 @@ export function addressOf(passage: Passage, tokenSpan: TokenSpan): Address {
 }
 
 function spell(passage: Passage, { first, last }: TokenSpan): string {
-  const named = passage.key.find(run => run.id && run.first === first && run.last === last);
+  const named = passage.key.find(keySpan => keySpan.id && keySpan.first === first && keySpan.last === last);
   if (named) return `#${named.id}`;
   const { tokens } = passage;
   return first === last ? tokens[first].name : `${tokens[first].name} ${tokens[last].name}`;
@@ -65,14 +65,14 @@ function spell(passage: Passage, { first, last }: TokenSpan): string {
  *
  * Takes any string, since a stored address was written for the passage as it
  * was at the time. It is strict: only a spelling that addressOf() writes
- * resolves. There is one exception. A key run with an ID also resolves by its
+ * resolves. There is one exception. A key span with an ID also resolves by its
  * tokens ("went home" as well as "#verb"), so that an author can add an ID
- * to a key run without losing the answers already stored for it.
+ * to a key span without losing the answers already stored for it.
  */
 export function resolveAddress(passage: Passage, address: string): TokenSpan | null {
   // Not ambiguous: "#" is punctuation, so no token's name begins with it.
   if (address.startsWith('#')) {
-    const named = passage.key.find(run => run.id === address.slice(1));
+    const named = passage.key.find(keySpan => keySpan.id === address.slice(1));
     return named ? { first: named.first, last: named.last } : null;
   }
   const names = address.split(' ');

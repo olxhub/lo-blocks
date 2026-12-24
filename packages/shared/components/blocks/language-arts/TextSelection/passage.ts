@@ -19,7 +19,7 @@
 //
 //   display text   "Feedback helps. Praise alone does not."
 //   tokens         Feedback, helps, Praise, alone, does, not
-//   key            one required key run: tokens 0-1
+//   key            one required key span: tokens 0-1
 //   selectable spans, by pick=
 //     piece          six, one per token; the first two are required
 //     between-cuts   "Feedback helps." (required), "Praise alone does not."
@@ -36,7 +36,7 @@ import { tokenIndices } from './indices';
 import { intersect, isCovered, meet } from './ranges';
 import { isKey, nodesIn, NOWHERE, type KeyNode } from './tree';
 import type {
-  Activity, Diagnostic, InlineNode, KeyRun, LeafNode, Passage, PassageOptions, PickRule,
+  Activity, Diagnostic, InlineNode, KeySpan, LeafNode, Passage, PassageOptions, PickRule,
   SelectableSpan, TextBlock, TextRange, Token, TokenSpan, Tree, Unplaced,
 } from './types';
 import { error, validate } from './validation';
@@ -74,7 +74,7 @@ export function buildActivity(source: Tree | string, options: PassageOptions):
   const { text, textBlocks } = layOut(tree.passage?.textBlocks ?? []);
   const tokens = tokenize(text, textBlocks);
   const keyNodes = nodesIn(textBlocks).filter(isKey);
-  const key = keyNodes.flatMap(node => keyRunOf(node, tokens) ?? []);
+  const key = keyNodes.flatMap(node => keySpanOf(node, tokens) ?? []);
   const selectables = findSelectables({ text, textBlocks, tokens, key }, options.pick)
     .map(selectable => ({ ...selectable, role: roleOf(selectable, key) }));
   const passage: Passage = {
@@ -253,7 +253,7 @@ function spanTouching(range: TextRange, tokens: Token[]): TokenSpan | null {
   return touched.length ? { first: touched[0], last: touched[touched.length - 1] } : null;
 }
 
-function keyRunOf({ role, id, category, display }: KeyNode, tokens: Token[]): KeyRun | null {
+function keySpanOf({ role, id, category, display }: KeyNode, tokens: Token[]): KeySpan | null {
   const tokenSpan = spanTouching(display, tokens);
   return tokenSpan && { ...tokenSpan, role, ...(id && { id }), ...(category && { category }) };
 }
@@ -315,18 +315,18 @@ function withPunctuation({ first, last }: TokenSpan, within: TextRange, tokens: 
 }
 
 /**
- * A selectable span's role, from the key runs it touches. If any is required,
+ * A selectable span's role, from the key spans it touches. If any is required,
  * the selectable span is required; otherwise if any is a decoy, it is a decoy.
- * It is optional only if optional key runs cover every one of its tokens.
+ * It is optional only if optional key spans cover every one of its tokens.
  * Otherwise it is neutral.
  *
  * A selectable span that mixes required text with text outside the key also
  * comes out as `required` here. That is an authoring error, which
  * validation.checkSelectables() reports.
  */
-function roleOf(selectable: TokenSpan, key: KeyRun[]): SelectableSpan['role'] {
-  const touching = key.filter(run => meet(run, selectable));
-  if (touching.some(run => run.role === 'required')) return 'required';
-  if (touching.some(run => run.role === 'decoy')) return 'decoy';
+function roleOf(selectable: TokenSpan, key: KeySpan[]): SelectableSpan['role'] {
+  const touching = key.filter(keySpan => meet(keySpan, selectable));
+  if (touching.some(keySpan => keySpan.role === 'required')) return 'required';
+  if (touching.some(keySpan => keySpan.role === 'decoy')) return 'decoy';
   return isCovered(selectable, touching) ? 'optional' : 'neutral';
 }

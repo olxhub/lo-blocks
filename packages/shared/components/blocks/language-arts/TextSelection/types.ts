@@ -10,7 +10,7 @@
 //   Cut              an authored § or a line break. Stretch: the text between two.
 //   Selectable span  the token span that one click takes; pick= decides which
 //                    token spans are selectable spans.
-//   Key              the author's answer: required, optional and decoy key runs.
+//   Key              the author's answer: required, optional and decoy key spans.
 //                    A selectable span that meets none is neutral, and wrong if
 //                    selected.
 //   Marks            the learner's answer in memory: (selectable span, category)
@@ -188,7 +188,7 @@ export interface Tree {
 
 /**
  * The pick= attribute: one click selects a token, a stretch, a text block, or
- * a key run (nothing else can be selected).
+ * a key span (nothing else can be selected).
  *
  * The values 'piece' and 'block' mean a token and a text block. Authors write
  * them in OLX and content stores them, so they keep the older words.
@@ -216,7 +216,7 @@ export interface SelectableSpan extends TokenSpan, TextRange {
   role: KeyRole | 'neutral';
 }
 
-export interface KeyRun extends TokenSpan {
+export interface KeySpan extends TokenSpan {
   role: KeyRole;
   id?: string;
   category?: string;
@@ -234,8 +234,8 @@ export interface Passage {
   tokens: Token[];
   /** Disjoint, ascending. */
   selectables: SelectableSpan[];
-  /** In passage order. Key runs without tokens are left out. */
-  key: KeyRun[];
+  /** In passage order. Key spans without tokens are left out. */
+  key: KeySpan[];
   /** Empty when none are declared. */
   categories: string[];
 }

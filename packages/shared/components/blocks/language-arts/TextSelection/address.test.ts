@@ -36,7 +36,7 @@ describe('spelling', () => {
     expect(singles(passageOf('\u00e9 e\u0301'))).toEqual(['\u00e9', '\u00e9.1']);
   });
 
-  it('names a token span by its ends, or by the ID of exactly that key run', () => {
+  it('names a token span by its ends, or by the ID of exactly that key span', () => {
     const p = passageOf('The [big dog|dog] saw the dog.');
     expect(addressOf(p, { first: 1, last: 2 })).toBe('#dog');
     expect(addressOf(p, { first: 0, last: 2 })).toBe('The dog');
@@ -53,7 +53,7 @@ describe('strict resolution', () => {
     'home I', 'went went', 'home And', '#nope', '#', '#verb out', 'verb', '#went',
   ])('%j does not resolve', address => expect(resolveAddress(p, address)).toBeNull());
 
-  it('accepts the address by tokens of a key run that has an ID', () => {
+  it('accepts the address by tokens of a key span that has an ID', () => {
     expect(resolveAddress(passageOf('The child [asks|verb].'), 'asks')).toEqual({ first: 2, last: 2 });
     expect(resolveAddress(p, 'went.2')).toEqual(resolveAddress(p, '#verb'));
   });

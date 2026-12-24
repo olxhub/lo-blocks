@@ -111,7 +111,7 @@ describe('statistics, score and feedback', () => {
   });
 });
 
-it('does not grade a passage without required key runs, but still gives feedback', () => {
+it('does not grade a passage without required key spans, but still gives feedback', () => {
   const activity = activityFrom('Pick any word.\n---\nfound=0: Noted.');
   expect(scoreOf(computeStats(activity.passage, NONE), 'rightMinusWrong', 1)).toBeNull();
   expect(grade(activity, words('any'))).toEqual({ correct: 'unsubmitted', message: 'Noted.' });
@@ -129,12 +129,12 @@ describe('categories', () => {
   const statsOf = (...records: [string, string][]) =>
     computeStats(p, decode(p, records.map(([span, category]) => ({ span, category }))));
 
-  it('a key run with a category is found only in it; one without, in any', () => {
+  it('a key span with a category is found only in it; one without, in any', () => {
     expect(statsOf(['red blue', 'claim'], ['green', 'evidence'])).toMatchObject({ found: 2, errors: 0 });
     expect(statsOf(['red blue', 'evidence'])).toMatchObject({ found: 0, errors: 2 });
   });
 
-  it('part of a key run is an error in the wrong category, and nothing in the right one', () => {
+  it('part of a key span is an error in the wrong category, and nothing in the right one', () => {
     expect(statsOf(['red', 'evidence'])).toMatchObject({ found: 0, errors: 1 });
     expect(statsOf(['red', 'claim'])).toMatchObject({ found: 0, errors: 0 });
     expect(statsOf(['red', 'claim'], ['blue', 'evidence'])).toMatchObject({ found: 0, errors: 1 });
@@ -200,10 +200,10 @@ describe('the note of an ID', () => {
 
   it.each([
     ['solar', ''], ['panels', ''], ['solar panels', 'Renewable.'],
-  ])('of a required key run is shown only when all of it is selected: %s', (list, note) =>
+  ])('of a required key span is shown only when all of it is selected: %s', (list, note) =>
     expect(notes('[solar panels|solar] help\n---\n---\nsolar: Renewable.', list)).toBe(note));
 
-  it('of a required key run with a category is shown only in that category', () => {
+  it('of a required key span with a category is shown only in that category', () => {
     const body = '[solar panels|solar:b] help\n---\n---\nsolar: Renewable.';
     expect(notes(body, 'solar panels', ['a', 'b'])).toBe('');
     expect(notes(body, 'solar panels', ['b', 'a'])).toBe('Renewable.');
@@ -216,7 +216,7 @@ describe('the note of an ID', () => {
     ['[solar panels|solar] ~~coal plants|coal~~\n---\n---\nsolar & coal: Energy.', 'solar', ''],
     ['[solar panels|solar] ~~coal plants|coal~~\n---\n---\nsolar & coal: Energy.', 'solar plants', 'Energy.'],
     ['[solar panels|solar] ~~coal plants|coal~~\n---\n---\nsolar & coal: Energy.', 'solar panels', 'Energy.'],
-  ])('of a decoy or optional key run is shown for any part; of several IDs, when either qualifies: %s / %s', (body, list, note) =>
+  ])('of a decoy or optional key span is shown for any part; of several IDs, when either qualifies: %s / %s', (body, list, note) =>
     expect(notes(body, list)).toBe(note));
 });
 

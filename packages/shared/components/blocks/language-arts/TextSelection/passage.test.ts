@@ -96,12 +96,12 @@ describe('links and images', () => {
     expect(tokenTexts(p)).toEqual(['See']);
   });
 
-  it('can be inside a key run', () => {
+  it('can be inside a key span', () => {
     const m = passageOf('Read [[this page](x.html)|page] first.');
     expect(m.key).toEqual([{ role: 'required', id: 'page', first: 1, last: 2 }]);
   });
 
-  it('are not confused with a required key run before a parenthesis', () => {
+  it('are not confused with a required key span before a parenthesis', () => {
     expect(problems('[Rain](or snow) fell.')).toEqual([['error', 'bad-link', '[Rain](']]);
     expect(passageOf(String.raw`[Rain]\(or snow) fell. [Hail] (ice)`).key).toHaveLength(2);
   });
@@ -190,7 +190,7 @@ describe.each(PASSAGES)('invariants of the passage: %s', (_, { text, textBlocks,
     for (const { first, last, role } of selectables) {
       if (role !== 'required') continue;
       for (let i = first; i <= last; i++) {
-        expect(key.some(run => run.role !== 'decoy' && run.first <= i && i <= run.last)).toBe(true);
+        expect(key.some(keySpan => keySpan.role !== 'decoy' && keySpan.first <= i && i <= keySpan.last)).toBe(true);
       }
     }
   });
@@ -242,7 +242,7 @@ describe('answer key', () => {
 });
 
 describe('where notations meet', () => {
-  const roles = (body: string) => passageOf(body).key.map(run => run.role);
+  const roles = (body: string) => passageOf(body).key.map(keySpan => keySpan.role);
 
   it.each([
     ['[text](x.html)', 'text', []],
@@ -285,8 +285,8 @@ describe('authoring diagnostics', () => {
     ['[a|:opinion]', 'piece', [['error', 'undeclared-category', '[a|:opinion]']]],
     ['un[happy] dog', 'piece', [['error', 'split-token', '[happy]']]],
     ['low-§income homes', 'between-cuts', [['error', 'split-token', '§']]],
-    ['a dog[!]', 'piece', [['error', 'empty-run', '[!]']]],
-    ['a dog{.}~~,~~', 'piece', [['warning', 'empty-run', '{.}'], ['warning', 'empty-run', '~~,~~']]],
+    ['a dog[!]', 'piece', [['error', 'empty-span', '[!]']]],
+    ['a dog{.}~~,~~', 'piece', [['warning', 'empty-span', '{.}'], ['warning', 'empty-span', '~~,~~']]],
     ['a *dog ran', 'piece', [['warning', 'unclosed-emphasis', '*']]],
     ['One. § Two.', 'piece', [['warning', 'ignored-cut', '§']]],
     ['A dog ran.', 'bracketed', [['error', 'no-brackets', 'A dog ran.']]],
@@ -303,7 +303,7 @@ describe('authoring diagnostics', () => {
     ['{A} dog ran. § ~~A~~ dog.', 'between-cuts', []],
   ])('%s (%s)', (passage, pick, expected) => expect(problems(passage, pick)).toEqual(expected));
 
-  it('reports a bad selectable span once, however many key runs are in it', () => {
+  it('reports a bad selectable span once, however many key spans are in it', () => {
     const keyRuns = Array.from({ length: 100 }, (_, i) => `[a${i}]`).join(' ');
     expect(problems(`${keyRuns} x`, 'block')).toEqual([['error', 'unanswerable', '[a0]']]);
   });
