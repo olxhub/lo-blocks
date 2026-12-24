@@ -9,13 +9,13 @@
 // For the passage "Learners forget new words quickly." with pick="piece",
 // when the learner has selected "Learners", "words" and "quickly":
 //
-//   spans   [{ first: 'Learners', last: 'Learners' },
-//            { first: 'words', last: 'quickly' }]
+//   spans   [{ first: '#Learners', last: '#Learners' },
+//            { first: '#words', last: '#quickly' }]
 //   marks   selectable spans 0, 3 and 4
 //
 // With categories="noun,verb" and "forget" marked as a verb:
 //
-//   spans   [{ first: 'forget', last: 'forget', category: 'verb' }]
+//   spans   [{ first: '#forget', last: '#forget', category: 'verb' }]
 //   marks   (selectable span 1, verb)
 //
 // Why two forms. A list of spans can be read in a log, where indices could

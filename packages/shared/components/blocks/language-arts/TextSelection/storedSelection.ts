@@ -2,7 +2,7 @@
 //
 // The value of the field `selection`: the learner's answer as it is stored.
 //
-//   { spans: [{ first: 'words', last: 'quickly' }], fingerprint: '79c605b3' }
+//   { spans: [{ first: '#words', last: '#quickly' }], fingerprint: '79c605b3' }
 //
 // `spans` says what is selected (ids.ts, marks.ts), and `fingerprint` which
 // text it was selected in. They are one value, so one write records an answer
@@ -42,7 +42,7 @@ export const fingerprintOf = ({ text }: Passage): string => epochOf(text);
  * Today: all of them if the text is exactly the same, and otherwise none.
  *
  * This rule is expected to become smarter. When a learner switches language,
- * for example, spans stored by semantic ID could carry over while those
+ * for example, spans stored by an assigned ID could carry over while those
  * stored by token ID are dropped. Such a rule replaces the body of this
  * function and nothing else. What it returns need not fit the passage, since
  * readStored() normalizes it. It must stay pure: reading never writes, so the

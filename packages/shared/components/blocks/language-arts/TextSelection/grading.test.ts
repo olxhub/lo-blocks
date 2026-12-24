@@ -12,7 +12,7 @@ const NONE: Marks = new Set();
 const t = (key: string, { found, required, errors }: Stats) => `${key} ${found}/${required}/${errors}`;
 const grade = (activity: Activity, spans: unknown) => gradeSelections(activity, spans, 'rightMinusWrong', 1, t);
 /** One stored span for each of the given token IDs. */
-const words = (list: string) => list.split(' ').filter(Boolean).map(id => at(id));
+const words = (list: string) => list.split(' ').filter(Boolean).map(word => at(`#${word}`));
 
 describe('the correct answer', () => {
   it.each(PASSAGES)('is fully right, and only what is required: %s', (_, passage) => {
@@ -130,18 +130,18 @@ describe('categories', () => {
     computeStats(p, decode(p, spans.map(([first, last, category]) => ({ first, last, category }))));
 
   it('a key span with a category is found only in it; one without, in any', () => {
-    expect(statsOf(['red', 'blue', 'claim'], ['green', 'green', 'evidence'])).toMatchObject({ found: 2, errors: 0 });
-    expect(statsOf(['red', 'blue', 'evidence'])).toMatchObject({ found: 0, errors: 2 });
+    expect(statsOf(['#red', '#blue', 'claim'], ['#green', '#green', 'evidence'])).toMatchObject({ found: 2, errors: 0 });
+    expect(statsOf(['#red', '#blue', 'evidence'])).toMatchObject({ found: 0, errors: 2 });
   });
 
   it('part of a key span is an error in the wrong category, and nothing in the right one', () => {
-    expect(statsOf(['red', 'red', 'evidence'])).toMatchObject({ found: 0, errors: 1 });
-    expect(statsOf(['red', 'red', 'claim'])).toMatchObject({ found: 0, errors: 0 });
-    expect(statsOf(['red', 'red', 'claim'], ['blue', 'blue', 'evidence'])).toMatchObject({ found: 0, errors: 1 });
+    expect(statsOf(['#red', '#red', 'evidence'])).toMatchObject({ found: 0, errors: 1 });
+    expect(statsOf(['#red', '#red', 'claim'])).toMatchObject({ found: 0, errors: 0 });
+    expect(statsOf(['#red', '#red', 'claim'], ['#blue', '#blue', 'evidence'])).toMatchObject({ found: 0, errors: 1 });
   });
 
   it('a selectable span stored in both is found, and one error', () => {
-    expect(statsOf(['red', 'blue', 'claim'], ['red', 'red', 'evidence'])).toMatchObject({ found: 1, errors: 1 });
+    expect(statsOf(['#red', '#blue', 'claim'], ['#red', '#red', 'evidence'])).toMatchObject({ found: 1, errors: 1 });
   });
 });
 

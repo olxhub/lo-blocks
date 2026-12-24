@@ -17,10 +17,10 @@ function randomMarks(p: Passage, random: (n: number) => number): Marks {
 
 const JUNK = [
   undefined, null, 0, 3, NaN, '', 'went', true, {}, [], [[]], [0, 2, 5], [null], [undefined], ['went'], [['went']],
-  at('went'), { length: 2, 0: at('went') }, [{}], [{ first: 'went' }], [{ last: 'went' }], [{ first: 1, last: 1 }],
-  [{ first: null, last: 'went' }], [{ first: ['went'], last: ['went'] }], [at('')], [at('#')], [at('__proto__')],
-  [at('constructor', 'toString')], [{ ...at('went'), category: {} }],
-  [{ first: { first: [] }, last: {} }, [[at('went')]], 4, { ...at('went'), category: 'claim', extra: [1] }],
+  at('#went'), { length: 2, 0: at('#went') }, [{}], [{ first: '#went' }], [{ last: '#went' }], [{ first: 1, last: 1 }],
+  [{ first: null, last: '#went' }], [{ first: ['went'], last: ['went'] }], [at('#')], [at('')], [at('#__proto__')],
+  [at('#constructor', '#toString')], [{ ...at('#went'), category: {} }],
+  [{ first: { first: [] }, last: {} }, [[at('#went')]], 4, { ...at('#went'), category: 'claim', extra: [1] }],
   // The format before this one, and one with a separate form for a named key span.
   [{ span: 'went' }], [{ span: '#went' }], [{ id: 'went' }],
 ];
@@ -106,61 +106,61 @@ describe('normalize, one issue each', () => {
 
   it('junk shape: only entries with two string IDs count', () => {
     const entries = [
-      at('big'), { first: 'The' }, { first: 1, last: 'dog' }, null, 3, [], 'dog', { ...at('asleep'), more: 1 }];
-    expect(normalize(p, entries)).toEqual([at('big'), at('asleep')]);
-    expect(normalize(p, at('big'))).toEqual([]);
+      at('#big'), { first: '#The' }, { first: 1, last: '#dog' }, null, 3, [], 'dog', { ...at('#asleep'), more: 1 }];
+    expect(normalize(p, entries)).toEqual([at('#big'), at('#asleep')]);
+    expect(normalize(p, at('#big'))).toEqual([]);
     expect(normalize(p, [0, 4, 5])).toEqual([]);
     expect(normalize(p, [{ span: 'big' }])).toEqual([]);
   });
 
   it('unknown category: the span is dropped; without categories, any is ignored', () => {
     const stored = [
-      { first: 'x', last: 'a', category: 'claim' },
-      { first: 'd', last: 'd', category: 'Claim' },
-      at('d'),
-      { first: 'd', last: 'd', category: 1 },
+      { first: '#x', last: '#a', category: 'claim' },
+      { first: '#d', last: '#d', category: 'Claim' },
+      at('#d'),
+      { first: '#d', last: '#d', category: 1 },
     ];
-    expect(normalize(cut, stored)).toEqual([{ first: 'x', last: 'a', category: 'claim' }]);
-    expect(normalize(p, [{ first: 'big', last: 'big', category: 'claim' }, { first: 'dog', last: 'dog', category: 'x' }])).toEqual([at('big', 'dog')]);
+    expect(normalize(cut, stored)).toEqual([{ first: '#x', last: '#a', category: 'claim' }]);
+    expect(normalize(p, [{ first: '#big', last: '#big', category: 'claim' }, { first: '#dog', last: '#dog', category: 'x' }])).toEqual([at('#big', '#dog')]);
   });
 
-  it('unknown ID: dropped, but a semantic ID outlives a change of its words, or its own arrival', () => {
-    expect(normalize(p, [at('asleep'), at('cat'), at('dog', 'The')])).toEqual([at('asleep')]);
-    expect(normalize(passageOf('The child [asks].'), [at('asks')])).toEqual([at('asks')]);
-    expect(normalize(passageOf('The child [asks|verb].'), [at('asks')])).toEqual([at('#verb')]);
-    expect(normalize(passageOf('a [d|stable] c'), [at('#stable'), at('a', 'b')])).toEqual([at('#stable')]);
+  it('unknown ID: dropped, but an assigned ID outlives a change of its words, or its own arrival', () => {
+    expect(normalize(p, [at('#asleep'), at('#cat'), at('#dog', '#The')])).toEqual([at('#asleep')]);
+    expect(normalize(passageOf('The child [asks].'), [at('#asks')])).toEqual([at('#asks')]);
+    expect(normalize(passageOf('The child [asks|verb].'), [at('#asks')])).toEqual([at('verb')]);
+    expect(normalize(passageOf('a [d|stable] c'), [at('stable'), at('#a', '#b')])).toEqual([at('stable')]);
   });
 
   it('partial selectable span: it is ignored whole, so repair cannot improve a grade', () => {
     // "a c" begins inside "x a"; "x b" ends inside "b c".
-    expect(normalize(cut, [{ first: 'a', last: 'c', category: 'claim' }, { first: 'x', last: 'b', category: 'claim' }])).toEqual([]);
-    expect(normalize(cut, [{ first: 'x', last: 'c', category: 'claim' }])).toHaveLength(2);
+    expect(normalize(cut, [{ first: '#a', last: '#c', category: 'claim' }, { first: '#x', last: '#b', category: 'claim' }])).toEqual([]);
+    expect(normalize(cut, [{ first: '#x', last: '#c', category: 'claim' }])).toHaveLength(2);
     // Inert text between bracketed selectable spans is not part of any.
-    expect(normalize(passageOf('[a] b [c]', 'bracketed'), [at('a', 'c')])).toEqual([at('a'), at('c')]);
+    expect(normalize(passageOf('[a] b [c]', 'bracketed'), [at('#a', '#c')])).toEqual([at('#a'), at('#c')]);
   });
 
   it('duplicates and overlaps: united', () => {
-    expect(normalize(passageOf('a b c'), [at('b', 'c'), at('a', 'b'), at('b'), at('b')])).toEqual([at('a', 'c')]);
+    expect(normalize(passageOf('a b c'), [at('#b', '#c'), at('#a', '#b'), at('#b'), at('#b')])).toEqual([at('#a', '#c')]);
   });
 
   it('grouping: neighbouring tokens are one span, but not other selectable spans, lines or text blocks', () => {
-    expect(normalize(p, [at('The'), at('big'), at('dog'), at('asleep'), at('The.1'), at('dog.1')]))
-      .toEqual([at('The', 'asleep'), at('The.1', 'dog.1')]);
-    expect(normalize(passageOf('a b\nc d'), [at('a', 'd')])).toEqual([at('a', 'b'), at('c', 'd')]);
-    expect(normalize(passageOf('one\n\ntwo'), [at('one'), at('two')])).toHaveLength(2);
-    expect(normalize(passageOf('[one] [two]', 'bracketed'), [at('one'), at('two')])).toHaveLength(2);
-    expect(normalize(passageOf('a b § c d', 'between-cuts'), [at('a', 'd')])).toEqual([at('a', 'b'), at('c', 'd')]);
+    expect(normalize(p, [at('#The'), at('#big'), at('#dog'), at('#asleep'), at('#The.1'), at('#dog.1')]))
+      .toEqual([at('#The', '#asleep'), at('#The.1', '#dog.1')]);
+    expect(normalize(passageOf('a b\nc d'), [at('#a', '#d')])).toEqual([at('#a', '#b'), at('#c', '#d')]);
+    expect(normalize(passageOf('one\n\ntwo'), [at('#one'), at('#two')])).toHaveLength(2);
+    expect(normalize(passageOf('[one] [two]', 'bracketed'), [at('#one'), at('#two')])).toHaveLength(2);
+    expect(normalize(passageOf('a b § c d', 'between-cuts'), [at('#a', '#d')])).toEqual([at('#a', '#b'), at('#c', '#d')]);
   });
 
   it('ordering: by position, then by declared category, by canonical IDs', () => {
     expect(normalize(cut, [
-      { first: 'd', last: 'd', category: 'claim' },
-      { first: 'b', last: 'c', category: 'evidence' },
-      { first: '#bc', last: '#bc', category: 'claim' },
+      { first: '#d', last: '#d', category: 'claim' },
+      { first: '#b', last: '#c', category: 'evidence' },
+      { first: 'bc', last: 'bc', category: 'claim' },
     ])).toEqual([
-      { first: '#bc', last: '#bc', category: 'claim' },
-      { first: '#bc', last: '#bc', category: 'evidence' },
-      { first: 'd', last: 'd', category: 'claim' },
+      { first: 'bc', last: 'bc', category: 'claim' },
+      { first: 'bc', last: 'bc', category: 'evidence' },
+      { first: '#d', last: '#d', category: 'claim' },
     ]);
   });
 });
@@ -169,7 +169,7 @@ describe('reading marks', () => {
   it('joins neighbours across punctuation but not across lines', () => {
     const p = passageOf('rain, hail. Snow\nfell again');
     expect(selectedRanges(p, setRange(p, NONE, 0, 3, '')).map(({ text }) => text)).toEqual(['rain, hail. Snow', 'fell']);
-    expect(encode(p, setRange(p, NONE, 0, 3, ''))).toEqual([at('rain', 'Snow'), at('fell')]);
+    expect(encode(p, setRange(p, NONE, 0, 3, ''))).toEqual([at('#rain', '#Snow'), at('#fell')]);
   });
 
   it('includes the punctuation of a stretch, in UTF-16 offsets', () => {
@@ -189,7 +189,7 @@ describe('reading marks', () => {
 
   it('gives the category of a selectable span: "" without categories, null if not selected', () => {
     const p = passageOf('a b', 'piece', ['claim', 'evidence']);
-    const both = decode(p, [{ first: 'a', last: 'a', category: 'evidence' }, { first: 'a', last: 'a', category: 'claim' }]);
+    const both = decode(p, [{ first: '#a', last: '#a', category: 'evidence' }, { first: '#a', last: '#a', category: 'claim' }]);
     expect(categoryOf(p, both, 0)).toBe('claim');
     expect(categoryOf(p, both, 1)).toBeNull();
     expect(countSelected(both)).toBe(1);
@@ -202,7 +202,7 @@ describe('setRange', () => {
   it('replaces other categories', () => {
     const p = passageOf('a b c', 'piece', ['claim', 'evidence']);
     const marks = setRange(p, setRange(p, NONE, 1, 1, 'evidence'), 2, 0, 'claim');
-    expect(encode(p, marks)).toEqual([{ first: 'a', last: 'c', category: 'claim' }]);
+    expect(encode(p, marks)).toEqual([{ first: '#a', last: '#c', category: 'claim' }]);
   });
 
   it('never leaves the passage: undeclared categories and missing selectable spans change nothing', () => {

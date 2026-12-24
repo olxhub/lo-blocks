@@ -205,22 +205,23 @@ rules and feedback matter once the input is inside a TextSelectionGrader.
 - `@id.selectedSegments`: the selected text as a list of strings. With
   `pick="piece"`, neighbouring words on a line form one string.
 - `@id.value`: what is selected, as a list of spans, for example
-  `[{ "first": "sky", "last": "blue", "category": "claim" }]`. `category` is
+  `[{ "first": "#sky", "last": "#blue", "category": "claim" }]`. `category` is
   present only if there are `categories`.
 
 A span has two IDs: it runs from what `first` refers to, through what `last`
 refers to. An ID is not a quotation, though it can look like one. For the
 selected text itself, use `selectedSegments`.
 
-- `went` is the ID of the first "went" in the passage, and `went.1` of the
-  second. Such IDs are generated for every word.
-- `#verb` is the ID of what the author marked as `[…|verb]`. A selection of
-  exactly that text is `{ "first": "#verb", "last": "#verb" }`.
+- `#went` is the ID of the first "went" in the passage, and `#went.1` of the
+  second. Such IDs are generated for every word, and the `#` marks them as
+  generated.
+- `verb` is the ID of what the author marked as `[…|verb]`. A selection of
+  exactly that text is `{ "first": "verb", "last": "verb" }`.
 
-So `{ "first": "sky", "last": "blue" }` runs from the first "sky" to the first
+So `{ "first": "#sky", "last": "#blue" }` runs from the first "sky" to the first
 "blue", whatever is between them.
 
-Give an ID to text that you will want to find in the answers. `#verb` says what
+Give an ID to text that you will want to find in the answers. `verb` says what
 was selected, and it is the same in every translation of the passage that uses
 it.
 

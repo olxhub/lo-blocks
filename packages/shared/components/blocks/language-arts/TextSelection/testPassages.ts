@@ -91,6 +91,6 @@ export function refusedByTheTypes(token: TokenIndex, inSource: SourceRange) {
   // @ts-expect-error a range of the source is not a range of the display text
   const inDisplay: TextRange = inSource;
   // @ts-expect-error text is not an ID, even if it is spelled like one
-  const id: SpanId = 'went.1';
+  const id: SpanId = '#went.1';
   return [selectable, inDisplay, id];
 }

@@ -15,8 +15,9 @@
 //                    selected.
 //   Marks            the learner's answer in memory: (selectable span, category)
 //                    pairs.
-//   ID               identifies a token ("went.1") or a key span that the author
-//                    named ("#verb"). It is not a quotation (ids.ts).
+//   ID               identifies a token ("#went.1", generated) or a key span
+//                    that the author named ("verb"). It is not a quotation
+//                    (ids.ts).
 //   Stored selection the learner's answer as stored (storedSelection.ts): a list
 //                    of stored spans, which hold IDs, and a fingerprint of the
 //                    text that they were selected in.
@@ -88,9 +89,10 @@ export type TokenIndex = Branded<number, 'TokenIndex'>;
 export type SelectableIndex = Branded<number, 'SelectableIndex'>;
 
 /**
- * Identifies a token span of one passage: "went.1" is a token, and "#verb" the
- * key span that the author named "verb" (ids.ts). A token's ID is generated, and
- * happens to be built from the token's text. It must never be used as that text.
+ * Identifies a token span of one passage: "#went.1" is a token, and "verb" the
+ * key span that the author named "verb" (ids.ts). A token's ID is generated, which
+ * the "#" shows, and happens to be built from the token's text. It must never be
+ * used as that text.
  *
  * One type for both kinds, because either may stand wherever an ID is wanted.
  * Made only in ids.ts. A string from storage is not one, and no cast makes it
@@ -221,7 +223,7 @@ export interface SelectableSpan extends TokenSpan, TextRange {
 
 export interface KeySpan extends TokenSpan {
   role: KeyRole;
-  /** As the author wrote it, "verb". The SpanId made from it is "#verb". */
+  /** As the author wrote it, "verb". The SpanId made from it is the same string. */
   id?: string;
   category?: string;
 }

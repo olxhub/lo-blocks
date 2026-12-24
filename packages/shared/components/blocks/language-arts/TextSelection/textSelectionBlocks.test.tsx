@@ -47,22 +47,22 @@ describe('selecting', () => {
     const { container, box, spans, checked, getByRole } = await mount(olx, 'clicks');
 
     fireEvent.click(box('dog'));
-    await waitFor(() => expect(spans()).toEqual([at('dog')]));
+    await waitFor(() => expect(spans()).toEqual([at('#dog')]));
     fireEvent.click(box('The'));
-    await waitFor(() => expect(spans()).toEqual([at('The'), at('dog')]));
+    await waitFor(() => expect(spans()).toEqual([at('#The'), at('#dog')]));
     await waitFor(() => expect(container.textContent).toContain('Chosen: The / dog.'));
     fireEvent.click(box('asleep'));
     await waitFor(() => expect(container.textContent).toContain('Chosen: The / dog, asleep.'));
     expect(checked()).toEqual(['The', 'dog', 'asleep']);
     expect(getByRole('status').textContent).toBe('Selected: 3');
     fireEvent.click(box('The'));
-    await waitFor(() => expect(spans()).toEqual([at('dog', 'asleep')]));
+    await waitFor(() => expect(spans()).toEqual([at('#dog', '#asleep')]));
   });
 
   it('writes one full value per change, and replays', async () => {
     const { box, stored, spans, events, key } = await mount(inputOlx('replayed', 'One two three.'), 'replayed');
     for (const [word, span] of [
-      ['One', at('One')], ['three', at('three')], ['two', at('One', 'three')], ['One', at('two', 'three')],
+      ['One', at('#One')], ['three', at('#three')], ['two', at('#One', '#three')], ['One', at('#two', '#three')],
     ] as const) {
       fireEvent.click(box(word));
       await waitFor(() => expect(spans().at(-1)).toEqual(span));
@@ -70,7 +70,7 @@ describe('selecting', () => {
 
     const writes = events.filter(e => e.event === 'UPDATE_SELECTION');
     expect(writes.map(e => e.selection.spans)).toEqual([
-      [at('One')], [at('One'), at('three')], [at('One', 'three')], [at('two', 'three')],
+      [at('#One')], [at('#One'), at('#three')], [at('#One', '#three')], [at('#two', '#three')],
     ]);
     expect((replayToEvent(writes).component as any)[key].selection).toEqual(stored());
   });
@@ -80,17 +80,17 @@ describe('the stored answer', () => {
   // Written out in full, fingerprint included: this is what is in the database.
   it.each([
     ['one', 'a single token', 'Learners forget new words quickly.', ['Learners'], '',
-      { spans: [{ first: 'Learners', last: 'Learners' }], fingerprint: '79c605b3' }],
+      { spans: [{ first: '#Learners', last: '#Learners' }], fingerprint: '79c605b3' }],
     ['many', 'several tokens', 'Learners forget new words quickly.', ['Learners', 'words', 'quickly'], '',
-      { spans: [{ first: 'Learners', last: 'Learners' }, { first: 'words', last: 'quickly' }], fingerprint: '79c605b3' }],
+      { spans: [{ first: '#Learners', last: '#Learners' }, { first: '#words', last: '#quickly' }], fingerprint: '79c605b3' }],
     ['repeat', 'a repeated word', 'I went. § home § went', ['went'], 'pick="between-cuts"',
-      { spans: [{ first: 'went.1', last: 'went.1' }], fingerprint: '3a978e9b' }],
+      { spans: [{ first: '#went.1', last: '#went.1' }], fingerprint: '3a978e9b' }],
     ['again', 'a repeated word at the end of a span', 'I went. § Then I went.', ['Then I went.'], 'pick="between-cuts"',
-      { spans: [{ first: 'Then', last: 'went.1' }], fingerprint: '80720348' }],
+      { spans: [{ first: '#Then', last: '#went.1' }], fingerprint: '80720348' }],
     ['named', 'a named key span', 'I [went home|verb], then went out.', ['went', 'home'], '',
-      { spans: [{ first: '#verb', last: '#verb' }], fingerprint: '72a99dbe' }],
+      { spans: [{ first: 'verb', last: 'verb' }], fingerprint: '72a99dbe' }],
     ['sorted', 'a category', 'Learners forget new words quickly.', ['forget'], 'categories="verb, noun"',
-      { spans: [{ first: 'forget', last: 'forget', category: 'verb' }], fingerprint: '79c605b3' }],
+      { spans: [{ first: '#forget', last: '#forget', category: 'verb' }], fingerprint: '79c605b3' }],
   ])('%s: %s, one event for each change', async (id, _, body, texts, attributes, expected) => {
     const { box, checked, stored, events, key } = await mount(inputOlx(id, body, attributes), id);
     for (const [i, text] of texts.entries()) {
@@ -111,14 +111,14 @@ describe('whatever is stored', () => {
   // The author changed the brackets, for one.
   it('is shown and shared as what the passage supports, and left in place until the learner acts', async () => {
     const { container, writes, writeElsewhere, checked, stored, box } = await mount(page('junk', 'One two three.'), 'junk');
-    const junk = answerOn('One two three.', [at('two'), at('gone'), 7, at('two')]);
+    const junk = answerOn('One two three.', [at('#two'), at('#gone'), 7, at('#two')]);
     writeElsewhere('selection', junk);
     await waitFor(() => expect(container.textContent).toContain('Chosen: two; 1, 1.'));
     expect(checked()).toEqual(['two']);
     expect(stored()).toEqual(junk);
     expect(writes()).toEqual([]);
     fireEvent.click(box('three'));
-    await waitFor(() => expect(stored()).toEqual(answerOn('One two three.', [at('two', 'three')])));
+    await waitFor(() => expect(stored()).toEqual(answerOn('One two three.', [at('#two', '#three')])));
   });
 
   it('is empty if the author has edited the passage since, and starts again from nothing', async () => {
@@ -126,7 +126,7 @@ describe('whatever is stored', () => {
     const AFTER = `Learners really forget new words quickly. ${BEFORE}`;
     const { container, writes, writeElsewhere, checked, stored, box } = await mount(page('inserted', AFTER), 'inserted');
     // The passage still has the ID "Learners", but now it is the inserted word's.
-    const old = answerOn(BEFORE, [at('Learners')]);
+    const old = answerOn(BEFORE, [at('#Learners')]);
     writeElsewhere('selection', old);
     writeElsewhere('activeCategory', 'a sign that the write above has arrived');
     await waitFor(() => expect(container.textContent).toContain('Chosen: ; 0, 0.'));
@@ -136,17 +136,17 @@ describe('whatever is stored', () => {
     // The same ID, selected on this text, is another answer.
     fireEvent.click(box('Learners'));
     await waitFor(() => expect(container.textContent).toContain('Chosen: Learners; 1, 1.'));
-    expect(stored()).toEqual(answerOn(AFTER, [at('Learners')]));
+    expect(stored()).toEqual(answerOn(AFTER, [at('#Learners')]));
   });
 
   it.each([
     ['old', 'the format before this one', [{ span: 'two' }]],
     ['mixed', 'its spans in the new object', answerOn('One two.', [{ span: 'two' }])],
-    ['bare', 'no fingerprint', { spans: [at('two')] }],
-    ['list', 'a list of spans', [at('two')]],
+    ['bare', 'no fingerprint', { spans: [at('#two')] }],
+    ['list', 'a list of spans', [at('#two')]],
     ['text', 'text', 'two'],
     ['none', 'null', null],
-    ['odd', 'spans that are no list', { ...answerOn('One two.', []), spans: at('two') }],
+    ['odd', 'spans that are no list', { ...answerOn('One two.', []), spans: at('#two') }],
   ])('%s: is empty for %s', async (id, _, value) => {
     const { container, writeElsewhere, checked, stored } = await mount(page(id, 'One two.'), id);
     writeElsewhere('selection', value);
@@ -184,7 +184,7 @@ describe('target=', () => {
     fireEvent.click(box('Because.'));
     await waitFor(() => expect(container.textContent).toContain('Chosen: Because.; 1, 1.'));
     await waitFor(() => expect(container.textContent).toContain('✅'));
-    expect(stored()).toEqual(answerOn(FIRST, [at('Because')]));
+    expect(stored()).toEqual(answerOn(FIRST, [at('#Because')]));
     expect(writes()).toHaveLength(1);
   });
 
@@ -201,7 +201,7 @@ describe('target=', () => {
     expect(checked()).toEqual([]);
     expect(container.querySelector('[role="status"]')!.textContent).toBe('Selected: 0');
     // Reading wrote nothing.
-    expect(stored()).toEqual(answerOn(FIRST, [at('Because')]));
+    expect(stored()).toEqual(answerOn(FIRST, [at('#Because')]));
     expect(writes()).toHaveLength(1);
 
     write(FIRST);
@@ -212,7 +212,7 @@ describe('target=', () => {
 
     fireEvent.click(box('I think so. § [Yes]'));
     await waitFor(() => expect(checked()).toEqual(['I think so. § [Yes]', 'Because.']));
-    expect(stored()).toEqual(answerOn(FIRST, [at('I', 'Yes'), at('Because')]));
+    expect(stored()).toEqual(answerOn(FIRST, [at('#I', '#Yes'), at('#Because')]));
     expect(writes()).toHaveLength(2);
   });
 
@@ -225,7 +225,7 @@ describe('target=', () => {
     fireEvent.click(box('I think so!'));
     await waitFor(() => expect(container.textContent).toContain('Chosen: I think so!; 1, 1.'));
     expect(checked()).toEqual(['I think so!']);
-    expect(stored()).toEqual(answerOn(EDITED, [at('I', 'so')]));
+    expect(stored()).toEqual(answerOn(EDITED, [at('#I', '#so')]));
     expect(writes()).toHaveLength(2);
   });
 
@@ -238,7 +238,7 @@ describe('target=', () => {
     expect(checked()).toEqual([]);
     fireEvent.click(box('Because.'));
     await waitFor(() => expect(checked()).toEqual(['Because.']));
-    expect(stored()).toEqual(answerOn(EDITED, [at('Because')]));
+    expect(stored()).toEqual(answerOn(EDITED, [at('#Because')]));
     expect(writes()).toHaveLength(2);
   });
 
