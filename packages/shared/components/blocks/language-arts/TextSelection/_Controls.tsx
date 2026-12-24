@@ -2,9 +2,8 @@
 //
 // The controls around the passage. Both are plain HTML form controls.
 //
-//   Radios         A labelled group of radio buttons. Used twice: for the
-//                  view (Read / Mark) and for the category that new
-//                  selections get.
+//   Radios         A labelled group of radio buttons, for the category that
+//                  new selections get.
 //   SelectionList  "Your selections": each selected run with a menu to
 //                  change its category and a button to remove it. Shown
 //                  only when the passage has categories. It lets a learner

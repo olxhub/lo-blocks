@@ -52,7 +52,7 @@ interface Gesture {
 
 interface GestureOptions {
   passage: Passage;
-  /** False outside the Mark view: no gesture can start, and one in progress ends. */
+  /** False when the answer cannot be changed: no gesture can start, and one in progress ends. */
   enabled: boolean;
   /** What a press on this choice should do to it: a category, or null to clear. */
   categoryOnPress: (choiceIndex: ChoiceIndex) => string | null;
@@ -131,8 +131,8 @@ export function useGesture({ passage, enabled, categoryOnPress, setAnchor, commi
     setAnchor(null);
   });
 
-  // A gesture is abandoned when the passage's text changes, when the Mark view
-  // closes, and at unmount: its choice indices no longer mean anything.
+  // A gesture is abandoned when the passage's text changes, when the answer
+  // is locked, and at unmount: its choice indices no longer mean anything.
   //
   // The dependencies compare the passage by its text, not by identity, since
   // an equal passage can arrive as a new object. It is a layout effect so

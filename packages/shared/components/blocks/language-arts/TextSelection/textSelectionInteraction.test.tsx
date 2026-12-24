@@ -372,15 +372,6 @@ describe('a gesture ends with what it started on', () => {
     expect(writes()).toEqual([['gestureAnchor', 'One'], ['gestureAnchor', null]]);
   });
 
-  it('when the Mark view is left', async () => {
-    const { choice, writes, writeElsewhere } = await mount(inputOlx('ending', 'One two.'), 'ending');
-    const word = choice('One');
-    pointer.down(word);
-    act(() => writeElsewhere('view', 'read'));
-    await waitFor(() => expect(choice('One')).toBeUndefined());
-    expect(writes()).toEqual([['gestureAnchor', 'One'], ['gestureAnchor', null]]);
-  });
-
   it('when an answer being graded locks it, and then writes nothing', async () => {
     const olx = `<CapaProblem id="lock_problem"><TextSelectionGrader id="lock_grader">
       ${inputOlx('lock', '[One] two three.')}</TextSelectionGrader></CapaProblem>`;
@@ -412,10 +403,11 @@ it('takes no notice of an anchor left in the store', async () => {
 describe('links', () => {
   const links = (root: Element) => Array.from(root.querySelectorAll('[role="group"] a'))
     .map(link => [link.getAttribute('aria-label') ?? link.textContent, link.getAttribute('href')]);
-  const read = async ({ container, getByRole }: Awaited<ReturnType<typeof mount>>) => {
-    fireEvent.click(getByRole('radio', { name: 'Read' }));
-    await waitFor(() => expect(container.querySelector('input[type="checkbox"]')).toBeNull());
-  };
+  // The same input twice: to mark, and then read-only.
+  const twice = (id: string, text: string, attributes = '') =>
+    `<Vertical id="${id}_page">${inputOlx(id, text, attributes)}<Use ref="${id}" readonly="true"/></Vertical>`;
+  const [marking, readOnly] = [0, 1].map(which =>
+    (container: Element) => container.querySelectorAll('.lo-text-selection')[which]);
 
   it('are text to select, with one anchor after it to open them', async () => {
     const mounted = await mount(inputOlx('words', 'See [the “old” guide](guide.html) now.'), 'words');
@@ -441,34 +433,31 @@ describe('links', () => {
     await waitFor(() => expect(stored()).toEqual([{ span: 'See now' }]));
   });
 
-  it('are whole in Read, whatever is selected', async () => {
-    const mounted = await mount(inputOlx('whole', 'See [the *old* guide](guide.html) now.', 'categories="claim"'), 'whole');
-    const { container, choice, stored } = mounted;
+  it('are whole when read-only, whatever is selected', async () => {
+    const { container, choice } = await mount(
+      twice('whole', 'See [the *old* guide](guide.html) now.', 'categories="claim"'), 'whole');
     pointer.down(choice('old'));
     pointer.move(choice('guide'));
     pointer.up();
-    await waitFor(() => expect(stored()).toHaveLength(1));
-    await read(mounted);
-    expect(links(container)).toEqual([['the old guide', 'guide.html']]);
-    const link = container.querySelector('[role="group"] a')!;
+    await waitFor(() => expect(readOnly(container).querySelectorAll('mark')).not.toHaveLength(0));
+    expect(links(readOnly(container))).toEqual([['the old guide', 'guide.html']]);
+    const link = readOnly(container).querySelector('[role="group"] a')!;
     expect(Array.from(link.querySelectorAll('mark')).map(mark => mark.textContent).join('')).toBe('old guide');
     expect(link.nextElementSibling!.textContent).toBe('claim');
   });
 
   it('can be a symbol or an image', async () => {
-    const mounted = await mount(inputOlx('symbols', 'Go [→](next.html) or [![map](map.png)](map.html).'), 'symbols');
-    expect(links(mounted.container)).toEqual([['Open link: →', 'next.html'], ['Open link: map.html', 'map.html']]);
-    await read(mounted);
-    expect(links(mounted.container)).toEqual([['→', 'next.html'], ['', 'map.html']]);
-    expect(mounted.getByRole('link', { name: 'map' })).toBeTruthy();
+    const { container, getByRole } = await mount(
+      twice('symbols', 'Go [→](next.html) or [![map](map.png)](map.html).'), 'symbols');
+    expect(links(marking(container))).toEqual([['Open link: →', 'next.html'], ['Open link: map.html', 'map.html']]);
+    expect(links(readOnly(container))).toEqual([['→', 'next.html'], ['', 'map.html']]);
+    expect(getByRole('link', { name: 'map' })).toBeTruthy();
   });
 
   it('are text if they could run a script', async () => {
-    const mounted = await mount(inputOlx('unsafe', 'Or [this](JavaScript:alert).'), 'unsafe');
-    expect(links(mounted.container)).toEqual([]);
-    expect(mounted.container.querySelector('.lo-text-selection__linked')).toBeNull();
-    await read(mounted);
-    expect(links(mounted.container)).toEqual([]);
+    const { container } = await mount(twice('unsafe', 'Or [this](JavaScript:alert).'), 'unsafe');
+    expect(links(container)).toEqual([]);
+    expect(container.querySelector('.lo-text-selection__linked')).toBeNull();
   });
 });
 
@@ -566,26 +555,21 @@ describe('categories', () => {
   });
 });
 
-describe('Read', () => {
+describe('Read-only', () => {
   it('is prose with the selections shown', async () => {
-    const { container, box, getByRole, writes } = await mount(inputOlx('reading', 'One two, three.', 'categories="claim"'), 'reading');
+    const olx = `<Vertical id="reading_page">${inputOlx('reading', 'One two, three.', 'categories="claim"')}<Use ref="reading" readonly="true"/></Vertical>`;
+    const { container, box } = await mount(olx, 'reading');
     fireEvent.click(box('One'));
     await nextTask();
     fireEvent.click(box('two'));
-    await waitFor(() => expect(box('two').checked).toBe(true));
-    fireEvent.click(getByRole('radio', { name: 'Read' }));
-    await waitFor(() => expect(container.querySelector('input[type="checkbox"]')).toBeNull());
-    expect(container.querySelector('p mark')!.textContent).toBe('One two');
-    expect(container.querySelector('mark + .lo-text-selection__category')!.textContent).toBe('claim');
+    const readonly = container.querySelectorAll('.lo-text-selection')[1];
+    await waitFor(() => expect(readonly.querySelector('p mark')?.textContent).toBe('One two'));
+    expect(readonly.querySelector('mark + .lo-text-selection__category')!.textContent).toBe('claim');
     // Not a space, which would be copied.
-    expect(container.querySelector('mark')!.parentElement!.textContent).toBe('One twoclaim, three.');
-    clickWithMouse(container.querySelector('mark')!);
-    expect(writes().at(-1)).toEqual(['view', 'read']);
-    fireEvent.click(getByRole('radio', { name: 'Mark' }));
-    await waitFor(() => expect(box('two').checked).toBe(true));
+    expect(readonly.querySelector('mark')!.parentElement!.textContent).toBe('One twoclaim, three.');
   });
 
-  it('is all there is when read-only', async () => {
+  it('has no controls and writes nothing', async () => {
     const olx = `<Vertical id="ro_page">${inputOlx('ro', 'One two.')}<Use ref="ro" readonly="true"/></Vertical>`;
     const { container, box, writes } = await mount(olx, 'ro');
     fireEvent.click(box('two'));

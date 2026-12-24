@@ -5,16 +5,13 @@
   "correctAnswer": "Respuesta correcta:",
   "foundOfRequired": "Aciertos: {{found}} de {{required}}",
   "foundOfRequiredWithErrors": "Aciertos: {{found}} de {{required}}; errores: {{errors}}",
-  "mark": "Marcar",
   "markAs": "Marcar como",
   "nothingSelected": "Aún no has seleccionado nada.",
   "numberSelected": "Seleccionado: {{number}}",
   "openLink": "Abrir enlace: {{text}}",
   "passage": "Texto",
-  "read": "Leer",
   "remove": "Quitar",
   "removeText": "Quitar «{{text}}»",
   "skipPassage": "Saltar el texto",
-  "view": "Vista",
   "yourSelections": "Tus selecciones"
 }

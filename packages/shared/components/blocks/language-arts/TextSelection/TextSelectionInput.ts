@@ -48,7 +48,7 @@
 //      content changed, or the value is malformed). It is normalized each
 //      time it is read, and the stored value is left as it was.
 //
-//   4. Interaction state is in fields: activeCategory, view, gestureAnchor.
+//   4. Interaction state is in fields: activeCategory, gestureAnchor.
 //      So it is in the event log and can be replayed.
 //
 //   5. Two things are not in the log. A drag in progress is local state
@@ -102,8 +102,6 @@ export const fields = state.fields([
   'gestureAnchor',
   // TODO(later): the choices a drag has reached. See the HACK in useGesture.ts.
   // 'gesturePath',
-  // 'mark' or 'read': which of the two views is shown.
-  'view',
 ]);
 
 /**

@@ -14,11 +14,12 @@
 //                     with categories
 //   the correct answer, when the grader shows it
 //
-// The passage has two views. In the Mark view each choice is a native
-// checkbox whose label is its text, set in ordinary headings, paragraphs and
-// lists. In the Read view it is plain prose with the selections highlighted.
-// The Read view is also what a read-only input shows, and what is shown with
-// the answer.
+// The passage is drawn in one of two ways. While the answer can be changed,
+// it is the Mark view: each choice is a native checkbox whose label is its
+// text, set in ordinary headings, paragraphs and lists. Otherwise it is the
+// Read view: plain prose with the selections highlighted. That is what a
+// read-only input shows (readonly="true"), and what is shown with the answer.
+// The learner has no switch between them.
 //
 // The answer changes in exactly one function, edit(). Two paths lead to it:
 //
@@ -80,7 +81,6 @@ export default function TextSelectionInput(props: RuntimeProps) {
   // With target= only: the hash of the text the stored answer was made on.
   const [answeredOn, setAnsweredOn] = useFieldState(props, fields.targetTextFingerprint, null);
   const [storedCategory, setActiveCategory] = useFieldState(props, fields.activeCategory, null);
-  const [view, setView] = useFieldState(props, fields.view, 'mark');
   const readOnly = useInputReadOnly(props) || props.readonly;
   const { showAnswer } = useGraderAnswer(props);
 
@@ -90,10 +90,8 @@ export default function TextSelectionInput(props: RuntimeProps) {
   const activeCategory = categories.includes(storedCategory)
     ? storedCategory
     : categories[0] ?? NO_CATEGORY;
-  // canEdit: the answer may be changed at all. inMarkView: the learner is
-  // changing it now, so the checkboxes are drawn.
+  // The answer may be changed, so the Mark view is drawn.
   const canEdit = !readOnly && !showAnswer;
-  const inMarkView = canEdit && view !== 'read';
 
   // --- Handlers ---
   // The one way the answer changes. Takes the arguments of marks.setRange():
@@ -124,7 +122,7 @@ export default function TextSelectionInput(props: RuntimeProps) {
     (isSelected(marks, choiceIndex) ? null : activeCategory);
   const { gesture, containerProps } = useGesture({
     passage,
-    enabled: inMarkView,
+    enabled: canEdit,
     categoryOnPress,
     // The pressed choice is stored as an address, like the answer, not as an index.
     setAnchor: choiceIndex => {
@@ -169,11 +167,11 @@ export default function TextSelectionInput(props: RuntimeProps) {
   // The required runs, listed in words below the passage.
   const correct = answer.filter(({ role }) => role === 'required');
   const annotations: Annotations = {
-    passage, parts, now, next: afterGesture, answer, inMarkView, id, t, onToggle,
+    passage, parts, now, next: afterGesture, answer, inMarkView: canEdit, id, t, onToggle,
   };
   const renderBlock = (block: Block) => contentOf(annotations, block);
 
-  const markViewClass = inMarkView ? ' lo-text-selection__passage--mark-view' : '';
+  const markViewClass = canEdit ? ' lo-text-selection__passage--mark-view' : '';
   return (
     <div className="lo-text-selection">
       {prompt && (
@@ -181,25 +179,17 @@ export default function TextSelectionInput(props: RuntimeProps) {
           <RenderMarkdown ns={props.runtime.ns}>{prompt}</RenderMarkdown>
         </div>
       )}
-      {canEdit && (
+      {canEdit && categories.length > 0 && (
         <div className="lo-text-selection__controls">
           <Radios
-            legend={t('view')}
-            options={[{ value: 'read', label: t('read') }, { value: 'mark', label: t('mark') }]}
-            value={inMarkView ? 'mark' : 'read'}
-            onChange={setView}
+            legend={t('markAs')}
+            options={categories.map((name, tone) => ({ value: name, label: name, tone }))}
+            value={activeCategory}
+            onChange={setActiveCategory}
           />
-          {inMarkView && categories.length > 0 && (
-            <Radios
-              legend={t('markAs')}
-              options={categories.map((name, tone) => ({ value: name, label: name, tone }))}
-              value={activeCategory}
-              onChange={setActiveCategory}
-            />
-          )}
         </div>
       )}
-      {inMarkView && (
+      {canEdit && (
         <a href={`#${id}-end`} onClick={skip} className="lo-text-selection__skip">
           {t('skipPassage')}
         </a>
@@ -216,15 +206,15 @@ export default function TextSelectionInput(props: RuntimeProps) {
           text changes: a click that began on a word that has since been replaced
           must not land on its replacement.
         */}
-        <PassageView key={inMarkView ? text : 'read'} passage={passage} contentOf={renderBlock} />
+        <PassageView key={canEdit ? text : 'read'} passage={passage} contentOf={renderBlock} />
       </div>
-      {inMarkView && <div id={`${id}-end`} tabIndex={-1} />}
+      {canEdit && <div id={`${id}-end`} tabIndex={-1} />}
       {canEdit && (
         <div role="status" className="lo-text-selection__status">
           {t('numberSelected', { number: countSelected(marks) })}
         </div>
       )}
-      {inMarkView && categories.length > 0 && (
+      {canEdit && categories.length > 0 && (
         <SelectionList
           items={now.ranges}
           categories={categories}

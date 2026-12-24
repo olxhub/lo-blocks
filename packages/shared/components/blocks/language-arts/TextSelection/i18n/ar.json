@@ -5,16 +5,13 @@
   "correctAnswer": "الإجابة الصحيحة:",
   "foundOfRequired": "الصحيح: {{found}} من {{required}}",
   "foundOfRequiredWithErrors": "الصحيح: {{found}} من {{required}}، الخطأ: {{errors}}",
-  "mark": "تحديد",
   "markAs": "تحديد كـ",
   "nothingSelected": "لم يتم تحديد أي شيء بعد.",
   "numberSelected": "المحدد: {{number}}",
   "openLink": "فتح الرابط: {{text}}",
   "passage": "النص",
-  "read": "قراءة",
   "remove": "إزالة",
   "removeText": "إزالة «{{text}}»",
   "skipPassage": "تخطي النص",
-  "view": "العرض",
   "yourSelections": "تحديداتك"
 }

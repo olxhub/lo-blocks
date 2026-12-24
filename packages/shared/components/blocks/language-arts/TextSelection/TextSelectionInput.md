@@ -91,6 +91,9 @@ that responds to the learner's reason.
 
 To show the same passage again on a later page, with the selection in place
 and no way to change it, write `<Use ref="tsi_unclear" readonly="true" />`.
+The *TextSelectionInputExplain* example on this page does that: the learner
+selects on the first page and, on the second, explains the selection with the
+marked passage in front of them.
 
 The block has no field for a typed reason attached to each selection. A
 TextArea beside it, as here, serves for one reason about the whole answer.
@@ -138,10 +141,6 @@ images. Open the *TextSelectionInputArticle* example on this page to see one.
 With `pick="between-cuts"`, each heading, list item and line is a choice
 without any `§`; cuts are needed only inside a paragraph.
 
-Above the passage the learner can switch between two views. *Mark* is for
-selecting. *Read* shows the passage as plain text, for reading or copying,
-with the selections highlighted.
-
 ## How selecting works
 
 - **Mouse**: click to select or deselect. Drag to do so for a range: the
@@ -156,7 +155,8 @@ with the selections highlighted.
   selections", below it, lists what is selected, to change its category or
   remove it.
 
-A read-only passage looks like the *Read* view. So does one with its answer
+A read-only passage is plain text with the selections highlighted, and its
+text can be copied. So is one with its answer
 shown, which also underlines the answer and names what was optional ("also
 fine") and what was a decoy ("not this").
 
@@ -240,7 +240,6 @@ Each is a write of one field of the input, with the whole new value.
 | `UPDATE_TARGET_TEXT_FINGERPRINT` | With `target` only, just after an `UPDATE_SELECTIONS` that is the first on this text: its fingerprint. Later answers on the same text do not repeat it |
 | `UPDATE_GESTURE_ANCHOR` | A mouse button was pressed on a choice (its address), and released (null) |
 | `UPDATE_ACTIVE_CATEGORY` | A category was chosen for new selections |
-| `UPDATE_VIEW` | *Read* or *Mark* was chosen |
 
 Editing the target's text writes nothing here: whether the stored answer
 still holds is worked out from these events and the target's own. The path of

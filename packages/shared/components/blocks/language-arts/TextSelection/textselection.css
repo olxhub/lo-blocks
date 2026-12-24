@@ -65,7 +65,7 @@
   max-inline-size: 100%;
 }
 
-/* A drag selects choices. To copy text, there is the Read view. */
+/* A drag selects choices, so it must not also select text. */
 .lo-text-selection__passage--mark-view {
   -webkit-user-select: none;
   user-select: none;

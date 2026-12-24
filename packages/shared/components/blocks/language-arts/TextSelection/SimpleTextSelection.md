@@ -701,8 +701,8 @@ cut too. With any other `pick`, a `§` has no effect and gives a warning.
 
 ### Links and images
 
-The text of a link is selected like any other. In the *Mark* view, the arrow
-after it opens the link; in *Read*, the link itself does. Only web, mail and
+The text of a link is selected like any other. While the passage can be marked, the arrow
+after it opens the link; in a read-only passage, the link itself does. Only web, mail and
 relative addresses become links.
 
 | Image address | Loaded from |
