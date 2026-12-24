@@ -6,7 +6,7 @@
 // On screen, top to bottom:
 //
 //   the prompt
-//   controls          Read / Mark, and "Mark as" when there are categories
+//   "Mark as"         the category for new selections; only with categories
 //   the passage       _PassageView.tsx for its structure, _annotations.tsx
 //                     for what is drawn in each block
 //   "N selected"
