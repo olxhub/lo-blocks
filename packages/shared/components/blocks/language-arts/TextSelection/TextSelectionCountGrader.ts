@@ -50,7 +50,7 @@ function gradeFromInput({ min, max }: RuntimeProps, { input, inputApi }): RawGra
 }
 
 // A limit is at least 1. Selecting nothing is `unsubmitted` (see gradeCount),
-// so a limit of 0 could never be met.
+// so max="0" could never be met, and min="0" would ask for nothing.
 const limit = z.coerce.number().int().min(1).optional();
 
 const TextSelectionCountGrader = blocks.core({

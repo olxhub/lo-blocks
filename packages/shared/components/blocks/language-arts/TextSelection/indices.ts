@@ -25,11 +25,11 @@ export const tokenIndices = (tokens: Token[]) => indicesOf<TokenIndex>(tokens);
 export const selectableIndices = (selectables: SelectableSpan[]) =>
   indicesOf<SelectableIndex>(selectables);
 
-/** The first token that passes, or null. */
+/** The index of the first token that passes, or null. */
 export const findToken = (tokens: Token[], test: (token: Token) => boolean) =>
   find<Token, TokenIndex>(tokens, test);
 
-/** The first selectable span that passes, or null. */
+/** The index of the first selectable span that passes, or null. */
 export const findSelectable = (
   selectables: SelectableSpan[], test: (selectable: SelectableSpan) => boolean,
 ) => find<SelectableSpan, SelectableIndex>(selectables, test);

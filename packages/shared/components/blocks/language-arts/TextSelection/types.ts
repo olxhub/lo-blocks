@@ -79,8 +79,9 @@ export interface SourceRange {
 export type TokenIndex = Branded<number, 'TokenIndex'>;
 
 /**
- * An index into Passage.selectables: what a click, a mark and an edit name. In
- * `from` and `to` the two are inclusive, in either order.
+ * An index into Passage.selectables: what a click, a mark and an edit name. A
+ * range of them is given as `from` and `to` (marks.setRange): both inclusive,
+ * in either order.
  *
  * The same number is usually also a valid TokenIndex, of some other token,
  * which is why the two are types. Given out by indices.ts, and read back in

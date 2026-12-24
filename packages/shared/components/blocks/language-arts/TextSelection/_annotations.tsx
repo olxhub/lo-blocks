@@ -6,7 +6,7 @@
 // Rendering it is two separate jobs, and the text block is where they meet:
 //
 //   _PassageView.tsx  knows the document: which element each text block is
-//                     (<p>, <h2>, <li>), and how list items nest. It knows
+//                     (<p>, <h3>, <li>), and how list items nest. It knows
 //                     nothing about selections.
 //   this file         knows the selection: what goes inside one text block's
 //                     element. It knows nothing about the document around it.

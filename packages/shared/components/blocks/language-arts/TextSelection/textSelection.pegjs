@@ -242,7 +242,7 @@ Decoy "~~decoy~~"
   = open:OpenTildes content:Inline* suffix:Suffix? close:"~~"? {
       return keyNode('decoy', open, content, suffix, close);
     }
-// The one delimiter that opens and closes alike.
+// The one key-span delimiter that opens and closes alike.
 OpenTildes = &{ return closer !== '~~'; } "~~" { return openBracket(); }
 
 Suffix "|id, |:category or |id:category" = "|" Blank* @SuffixNames Blank* &InnermostCloser
@@ -344,7 +344,7 @@ Properties "properties by ID"
     }
 FeedbackById "id & id: feedback"
   = ids:IdReference|1.., "&"| ":" text:Feedback { return { ids, text, source: here() }; }
-// Any text: passage.ts reports a name that no key span in the passage has.
+// Any text: validation.ts reports a name that no key span in the passage has.
 IdReference = [^&:\r\n]* { return text().trim(); }
 
 // ─── Lines and characters ───────────────────────────────────────────────────

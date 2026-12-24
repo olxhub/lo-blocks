@@ -69,16 +69,16 @@ export default function TextSelectionInput(props: RuntimeProps) {
   );
   const { text, categories } = passage;
   // useMemo, for a stable identity: these are the children of the memoized
-  // SelectableControls. Without it every selectable span renders at every
-  // pointer move (700 in the test of that). Replay: derived from the passage alone.
+  // SelectableControls. Without it every selectable span renders each time a
+  // drag reaches another one. Replay: derived from the passage alone.
   const slices = useMemo(() => selectableSlicesOf(passage), [passage]);
   const { t } = useBlockTranslation(props);
   const id = useId();
 
   // What is read and what is written differ. The block's `selection` selector
   // gives the list of spans that are selected in this passage, already
-  // normalized, and empty if the answer was made on another text. What is
-  // stored is an object around such a list (storedSelection.ts).
+  // normalized: stored spans that this passage cannot hold are left out. What
+  // is stored is an object around such a list (storedSelection.ts).
   const [spans, setSelection] = useFieldState(props, fields.selection);
   const [storedCategory, setActiveCategory] = useFieldState(props, fields.activeCategory, null);
   const readOnly = useInputReadOnly(props) || props.readonly;

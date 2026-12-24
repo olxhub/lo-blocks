@@ -1,7 +1,7 @@
 // packages/shared/components/blocks/language-arts/TextSelection/passage.ts
 //
 // Builds the activity: the one model that the renderer, the graders and
-// validation all read. Nothing else in the block looks at the authored source.
+// validation all read. None of them looks at the authored source.
 //
 //   source  --parse()-->  tree  --buildActivity()-->  activity
 //
@@ -42,8 +42,8 @@ import type {
 import { error, validate } from './validation';
 
 /**
- * Source to tree: syntax only. Never throws; an author's mistakes come back
- * as diagnostics, with as much of the tree as could be read.
+ * Source to tree: syntax only. An author's mistakes never throw: they come
+ * back as diagnostics, with as much of the tree as could be read.
  */
 export function parse(source: string): { tree: Tree; diagnostics: Diagnostic[] } {
   try {
@@ -320,7 +320,7 @@ function withPunctuation({ first, last }: TokenSpan, within: TextRange, tokens: 
  * It is optional only if optional key spans cover every one of its tokens.
  * Otherwise it is neutral.
  *
- * A selectable span that mixes required text with text outside the key also
+ * A selectable span that mixes required text with neutral or decoy text also
  * comes out as `required` here. That is an authoring error, which
  * validation.checkSelectables() reports.
  */

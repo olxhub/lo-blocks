@@ -27,8 +27,8 @@
 //                     as JSON.
 //   In the browser    authoring.activityOf() hands that activity to the
 //                     component. With target= there is none stored: it is
-//                     built from the target block's text whenever that
-//                     changes.
+//                     built from the target block's current text, anew at
+//                     each call.
 //   One edit          field `selection` -> storedSelection.readStored
 //                     -> marks.decode -> marks.setRange -> marks.encode
 //                     -> storedSelection.toStored -> field `selection`. The
@@ -63,14 +63,18 @@
 //      not recorded (_Controls.tsx).
 //
 //   6. The passage can change under a stored answer: an author edits it, or,
-//      with target=, the learner does. A stored span is kept while both of
-//      its IDs still refer to something in the passage, and is dropped
-//      otherwise. Every answer also holds a fingerprint of the text it was
-//      made on.
+//      with target=, the learner does. Two functions then decide what is
+//      read, and no other code does.
 //
-//      This rule is storedSelection.migrate(), and is in no other place. It is
-//      one of two rules kept there, chosen by one line, because we expect to
-//      experiment with it. The comments there say what each gets wrong.
+//      storedSelection.migrate() decides whether the stored spans are
+//      considered at all. Two rules are kept there, because we expect to
+//      experiment: keepWhileIdsExist, in use, considers them always;
+//      exactTextOnly considers them only on the text they were made on, which
+//      the fingerprint in every answer records. One line picks the rule.
+//
+//      marks.normalize() then drops each span that this passage cannot hold:
+//      an ID refers to nothing, an end is inside a selectable span, or the
+//      category is not declared.
 
 import { z } from 'zod';
 import { core, input } from '@/lib/blocks';
@@ -87,12 +91,12 @@ import type { Activity, Passage, PickRule } from './types';
 // interaction state, kept in fields so that it is in the event log.
 export const fields = state.fields([
   // The answer, a StoredSelection (types.ts):
-  // { spans: [{ first: 'words', last: 'quickly' }, ...], fingerprint: '79c605b3' }.
+  // { spans: [{ first: '#words', last: '#quickly' }, ...], fingerprint: '79c605b3' }.
   'selection',
   // The category that new selections get. Only written when categories= is set.
   'activeCategory',
-  // While a mouse button is down on a selectable span: the IDs of that
-  // selectable span, { first, last }. Otherwise null.
+  // From a press on a selectable span until that gesture ends (useGesture.ts):
+  // the IDs of that selectable span, { first, last }. Otherwise null.
   'gestureAnchor',
   // TODO(later): the selectable spans a drag has reached. See the HACK in useGesture.ts.
   // 'gesturePath',

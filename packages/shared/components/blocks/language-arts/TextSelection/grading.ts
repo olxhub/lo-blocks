@@ -1,8 +1,8 @@
 // packages/shared/components/blocks/language-arts/TextSelection/grading.ts
 //
-// Compares the learner's answer with the key. The graders
-// (TextSelectionGrader.ts, SimpleTextSelection.ts) and the renderer call these
-// functions; none of them compares anything itself.
+// Compares the learner's answer with the key. TextSelectionGrader.ts and the
+// renderer (_TextSelectionInput.tsx, _annotations.tsx) call these functions;
+// neither compares anything itself.
 //
 //   passage, marks  --computeStats()-->  Stats  --scoreOf()------>  score
 //                                               --feedbackFor()-->  feedback

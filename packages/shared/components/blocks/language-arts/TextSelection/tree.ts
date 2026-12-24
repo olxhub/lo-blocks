@@ -23,6 +23,6 @@ export function nodesIn<N extends { type: string; children?: any[] }>(
     [child, ...(child.children ? nodesIn<N>([child as { children: N[] }]) : [])]));
 }
 
-/** A bracketed stretch of the passage: [required], {optional} or ~~decoy~~. */
+/** A marked stretch of the passage: [required], {optional} or ~~decoy~~. */
 export type KeyNode = Extract<ContainerNode, { type: 'key' }>;
 export const isKey = (node: InlineNode): node is KeyNode => node.type === 'key';

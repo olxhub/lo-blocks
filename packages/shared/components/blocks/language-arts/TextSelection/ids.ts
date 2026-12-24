@@ -124,8 +124,8 @@ export function idsOf({ tokens, key }: Passage, { first, last }: TokenSpan): Spa
  * This accepts more than idsOf() writes. A named key span can be given by its
  * tokens, so an author can name a key span, which leaves the passage's text as
  * it was, without losing the answers stored for it. And the two kinds of ID can
- * be mixed: { first: 'verb', last: '#home' } is
- * "went home" in the passage at the top.
+ * be mixed: with [went|verb] in the passage at the top,
+ * { first: 'verb', last: '#home' } is "went home".
  */
 export function resolveIds(passage: Passage, ids: { first: string; last: string }): TokenSpan | null {
   const from = resolveId(passage, ids.first);
