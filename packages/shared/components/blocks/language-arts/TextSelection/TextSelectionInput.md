@@ -204,31 +204,42 @@ rules and feedback matter once the input is inside a TextSelectionGrader.
 
 - `@id.selectedSegments`: the selected text as a list of strings. With
   `pick="piece"`, neighbouring words on a line form one string.
-- `@id.value`: the selection as it is stored, for example
-  `[{ "span": "sky blue", "category": "claim" }]`. `category` is present only
-  if there are `categories`.
+- `@id.value`: what is selected, as a list of spans, for example
+  `[{ "first": "sky", "last": "blue", "category": "claim" }]`. `category` is
+  present only if there are `categories`.
 
-A `span` is an address, not a quotation or a range. `went` is the first
-"went" and `went.1` the second; `sky blue` runs from the first "sky" to the
-first "blue"; `#verb` is what the author marked as `[…|verb]`.
+A span has two IDs: it runs from what `first` refers to, through what `last`
+refers to. An ID is not a quotation, though it can look like one. For the
+selected text itself, use `selectedSegments`.
+
+- `went` is the ID of the first "went" in the passage, and `went.1` of the
+  second. Such IDs are generated for every word.
+- `#verb` is the ID of what the author marked as `[…|verb]`. A selection of
+  exactly that text is `{ "first": "#verb", "last": "#verb" }`.
+
+So `{ "first": "sky", "last": "blue" }` runs from the first "sky" to the first
+"blue", whatever is between them.
+
+Give an ID to text that you will want to find in the answers. `#verb` says what
+was selected, and it is the same in every translation of the passage that uses
+it.
 
 ### Changing a passage
 
-A stored selection whose words are gone is ignored. After other changes, it
-may refer to a different occurrence of the same word. Give an ID to text that
-has to keep its answers: `[went|verb]` can be reworded freely. This protects a
-selection of exactly that text.
+A selection is valid only for exactly the text it was made on. Once the text of
+the passage changes, nothing is selected: not in the passage, not in `@id.value`
+or `@id.selectedSegments`, and not for a grader. This holds when the author
+corrects a typo, when the passage is shown in another language, and, with
+`target`, when the learner edits the other block. It is intended, because the
+same IDs could otherwise refer to different words without anyone noticing. So
+avoid editing a passage that learners have started to answer.
 
-That is for a passage that the author changes. With `target`, the learner
-changes it, and a selection is valid only for exactly the text it was made on.
-After any edit of that text, nothing is selected: not in the passage, not in
-`@id.value` or `@id.selectedSegments`, and not for a grader. This is intended,
-because the same address could otherwise land on a different word without
-anyone noticing.
+Changing only the brackets, `§` or the attributes does not change the text. The
+selection then stays, except for parts that can no longer be selected.
 
 The old selection stays stored, with a fingerprint of the text it was made on
-(a short hash). If the text becomes exactly that text again, the fingerprints
-are equal and the selection is back. A new selection replaces both.
+(a short hash). If the text becomes exactly that text again, the selection is
+back. A new selection replaces it.
 
 ### Events
 
@@ -236,9 +247,8 @@ Each is a write of one field of the input, with the whole new value.
 
 | Event | When |
 |---|---|
-| `UPDATE_SELECTIONS` | The answer changed |
-| `UPDATE_TARGET_TEXT_FINGERPRINT` | With `target` only, just after an `UPDATE_SELECTIONS` that is the first on this text: its fingerprint. Later answers on the same text do not repeat it |
-| `UPDATE_GESTURE_ANCHOR` | A mouse button was pressed on a choice (its address), and released (null) |
+| `UPDATE_SELECTION` | The answer changed. One event holds the whole answer: `{ "spans": [{ "first": "words", "last": "quickly" }], "fingerprint": "79c605b3" }` |
+| `UPDATE_GESTURE_ANCHOR` | A mouse button was pressed on a choice (its IDs, as `{ "first": …, "last": … }`), and released (null) |
 | `UPDATE_ACTIVE_CATEGORY` | A category was chosen for new selections |
 
 Editing the target's text writes nothing here: whether the stored answer
