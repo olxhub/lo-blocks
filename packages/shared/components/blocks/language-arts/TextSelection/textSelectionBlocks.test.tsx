@@ -370,7 +370,10 @@ describe('graders', () => {
 });
 
 describe('src=', () => {
-  const files = new InMemoryStorageProvider({ 'verbs.textSelectionpeg': 'Pick the verb.\n---\nDogs [bark].' });
+  const files = new InMemoryStorageProvider({
+    'verbs.textSelectionpeg': 'Pick the verb.\n---\nDogs [bark].',
+    'cut.textSelectionpeg': 'Pick.\n---\nOne § two.',
+  });
   const load = (olx: string) => parseOLX(olx, [toMemoryRef(NAME)], files, TEST_NS);
 
   it('reads the passage from a file', async () => {
@@ -378,6 +381,16 @@ describe('src=', () => {
     expect(errors).toEqual([]);
     const [entry] = Object.values((idMap as any)[`${TEST_NS}/file`]) as any[];
     expect(entry.kids.parsed.passage.displayText).toBe('Dogs bark.');
+  });
+
+  it('gives a mistake its place in the file', async () => {
+    const { errors } = await load('<TextSelectionInput id="cut" src="cut.textSelectionpeg"/>');
+    // Protects: with src= the platform gets the mistake's own file and position, not only a line in the message.
+    expect(errors).toMatchObject([{
+      type: 'parse_error',
+      location: { provenance: [expect.stringContaining('cut.textSelectionpeg')], line: 3, column: 5, offset: 14 },
+      technical: { severity: 'warning', code: 'ignored-cut', range: { start: 14, end: 15 } },
+    }]);
   });
 
   it('refuses a file and inline text together', async () => {
@@ -409,6 +422,10 @@ describe('authoring errors', () => {
     const { container } = await mount(inputOlx('warned', 'One § two.'), 'warned');
     expect(container.querySelectorAll('[data-selectable]')).toHaveLength(2);
     expect(await errorsIn(inputOlx('warned', 'One § two.'))).toContain('pick="between-cuts"');
+    // Protects: inline, the block cannot know the file position, and must not claim one.
+    const { errors } = await parseOLX(inputOlx('warned', 'One § two.'), [toMemoryRef(NAME)], undefined, TEST_NS);
+    expect(errors).toMatchObject([{ technical: { severity: 'warning', code: 'ignored-cut' } }]);
+    expect(errors[0].location).not.toHaveProperty('line');
   });
 
   it.each([

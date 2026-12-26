@@ -81,6 +81,10 @@ export type AuthoredSource = string;
 //
 // `source` is an AuthoredSourceRange. Characters 44 to 58 of that
 // AuthoredSource are "[loudly|sound]".
+//
+// A Diagnostic is this block's own type, so that the grammar and
+// validation.ts need not depend on the lo-blocks platform. authoring.ts
+// converts each Diagnostic into the platform's error type, OLXLoadingError.
 
 declare const RANGE_OF: unique symbol;
 
