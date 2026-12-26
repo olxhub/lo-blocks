@@ -10,14 +10,16 @@
 //               selectable span's text (_SelectableControl.tsx). The learner
 //               selects with a click, a drag or the keyboard.
 //   read-only   Plain prose with the selected text highlighted and no
-//               controls. A TextSelectionInput with readonly="true" uses
-//               this drawing, and so does the display of the correct answer.
+//               checkboxes. Links work. A TextSelectionInput with
+//               readonly="true" uses this drawing, and so does the display
+//               of the correct answer.
 //
-// The file is in the order that the HTML nests. First, each text block
-// becomes its element: <p>, <h3> to <h6>, <li> or <blockquote>. Second, the
-// content of one text block is cut into slices at every character where a
-// selectable span or a selected token span begins or ends. Third, the inline
-// markup inside one slice is drawn: emphasis, links and images.
+// The file is in the order that the HTML nests in the editable drawing.
+// First, each text block becomes its element: <p>, <h3> to <h6>, <li> or
+// <blockquote>. Second, the content of one text block is cut into slices:
+// one slice for each selectable span, and one for the text between two
+// neighbouring selectable spans. Third, the inline markup inside one slice
+// is drawn: emphasis, links and images.
 //
 //   SelectableText              1. the display text as a whole
 //     drawLists                    list items, nested into <ul> and <ol>
@@ -33,9 +35,11 @@
 // checkbox re-renders when its content is a new object.
 //
 // In the read-only drawing, steps two and three nest the other way round. The
-// inline markup of the whole text block is drawn first, and each piece of
-// text inside that markup is then cut into slices. A link that is partly
-// selected therefore stays one <a>, with the highlight inside the <a>.
+// inline markup of the whole text block is drawn first. Each piece of text
+// inside that markup is then cut into slices wherever a selected token span
+// begins or ends, and wherever a range of the correct answer begins or ends
+// when a grader reveals the correct answer. A link that is partly selected
+// therefore stays one <a>, with the highlight inside the <a>.
 //
 // Example: the paragraph "Learners forget new words quickly.", where each
 // word is a selectable span and the learner has selected "forget".
