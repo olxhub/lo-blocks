@@ -24,12 +24,12 @@
 
 import {
   intersect, isCovered, meet, nodesIn, NOWHERE, type Diagnostic, type InlineNode, type KeyNode,
-  type Passage, type SourceRange, type Tree,
+  type Passage, type AuthoredSourceRange, type SyntaxTree,
 } from './model';
 
 // Makers of diagnostics: error(code, message, source), warning(...).
 const problem = (severity: Diagnostic['severity']) =>
-  (code: string, message: string, source: SourceRange): Diagnostic => ({ severity, code, message, source });
+  (code: string, message: string, source: AuthoredSourceRange): Diagnostic => ({ severity, code, message, source });
 export const error = problem('error');
 const warning = problem('warning');
 
@@ -43,11 +43,11 @@ const warning = problem('warning');
  * `tree` is null when the passage is another block's text (target=), which
  * has no rules or feedback to check.
  */
-export function validate(passage: Passage, keyNodes: KeyNode[], tree: Tree | null): Diagnostic[] {
+export function validate(passage: Passage, keyNodes: KeyNode[], tree: SyntaxTree | null): Diagnostic[] {
   return [
     ...checkTokens(passage, keyNodes),
     ...checkKey(passage, keyNodes),
-    ...checkSelectables(passage, keyNodes),
+    ...checkSelectableSpans(passage, keyNodes),
     ...checkPick(passage, tree?.passage ?? null),
     ...(tree ? checkFeedback(tree, keyNodes) : []),
   ];
@@ -55,20 +55,20 @@ export function validate(passage: Passage, keyNodes: KeyNode[], tree: Tree | nul
 
 /**
  * Whether the bracketed node contains a word. Passage.key holds exactly the
- * nodes that do, in the same order, which is how checkSelectables() pairs a
+ * nodes that do, in the same order, which is how checkSelectableSpans() pairs a
  * key span with its node.
  */
 const hasWords = ({ tokens }: Passage, { display }: KeyNode) =>
   tokens.some(token => intersect(token, display));
 
 /** A cut, or the start or end of a bracket, that falls inside a word. */
-function checkTokens({ text, textBlocks, tokens }: Passage, keyNodes: KeyNode[]): Diagnostic[] {
+function checkTokens({ displayText, textBlocks, tokens }: Passage, keyNodes: KeyNode[]): Diagnostic[] {
   const tokenSplitAt = (offset: number) =>
     tokens.find(({ start, end }) => start < offset && offset < end);
   const check = (node: InlineNode, offsets: number[]) => {
     const [token] = offsets.flatMap(offset => tokenSplitAt(offset) ?? []);
     if (!token) return [];
-    const word = text.slice(token.start, token.end);
+    const word = displayText.slice(token.start, token.end);
     return [error(
       'split-token',
       `This falls inside "${word}", which can only be selected whole.`,
@@ -117,11 +117,11 @@ function checkKey(passage: Passage, keyNodes: KeyNode[]): Diagnostic[] {
  * pick="block" example at the top. Each problem is reported once per
  * selectable span, however many key spans are in it.
  */
-function checkSelectables(passage: Passage, keyNodes: KeyNode[]): Diagnostic[] {
-  const { selectables, key } = passage;
+function checkSelectableSpans(passage: Passage, keyNodes: KeyNode[]): Diagnostic[] {
+  const { selectableSpans, key } = passage;
   // nodes[i] is where key[i] was written.
   const nodes = keyNodes.filter(node => hasWords(passage, node));
-  return selectables.filter(selectable => selectable.role === 'required').flatMap(selectable => {
+  return selectableSpans.filter(selectable => selectable.role === 'required').flatMap(selectable => {
     const touching = key.flatMap((keySpan, i) =>
       (meet(keySpan, selectable) ? [{ ...keySpan, source: nodes[i].source }] : []));
     const required = touching.filter(keySpan => keySpan.role === 'required');
@@ -154,7 +154,7 @@ function checkSelectables(passage: Passage, keyNodes: KeyNode[]): Diagnostic[] {
  * block's text (target=), which is allowed to be empty: the learner may not
  * have written anything yet.
  */
-function checkPick({ textBlocks, pick, tokens, key }: Passage, authored: Tree['passage']): Diagnostic[] {
+function checkPick({ textBlocks, pick, tokens, key }: Passage, authored: SyntaxTree['passage']): Diagnostic[] {
   const [cut] = nodesIn(textBlocks).filter(node => node.type === 'cut');
   const noBrackets = pick === 'bracketed' && !key.length;
   const found: Diagnostic[] = [];
@@ -179,7 +179,7 @@ function checkPick({ textBlocks, pick, tokens, key }: Passage, authored: Tree['p
 }
 
 /** Feedback rules that can never apply, and notes for IDs that do not exist. */
-function checkFeedback({ rules, feedback }: Tree, keyNodes: KeyNode[]): Diagnostic[] {
+function checkFeedback({ rules, feedback }: SyntaxTree, keyNodes: KeyNode[]): Diagnostic[] {
   const fallback = rules.findIndex(rule => !rule.conditions.length);
   const known = new Set(keyNodes.map(node => node.id));
   const unreachable = fallback < 0 ? [] : rules.slice(fallback + 1);

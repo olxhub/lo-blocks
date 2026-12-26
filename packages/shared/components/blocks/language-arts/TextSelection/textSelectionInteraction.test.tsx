@@ -615,7 +615,7 @@ it('renders the selectable spans that change, not the passage of 700', async () 
   // Protects: a change renders the selectable spans it touches, a few times each, and never the passage.
   const touched = { press: 1, move: 1, jump: 9, release: 11, toggle: 1 };
   const RENDERS_EACH = 5;
-  for (const [step, selectables] of Object.entries(touched)) {
-    expect(counts[step as keyof typeof counts], step).toBeLessThanOrEqual(RENDERS_EACH * selectables);
+  for (const [step, selectableSpans] of Object.entries(touched)) {
+    expect(counts[step as keyof typeof counts], step).toBeLessThanOrEqual(RENDERS_EACH * selectableSpans);
   }
 });

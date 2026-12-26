@@ -61,7 +61,7 @@ import { integers } from '@/lib/util';
 // --- Coordinates ---
 //
 // Four kinds of number point into four different things: the display text,
-// the authored source, Passage.tokens and Passage.selectables. A value of one
+// the authored source, Passage.tokens and Passage.selectableSpans. A value of one
 // kind used as another is always a bug, and at run time nothing tells them
 // apart; these types do. SpanId does the same for strings: an ID often looks
 // like text of the passage, and must not be used as text.
@@ -81,7 +81,7 @@ declare const RANGE_OF: unique symbol;
  * It is optional and never set, so a range stays plain JSON. A brand would be
  * stricter, and need a cast at each of the many places a range is computed.
  */
-export interface TextRange {
+export interface DisplayTextRange {
   start: number;
   end: number;
   readonly [RANGE_OF]?: 'display';
@@ -93,7 +93,7 @@ export interface TextRange {
  * two texts differ wherever there is markup. Only the grammar measures the
  * source; the rest of the block passes these on, to a message.
  */
-export interface SourceRange {
+export interface AuthoredSourceRange {
   start: number;
   end: number;
   readonly [RANGE_OF]?: 'source';
@@ -104,13 +104,13 @@ export interface SourceRange {
  *
  * May index `tokens`, and be compared with another. `first + 1` is a plain
  * number again, rightly: it may be past the end. Not to be had from a number
- * or a SelectableIndex by assignment: the functions under "Indices" below
+ * or a SelectableSpanIndex by assignment: the functions under "Indices" below
  * give them out, from the array.
  */
 export type TokenIndex = Branded<number, 'TokenIndex'>;
 
 /**
- * An index into Passage.selectables: what a click, a mark and an edit name. A
+ * An index into Passage.selectableSpans: what a click, a mark and an edit name. A
  * range of them is given as `from` and `to` (selection.setRange): both inclusive,
  * in either order.
  *
@@ -119,7 +119,7 @@ export type TokenIndex = Branded<number, 'TokenIndex'>;
  * below, and read back in
  * the two places where this block wrote one: a mark, a data-selectable attribute.
  */
-export type SelectableIndex = Branded<number, 'SelectableIndex'>;
+export type SelectableSpanIndex = Branded<number, 'SelectableSpanIndex'>;
 
 /**
  * Identifies a token span of one passage: "#went.1" is a token, and "verb" the
@@ -141,7 +141,7 @@ export interface Diagnostic {
   severity: 'error' | 'warning';
   code: string;
   message: string;
-  source: SourceRange;
+  source: AuthoredSourceRange;
 }
 
 // --- Syntax tree: what textSelection.pegjs returns ---
@@ -149,9 +149,9 @@ export interface Diagnostic {
 type KeyRole = 'required' | 'optional' | 'decoy';
 
 interface NodeBase {
-  source: SourceRange;
+  source: AuthoredSourceRange;
   /** Absent from the grammar's output. */
-  display: TextRange;
+  display: DisplayTextRange;
 }
 
 /** Within a text block, the display ranges of the leaves tile the text block's range. */
@@ -214,12 +214,12 @@ interface FeedbackById {
   text: string;
 }
 
-export interface Tree {
+export interface SyntaxTree {
   prompt: string;
   /** Null if there is none, which is also a diagnostic. */
-  passage: { textBlocks: Unplaced<TextBlock>[]; source: SourceRange } | null;
-  rules: (ScoringRule & { source: SourceRange })[];
-  feedback: (FeedbackById & { source: SourceRange })[];
+  passage: { textBlocks: Unplaced<TextBlock>[]; source: AuthoredSourceRange } | null;
+  rules: (ScoringRule & { source: AuthoredSourceRange })[];
+  feedback: (FeedbackById & { source: AuthoredSourceRange })[];
 }
 
 // --- Walking the syntax tree ---
@@ -231,7 +231,7 @@ export interface Tree {
  * The source range of a node that no author wrote: one built from another
  * block's plain text (target=). Diagnostics never point at these.
  */
-export const NOWHERE: SourceRange = { start: 0, end: 0 };
+export const NOWHERE: AuthoredSourceRange = { start: 0, end: 0 };
 
 /**
  * Every inline node under `nodes`, at any depth, in reading order. A
@@ -259,7 +259,7 @@ export const isKey = (node: InlineNode): node is KeyNode => node.type === 'key';
  */
 export type PickRule = 'piece' | 'between-cuts' | 'block' | 'bracketed';
 
-export interface Token extends TextRange {
+export interface Token extends DisplayTextRange {
   /** Index into Passage.textBlocks. */
   textBlock: number;
   /** Unique in the passage (ids.ts). For the token's text, slice Passage.text. */
@@ -276,7 +276,7 @@ export interface TokenSpan {
  * The range is what is displayed as the selectable span: a stretch or text
  * block with the punctuation attached to its ends.
  */
-export interface SelectableSpan extends TokenSpan, TextRange {
+export interface SelectableSpan extends TokenSpan, DisplayTextRange {
   role: KeyRole | 'neutral';
 }
 
@@ -293,12 +293,12 @@ export interface KeySpan extends TokenSpan {
  */
 export interface Passage {
   /** Display text; text blocks joined by "\n\n", line breaks "\n". */
-  text: string;
+  displayText: string;
   textBlocks: TextBlock[];
   pick: PickRule;
   tokens: Token[];
   /** Disjoint, ascending. */
-  selectables: SelectableSpan[];
+  selectableSpans: SelectableSpan[];
   /** In passage order. Key spans without tokens are left out. */
   key: KeySpan[];
   /** Empty when none are declared. */
@@ -319,7 +319,7 @@ export interface Activity {
 // --- Tests on ranges of text and on token spans ---
 
 /** Do the ranges share any text? */
-export const intersect = (a: TextRange, b: TextRange) => a.start < b.end && b.start < a.end;
+export const intersect = (a: DisplayTextRange, b: DisplayTextRange) => a.start < b.end && b.start < a.end;
 
 /** Do the token spans share a token? */
 export const meet = (a: TokenSpan, b: TokenSpan) => a.first <= b.last && b.first <= a.last;
@@ -332,7 +332,7 @@ export function isCovered({ first, last }: TokenSpan, tokenSpans: TokenSpan[]): 
 
 // --- Indices ---
 //
-// Where a TokenIndex or a SelectableIndex comes from: the array it points
+// Where a TokenIndex or a SelectableSpanIndex comes from: the array it points
 // into. Every cast from a plain number is in this section, but for the two
 // places that read back an index this block wrote (selection.ts, useDragSelection.ts).
 //
@@ -350,30 +350,30 @@ function find<Item, Index extends number>(items: Item[], test: (item: Item) => b
 /** Every index of `tokens`, ascending. */
 export const tokenIndices = (tokens: Token[]) => indicesOf<TokenIndex>(tokens);
 
-/** Every index of `selectables`, ascending. */
-export const selectableIndices = (selectables: SelectableSpan[]) =>
-  indicesOf<SelectableIndex>(selectables);
+/** Every index of `selectableSpans`, ascending. */
+export const selectableSpanIndices = (selectableSpans: SelectableSpan[]) =>
+  indicesOf<SelectableSpanIndex>(selectableSpans);
 
 /** The index of the first token that passes, or null. */
 export const findToken = (tokens: Token[], test: (token: Token) => boolean) =>
   find<Token, TokenIndex>(tokens, test);
 
 /** The index of the first selectable span that passes, or null. */
-export const findSelectable = (
-  selectables: SelectableSpan[], test: (selectable: SelectableSpan) => boolean,
-) => find<SelectableSpan, SelectableIndex>(selectables, test);
+export const findSelectableSpan = (
+  selectableSpans: SelectableSpan[], test: (selectable: SelectableSpan) => boolean,
+) => find<SelectableSpan, SelectableSpanIndex>(selectableSpans, test);
 
 /**
  * The selectable spans from one index through another, in either order. The
  * ends are plain numbers, and may be outside the array: what exists is
  * returned.
  */
-export function selectablesBetween(
-  selectables: SelectableSpan[], from: number, to: number,
-): SelectableIndex[] {
+export function selectableSpansBetween(
+  selectableSpans: SelectableSpan[], from: number, to: number,
+): SelectableSpanIndex[] {
   const lowest = Math.max(Math.min(from, to), 0);
-  const highest = Math.min(Math.max(from, to), selectables.length - 1);
-  return integers(lowest, highest) as SelectableIndex[];
+  const highest = Math.min(Math.max(from, to), selectableSpans.length - 1);
+  return integers(lowest, highest) as SelectableSpanIndex[];
 }
 
 // --- Stored answer ---

@@ -1,13 +1,13 @@
 // packages/shared/components/blocks/language-arts/TextSelection/grading.test.ts
 import { describe, expect, it } from 'vitest';
-import { answerRanges, computeStats, correctMarks, scoreOf, SCORING, type Stats } from './grading';
-import { decode, isSelected, selectedRanges, setRange, type Marks } from './selection';
+import { answerRanges, computeStats, correctSelection, scoreOf, SCORING, type Stats } from './grading';
+import { decode, isSelected, selectedRanges, setRange, type LearnerSelection } from './selection';
 import { activityFrom, at, passageOf, PASSAGES, randomizer } from './testPassages';
 import { gradeCount } from './TextSelectionCountGrader';
 import TextSelectionGrader, { gradeSelections } from './TextSelectionGrader';
 import type { Activity, Passage } from './model';
 
-const NONE: Marks = new Set();
+const NONE: LearnerSelection = new Set();
 /** In place of a translation: the key and its counts. */
 const t = (key: string, { found, required, errors }: Stats) => `${key} ${found}/${required}/${errors}`;
 const grade = (activity: Activity, spans: unknown) => gradeSelections(activity, spans, 'rightMinusWrong', 1, t);
@@ -16,10 +16,10 @@ const words = (list: string) => list.split(' ').filter(Boolean).map(word => at(`
 
 describe('the correct answer', () => {
   it.each(PASSAGES)('is fully right, and only what is required: %s', (_, passage) => {
-    const marks = correctMarks(passage);
-    const { found, required, errors } = computeStats(passage, marks);
+    const selection = correctSelection(passage);
+    const { found, required, errors } = computeStats(passage, selection);
     expect([found, errors]).toEqual([required, 0]);
-    passage.selectables.forEach(({ role }, i) => expect(isSelected(marks, i)).toBe(role === 'required'));
+    passage.selectableSpans.forEach(({ role }, i) => expect(isSelected(selection, i)).toBe(role === 'required'));
   });
 
   it.each([
@@ -30,7 +30,7 @@ describe('the correct answer', () => {
     ['[Dogs] [bark] {loudly}', [['Dogs bark', '']]],
   ])('of %s', (body, expected) => {
     const passage = passageOf(body, 'piece', ['noun', 'verb']);
-    expect(selectedRanges(passage, correctMarks(passage)).map(({ text, category }) => [text, category])).toEqual(expected);
+    expect(selectedRanges(passage, correctSelection(passage)).map(({ text, category }) => [text, category])).toEqual(expected);
   });
 });
 
@@ -55,13 +55,13 @@ describe('the answer by role', () => {
     ]);
   });
 
-  it.each(PASSAGES)('covers every selectable span of the key once, and agrees with correctMarks: %s', (_, passage) => {
+  it.each(PASSAGES)('covers every selectable span of the key once, and agrees with correctSelection: %s', (_, passage) => {
     const ranges = answerRanges(passage);
     ranges.slice(1).forEach(({ start }, i) => expect(start).toBeGreaterThanOrEqual(ranges[i].end));
-    passage.selectables.forEach(({ role }, i) =>
+    passage.selectableSpans.forEach(({ role }, i) =>
       expect(ranges.find(({ from, to }) => from <= i && i <= to)?.role).toBe(role === 'neutral' ? undefined : role));
     expect(ranges.filter(({ role }) => role === 'required')).toEqual(
-      selectedRanges(passage, correctMarks(passage)).map(range => ({ ...range, role: 'required' })));
+      selectedRanges(passage, correctSelection(passage)).map(range => ({ ...range, role: 'required' })));
   });
 
   it.each(['ar', 'en', 'es', 'pl', 'zh'])('has a word for optional and for decoy in %s', async locale => {
@@ -174,16 +174,16 @@ describe('scoring', () => {
   it.each(PASSAGES)('is between 0 and 1, and never rises with a wrong selectable span: %s', (_, p: Passage) => {
     const random = randomizer(3);
     const value = p.categories[0] ?? '';
-    const wrong = p.selectables.flatMap(({ role }, i) => (role === 'neutral' || role === 'decoy' ? [i] : []));
+    const wrong = p.selectableSpans.flatMap(({ role }, i) => (role === 'neutral' || role === 'decoy' ? [i] : []));
     for (let n = 0; n < 40; n++) {
-      const marks = p.selectables.reduce<Marks>((m, _selectable, i) => (random(2) ? setRange(p, m, i, i, value) : m), NONE);
+      const selection = p.selectableSpans.reduce<LearnerSelection>((m, _selectable, i) => (random(2) ? setRange(p, m, i, i, value) : m), NONE);
       for (const scoring of SCORING) {
-        const before = scoreOf(computeStats(p, marks), scoring, 0.3);
+        const before = scoreOf(computeStats(p, selection), scoring, 0.3);
         if (before === null) continue;
         expect(before).toBeGreaterThanOrEqual(0);
         expect(before).toBeLessThanOrEqual(1);
-        for (const i of wrong.filter(selectable => !isSelected(marks, selectable))) {
-          expect(scoreOf(computeStats(p, setRange(p, marks, i, i, value)), scoring, 0.3)).toBeLessThanOrEqual(before);
+        for (const i of wrong.filter(selectable => !isSelected(selection, selectable))) {
+          expect(scoreOf(computeStats(p, setRange(p, selection, i, i, value)), scoring, 0.3)).toBeLessThanOrEqual(before);
         }
       }
     }

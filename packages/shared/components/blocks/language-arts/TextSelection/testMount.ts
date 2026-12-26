@@ -17,8 +17,8 @@ export const inputOlx = (id: string, body: string, attributes = '') =>
   `<TextSelectionInput id="${id}" ${attributes}><![CDATA[Pick some.\n---\n${body}]]></TextSelectionInput>`;
 
 /** A stored answer made on this text: what the field `selection` then holds. */
-export const answerOn = (text: string, spans: unknown) =>
-  ({ spans, fingerprint: fingerprintOf({ text } as Passage) });
+export const answerOn = (displayText: string, spans: unknown) =>
+  ({ spans, fingerprint: fingerprintOf({ displayText } as Passage) });
 
 // The store outlives each test, so every test uses its own id.
 export async function mount(olx: string, inputId: string) {
@@ -32,8 +32,8 @@ export async function mount(olx: string, inputId: string) {
   });
   const { container, reduxStore } = mounted;
   const key = `${TEST_NS}/${inputId}`;
-  const selectables = () => Array.from(container.querySelectorAll<HTMLElement>('[data-selectable]'));
-  const selectable = (text: string) => selectables().find(element => element.textContent === text)!;
+  const selectableSpans = () => Array.from(container.querySelectorAll<HTMLElement>('[data-selectable]'));
+  const selectable = (text: string) => selectableSpans().find(element => element.textContent === text)!;
   const box = (text: string) => selectable(text).querySelector('input')!;
   const stored = () => (reduxStore.getState() as any).application_state.component[key]?.selection;
   return {
@@ -42,7 +42,7 @@ export async function mount(olx: string, inputId: string) {
     events,
     selectable,
     box,
-    checked: () => selectables()
+    checked: () => selectableSpans()
       .filter(element => element.querySelector('input')!.checked)
       .map(element => element.textContent),
     /** The whole value of the field `selection`. */

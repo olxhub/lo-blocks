@@ -17,10 +17,10 @@
 //   </label>
 
 import React, { memo, type MouseEvent, type ReactNode } from 'react';
-import type { SelectableIndex } from './model';
+import type { SelectableSpanIndex } from './model';
 
 interface SelectableControlProps {
-  selectableIndex: SelectableIndex;
+  selectableSpanIndex: SelectableSpanIndex;
   selected: boolean;
   /** Which highlight colour: the index of its category (toneOf in _SelectableText.tsx). */
   tone: number;
@@ -29,7 +29,7 @@ interface SelectableControlProps {
   /** DOM id of the label that names this selectable span's category, if it has one. */
   describedBy?: string;
   /** Called when the checkbox changes, however that was caused. */
-  onToggle: (selectableIndex: SelectableIndex) => void;
+  onToggle: (selectableSpanIndex: SelectableSpanIndex) => void;
   /** The selectable span's text, already rendered. */
   children: ReactNode;
 }
@@ -60,19 +60,19 @@ function forwardClick(event: MouseEvent<HTMLLabelElement>) {
 // this with 700).
 // Replay: the component is a pure function of its props.
 export const SelectableControl = memo(function SelectableControl({
-  selectableIndex, selected, tone, preview, describedBy, onToggle, children,
+  selectableSpanIndex, selected, tone, preview, describedBy, onToggle, children,
 }: SelectableControlProps) {
   return (
     // data-selectable is how useDragSelection.ts finds which selectable span is under the pointer.
     <label
       className="lo-text-selection__selectable"
-      data-selectable={selectableIndex}
+      data-selectable={selectableSpanIndex}
       onClick={forwardClick}
     >
       <input
         type="checkbox"
         checked={selected}
-        onChange={() => onToggle(selectableIndex)}
+        onChange={() => onToggle(selectableSpanIndex)}
         aria-describedby={describedBy}
       />
       <span

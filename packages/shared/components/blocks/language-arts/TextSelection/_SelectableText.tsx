@@ -50,7 +50,7 @@
 // The examples in the comments below use the same paragraph:
 //
 //   text         "Learners forget new words quickly."
-//   selectables  0 "Learners" [0, 8)    1 "forget" [9, 15)   2 "new" [16, 19)
+//   selectableSpans  0 "Learners" [0, 8)    1 "forget" [9, 15)   2 "new" [16, 19)
 //                3 "words" [20, 25)     4 "quickly" [26, 33)
 //
 // The spaces and the full stop belong to no selectable span.
@@ -59,10 +59,10 @@ import React, { Fragment, type ReactNode } from 'react';
 import { resolveContentPath } from '@/lib/content/contentPaths';
 import type { AnswerRange } from './grading';
 import {
-  NO_CATEGORY, selectableIndices, type InlineNode, type Passage, type SelectableIndex,
-  type TextBlock, type TextRange,
+  NO_CATEGORY, selectableSpanIndices, type InlineNode, type Passage, type SelectableSpanIndex,
+  type TextBlock, type DisplayTextRange,
 } from './model';
-import { categoryOf, selectedRanges, type Marks, type SelectedRange } from './selection';
+import { categoryOf, selectedRanges, type LearnerSelection, type SelectedRange } from './selection';
 import { SelectableControl } from './_SelectableControl';
 
 /**
@@ -73,13 +73,13 @@ import { SelectableControl } from './_SelectableControl';
  * With "Learners" selected:
  *   ranges  [{ from: 0, to: 0, start: 0, end: 8, text: 'Learners', category: '' }]
  */
-interface Marked {
-  marks: Marks;
+interface SelectionWithRanges {
+  selection: LearnerSelection;
   ranges: SelectedRange[];
 }
 
-export const markedOf = (passage: Passage, marks: Marks): Marked =>
-  ({ marks, ranges: selectedRanges(passage, marks) });
+export const withRanges = (passage: Passage, selection: LearnerSelection): SelectionWithRanges =>
+  ({ selection, ranges: selectedRanges(passage, selection) });
 
 /**
  * Example of `now` and `next`: "Learners" is selected, and the learner has
@@ -96,9 +96,9 @@ interface SelectableTextProps {
    */
   slices: SelectableSlices;
   /** The learner's stored answer. */
-  now: Marked;
+  now: SelectionWithRanges;
   /** The answer if the drag in progress were released now. With no drag, equal to `now`. */
-  next: Marked;
+  next: SelectionWithRanges;
   /**
    * The correct answer's ranges (grading.answerRanges), each with a role:
    * required, optional or decoy. Empty unless the correct answer is being shown.
@@ -114,7 +114,7 @@ interface SelectableTextProps {
    * Called when a checkbox is clicked. Must keep its identity between
    * renders, or every selectable span re-renders.
    */
-  onToggle: (selectableIndex: SelectableIndex) => void;
+  onToggle: (selectableSpanIndex: SelectableSpanIndex) => void;
 }
 
 // --- 1. The display text: one element for each text block ---
@@ -195,12 +195,12 @@ function drawLists(props: SelectableTextProps, items: ListItem[]): ReactNode[] {
 
 /**
  * A slice of a text block. A slice is either one selectable span, or text that
- * is not drawn as a selectable span (`selectableIndex: null`): in the editable
+ * is not drawn as a selectable span (`selectableSpanIndex: null`): in the editable
  * drawing, the text between two selectable spans; in the read-only drawing,
  * any text.
  */
-interface TextSlice extends TextRange {
-  selectableIndex: SelectableIndex | null;
+interface TextSlice extends DisplayTextRange {
+  selectableSpanIndex: SelectableSpanIndex | null;
 }
 
 function drawTextBlockContent(props: SelectableTextProps, textBlock: TextBlock): ReactNode {
@@ -216,7 +216,7 @@ function drawEditableContent(props: SelectableTextProps, textBlock: TextBlock): 
   return props.slices.get(textBlock)!.map(slice => (
     // An image between two selectable spans is a slice with an empty range, so
     // `start` alone is not unique.
-    <Fragment key={`${slice.start}-${slice.selectableIndex}`}>
+    <Fragment key={`${slice.start}-${slice.selectableSpanIndex}`}>
       {drawSlice(props, slice, slice.content)}
       {drawLinkArrows(props, slice.links)}
       {drawLabels(props, slice)}
@@ -230,10 +230,10 @@ function drawEditableContent(props: SelectableTextProps, textBlock: TextBlock): 
  *
  * The example paragraph is ten slices: five selectable spans, the four spaces
  * between them, and the full stop.
- *   { start: 0, end: 8, selectableIndex: 0, content: 'Learners', links: [] }
- *   { start: 8, end: 9, selectableIndex: null, content: ' ', links: [] }
+ *   { start: 0, end: 8, selectableSpanIndex: 0, content: 'Learners', links: [] }
+ *   { start: 8, end: 9, selectableSpanIndex: null, content: ' ', links: [] }
  *   ...
- *   { start: 33, end: 34, selectableIndex: null, content: '.', links: [] }
+ *   { start: 33, end: 34, selectableSpanIndex: null, content: '.', links: [] }
  */
 interface SelectableSlice extends TextSlice {
   content: ReactNode;
@@ -245,22 +245,22 @@ interface SelectableSlice extends TextSlice {
 type SelectableSlices = Map<TextBlock, SelectableSlice[]>;
 
 export const selectableSlicesOf = (passage: Passage): SelectableSlices =>
-  new Map(passage.textBlocks.map(textBlock => [textBlock, cutAtSelectables(passage, textBlock)]));
+  new Map(passage.textBlocks.map(textBlock => [textBlock, cutAtSelectableSpans(passage, textBlock)]));
 
 /**
  * A text block as alternating slices: the text before the first selectable
  * span, a selectable span, the text between, and so on. A slice with nothing
  * to show is dropped; a slice with no text may still hold an image.
  */
-function cutAtSelectables(
-  { text, selectables }: Passage, { display, children }: TextBlock,
+function cutAtSelectableSpans(
+  { displayText, selectableSpans }: Passage, { display, children }: TextBlock,
 ): SelectableSlice[] {
   const links = linksIn(children);
   const slices: SelectableSlice[] = [];
-  const add = (start: number, end: number, selectableIndex: SelectableIndex | null) => {
-    const slice = { start, end, selectableIndex };
+  const add = (start: number, end: number, selectableSpanIndex: SelectableSpanIndex | null) => {
+    const slice = { start, end, selectableSpanIndex };
     const content = drawInline(children, slice, {
-      text: range => text.slice(range.start, range.end),
+      text: range => displayText.slice(range.start, range.end),
       link: (_, linked) => <span className="lo-text-selection__linked">{linked}</span>,
     });
     const endsHere = ({ display: { start, end } }: Link) =>
@@ -268,11 +268,11 @@ function cutAtSelectables(
     if (content) slices.push({ ...slice, content, links: links.filter(endsHere) });
   };
   let at = display.start;
-  selectableIndices(selectables).forEach(selectableIndex => {
-    const { start, end } = selectables[selectableIndex];
+  selectableSpanIndices(selectableSpans).forEach(selectableSpanIndex => {
+    const { start, end } = selectableSpans[selectableSpanIndex];
     if (start < display.start || end > display.end) return;
     add(at, start, null);
-    add(start, end, selectableIndex);
+    add(start, end, selectableSpanIndex);
     at = end;
   });
   add(at, display.end, null);
@@ -286,7 +286,7 @@ function drawLinkArrows({ passage, t }: SelectableTextProps, links: Link[]): Rea
       key={start}
       href={href}
       className="lo-text-selection__open"
-      aria-label={t('openLink', { text: passage.text.slice(start, end) || href })}
+      aria-label={t('openLink', { text: passage.displayText.slice(start, end) || href })}
     >
       ↗
     </a>
@@ -297,15 +297,15 @@ function drawLinkArrows({ passage, t }: SelectableTextProps, links: Link[]): Rea
 // render.
 
 function drawReadOnlyContent(props: SelectableTextProps, textBlock: TextBlock): ReactNode {
-  const { passage: { text }, now, answer } = props;
+  const { passage: { displayText }, now, answer } = props;
   const links = linksIn(textBlock.children);
-  const inLink = (range: TextRange) => links.some(({ display }) => covers(display, range));
-  return drawInline(textBlock.children, { ...textBlock.display, selectableIndex: null }, {
+  const inLink = (range: DisplayTextRange) => links.some(({ display }) => covers(display, range));
+  return drawInline(textBlock.children, { ...textBlock.display, selectableSpanIndex: null }, {
     // Inside a link, labels are held back and added after the <a>, so that a
     // category's name is not read out as part of the link text.
     text: range => cutAt(range, [...now.ranges, ...answer]).map(piece => (
       <Fragment key={piece.start}>
-        {drawSlice(props, { ...piece, selectableIndex: null }, text.slice(piece.start, piece.end))}
+        {drawSlice(props, { ...piece, selectableSpanIndex: null }, displayText.slice(piece.start, piece.end))}
         {!inLink(piece) && drawLabels(props, piece)}
       </Fragment>
     )),
@@ -323,7 +323,7 @@ function drawReadOnlyContent(props: SelectableTextProps, textBlock: TextBlock): 
  * Each resulting piece is then wholly inside or wholly outside every one of
  * `others`, so each piece can be drawn with one style.
  */
-function cutAt({ start, end }: TextRange, others: TextRange[]): TextRange[] {
+function cutAt({ start, end }: DisplayTextRange, others: DisplayTextRange[]): DisplayTextRange[] {
   const inside = others
     .flatMap(other => [other.start, other.end])
     .filter(edge => start < edge && edge < end);
@@ -331,7 +331,7 @@ function cutAt({ start, end }: TextRange, others: TextRange[]): TextRange[] {
   return edges.slice(1).map((edge, i) => ({ start: edges[i], end: edge }));
 }
 
-const covers = (outer: TextRange, inner: TextRange) =>
+const covers = (outer: DisplayTextRange, inner: DisplayTextRange) =>
   outer.start <= inner.start && inner.end <= outer.end;
 
 // One slice, in either drawing.
@@ -342,13 +342,13 @@ const covers = (outer: TextRange, inner: TextRange) =>
  * cover the slice completely or not touch the slice.
  */
 function drawSlice(props: SelectableTextProps, slice: TextSlice, content: ReactNode): ReactNode {
-  const { selectableIndex } = slice;
+  const { selectableSpanIndex } = slice;
   const look = lookOf(props, slice);
   const text = drawAnswerRole(props, slice, content);
-  if (selectableIndex === null) return drawHighlight(props, look, text);
+  if (selectableSpanIndex === null) return drawHighlight(props, look, text);
   return (
     <SelectableControl
-      selectableIndex={selectableIndex}
+      selectableSpanIndex={selectableSpanIndex}
       selected={look.selected}
       tone={look.tone}
       preview={look.preview}
@@ -371,11 +371,11 @@ interface Look {
 }
 
 function lookOf({ passage, now, next }: SelectableTextProps, slice: TextSlice): Look {
-  const { selectableIndex } = slice;
+  const { selectableSpanIndex } = slice;
   // The slice's category in an answer; null when the slice is not selected there.
-  const categoryIn = ({ marks, ranges }: Marked) => (selectableIndex === null
+  const categoryIn = ({ selection, ranges }: SelectionWithRanges) => (selectableSpanIndex === null
     ? ranges.find(selected => covers(selected, slice))?.category ?? null
-    : categoryOf(passage, marks, selectableIndex));
+    : categoryOf(passage, selection, selectableSpanIndex));
   const before = categoryIn(now);
   const after = categoryIn(next);
   return {
@@ -442,9 +442,9 @@ const ROLE_LABEL = { optional: 'answerOptional', decoy: 'answerDecoy' } as const
  * Required text does not; _TextSelectionInput.tsx lists required text below
  * the display text instead.
  */
-function drawLabels(props: SelectableTextProps, range: TextRange): ReactNode {
+function drawLabels(props: SelectableTextProps, range: DisplayTextRange): ReactNode {
   const { passage, now, answer, t } = props;
-  const endsHere = ({ end }: TextRange) => range.start < end && end <= range.end;
+  const endsHere = ({ end }: DisplayTextRange) => range.start < end && end <= range.end;
   return (
     <>
       {passage.categories.length > 0 && now.ranges.filter(endsHere).map(selected => (
@@ -471,7 +471,7 @@ const labelIdOf = ({ passage, id }: SelectableTextProps, { start, category }: Se
   `${id}-category-${start}-${toneOf(passage, category)}`;
 
 /** The ids of a selectable span's category labels, for its checkbox's aria-describedby. */
-function labelIdsOf(props: SelectableTextProps, selectable: TextRange): string | undefined {
+function labelIdsOf(props: SelectableTextProps, selectable: DisplayTextRange): string | undefined {
   const { passage: { categories }, now } = props;
   if (!categories.length) return undefined;
   const ids = now.ranges
@@ -484,7 +484,7 @@ function labelIdsOf(props: SelectableTextProps, selectable: TextRange): string |
 
 /** How to draw text and links, which differ between the editable and the read-only drawing. */
 interface InlineDrawing {
-  text: (range: TextRange) => ReactNode;
+  text: (range: DisplayTextRange) => ReactNode;
   link: (link: Link, content: ReactNode) => ReactNode;
 }
 
@@ -538,9 +538,9 @@ function drawInlineNode(node: InlineNode, slice: TextSlice, drawing: InlineDrawi
  * image is never inside a checkbox's label unless the image is strictly inside
  * the selectable span.
  */
-function takes(slice: TextSlice, { start, end }: TextRange): boolean {
+function takes(slice: TextSlice, { start, end }: DisplayTextRange): boolean {
   if (start < end) return slice.start < end && start < slice.end;
-  return slice.selectableIndex === null
+  return slice.selectableSpanIndex === null
     ? slice.start <= start && start <= slice.end
     : slice.start < start && start < slice.end;
 }

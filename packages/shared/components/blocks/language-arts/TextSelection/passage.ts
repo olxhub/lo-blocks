@@ -40,8 +40,8 @@ import { generateTokenIds } from './ids';
 import {
   intersect, isCovered, isKey, meet, nodesIn, NOWHERE, tokenIndices, type Activity,
   type Diagnostic, type InlineNode, type KeyNode, type KeySpan, type LeafNode, type Passage,
-  type PassageOptions, type PickRule, type SelectableSpan, type TextBlock, type TextRange,
-  type Token, type TokenSpan, type Tree, type Unplaced,
+  type PassageOptions, type PickRule, type SelectableSpan, type TextBlock, type DisplayTextRange,
+  type Token, type TokenSpan, type SyntaxTree, type Unplaced,
 } from './model';
 import { error, validate } from './validation';
 
@@ -49,7 +49,7 @@ import { error, validate } from './validation';
  * Source to tree: syntax only. An author's mistakes never throw: they come
  * back as diagnostics, with as much of the tree as could be read.
  */
-export function parse(source: string): { tree: Tree; diagnostics: Diagnostic[] } {
+export function parse(source: string): { tree: SyntaxTree; diagnostics: Diagnostic[] } {
   try {
     return grammar.parse(source, { recover: true });
   } catch (e) {
@@ -72,17 +72,17 @@ export function parse(source: string): { tree: Tree; diagnostics: Diagnostic[] }
  * `activity` is null if any diagnostic is an error. The diagnostics returned
  * are validation's only; the caller already has the parser's.
  */
-export function buildActivity(source: Tree | string, options: PassageOptions):
+export function buildActivity(source: SyntaxTree | string, options: PassageOptions):
   { activity: Activity | null; diagnostics: Diagnostic[] } {
   const tree = typeof source === 'string' ? treeOfText(source) : source;
-  const { text, textBlocks } = layOut(tree.passage?.textBlocks ?? []);
-  const tokens = tokenize(text, textBlocks);
+  const { displayText, textBlocks } = layOut(tree.passage?.textBlocks ?? []);
+  const tokens = tokenize(displayText, textBlocks);
   const keyNodes = nodesIn(textBlocks).filter(isKey);
   const key = keyNodes.flatMap(node => keySpanOf(node, tokens) ?? []);
-  const selectables = findSelectables({ text, textBlocks, tokens, key }, options.pick)
+  const selectableSpans = findSelectableSpans({ displayText, textBlocks, tokens, key }, options.pick)
     .map(selectable => ({ ...selectable, role: roleOf(selectable, key) }));
   const passage: Passage = {
-    text, textBlocks, pick: options.pick, tokens, selectables, key, categories: options.categories,
+    displayText, textBlocks, pick: options.pick, tokens, selectableSpans, key, categories: options.categories,
   };
 
   const diagnostics = validate(passage, keyNodes, typeof source === 'string' ? null : tree);
@@ -101,7 +101,7 @@ export function buildActivity(source: Tree | string, options: PassageOptions):
 // --- Plain text as a tree (target=) ---
 
 /** Blank lines separate paragraphs. Everything else is literal, "§" included. */
-function treeOfText(text: string): Tree {
+function treeOfText(text: string): SyntaxTree {
   // The same line endings as the grammar's NewLine rule accepts.
   const paragraphs = text.replace(/\r\n?/g, '\n').split(/\n(?:[ \t]*\n)+/);
   const textBlocks = paragraphs.map((paragraph): Unplaced<TextBlock> => ({
@@ -127,23 +127,23 @@ const isLeaf = (node: InlineNode | Unplaced<InlineNode>) => !('children' in node
  * the start or end of a line are dropped. So "One. § Two." has a single space
  * between the sentences, though the source has one on each side of the cut.
  */
-function layOut(textBlocks: Unplaced<TextBlock>[]): { text: string; textBlocks: TextBlock[] } {
-  let text = '';
+function layOut(textBlocks: Unplaced<TextBlock>[]): { displayText: string; textBlocks: TextBlock[] } {
+  let displayText = '';
   const placed = textBlocks.map(textBlock => {
     const leaves = nodesIn([textBlock]).filter(isLeaf) as Unplaced<LeafNode>[];
     // A text block of only images adds nothing, not even a separator.
     const visible = leaves.some(leaf => leaf.type === 'text' && leaf.value.trim());
-    if (visible && text) text += '\n\n';
-    const start = text.length;
-    const ranges = new Map<unknown, TextRange>();
+    if (visible && displayText) displayText += '\n\n';
+    const start = displayText.length;
+    const ranges = new Map<unknown, DisplayTextRange>();
     const strings = visible ? displayStrings(leaves) : leaves.map(() => '');
     leaves.forEach((leaf, i) => {
-      ranges.set(leaf, { start: text.length, end: text.length + strings[i].length });
-      text += strings[i];
+      ranges.set(leaf, { start: displayText.length, end: displayText.length + strings[i].length });
+      displayText += strings[i];
     });
     return place(textBlock, start, ranges) as TextBlock;
   });
-  return { text, textBlocks: placed };
+  return { displayText, textBlocks: placed };
 }
 
 /** What each leaf of a text block adds to the display text. */
@@ -178,7 +178,7 @@ function displayStrings(leaves: Unplaced<LeafNode>[]): string[] {
  * range at `at`.
  */
 function place(
-  node: Unplaced<TextBlock> | Unplaced<InlineNode>, at: number, ranges: Map<unknown, TextRange>,
+  node: Unplaced<TextBlock> | Unplaced<InlineNode>, at: number, ranges: Map<unknown, DisplayTextRange>,
 ): TextBlock | InlineNode {
   if (!('children' in node)) return { ...node, display: ranges.get(node)! } as InlineNode;
   let end = at;
@@ -238,8 +238,8 @@ const TOKEN = new RegExp(
  * The tokens of the display text, in order. They do not overlap and none is
  * empty. None contains whitespace, so none crosses a text block.
  */
-function tokenize(text: string, textBlocks: TextBlock[]): Token[] {
-  const words = Array.from(text.matchAll(TOKEN));
+function tokenize(displayText: string, textBlocks: TextBlock[]): Token[] {
+  const words = Array.from(displayText.matchAll(TOKEN));
   const ids = generateTokenIds(words.map(([word]) => word));
   let textBlock = 0;
   return words.map(({ index, 0: word }, i) => {
@@ -252,7 +252,7 @@ function tokenize(text: string, textBlocks: TextBlock[]): Token[] {
 // --- Step 3. The key and the selectable spans ---
 
 /** The tokens that a range of text touches, as a token span. Null if it touches none. */
-function spanTouching(range: TextRange, tokens: Token[]): TokenSpan | null {
+function spanTouching(range: DisplayTextRange, tokens: Token[]): TokenSpan | null {
   const touched = tokenIndices(tokens).filter(i => intersect(tokens[i], range));
   return touched.length ? { first: touched[0], last: touched[touched.length - 1] } : null;
 }
@@ -262,9 +262,9 @@ function keySpanOf({ role, id, category, display }: KeyNode, tokens: Token[]): K
   return tokenSpan && { ...tokenSpan, role, ...(id && { id }), ...(category && { category }) };
 }
 
-function findSelectables(
-  { text, textBlocks, tokens, key }: Pick<Passage, 'text' | 'textBlocks' | 'tokens' | 'key'>, pick: PickRule,
-): (TokenSpan & TextRange)[] {
+function findSelectableSpans(
+  { displayText, textBlocks, tokens, key }: Pick<Passage, 'displayText' | 'textBlocks' | 'tokens' | 'key'>, pick: PickRule,
+): (TokenSpan & DisplayTextRange)[] {
   // A token span with its text range: from its first token through its last,
   // with no punctuation around them.
   const bare = ({ first, last }: TokenSpan) =>
@@ -276,8 +276,8 @@ function findSelectables(
     // Disjoint and ascending, as selectable spans must be: the grammar reports
     // nested brackets.
     case 'bracketed': return key.map(bare);
-    case 'block': return stretches(textBlocks.map(textBlock => textBlock.display), tokens, text);
-    case 'between-cuts': return stretches(textBlocks.flatMap(betweenCuts), tokens, text);
+    case 'block': return stretches(textBlocks.map(textBlock => textBlock.display), tokens, displayText);
+    case 'between-cuts': return stretches(textBlocks.flatMap(betweenCuts), tokens, displayText);
   }
 }
 
@@ -285,7 +285,7 @@ function findSelectables(
  * The ranges of a text block between its cuts: authored § marks and line breaks.
  * TODO(later): stretches found by a sentence splitter or an author's pattern.
  */
-function betweenCuts(textBlock: TextBlock): TextRange[] {
+function betweenCuts(textBlock: TextBlock): DisplayTextRange[] {
   const cuts = nodesIn([textBlock]).filter(node => node.type === 'cut' || node.type === 'break');
   const starts = [textBlock.display.start, ...cuts.map(cut => cut.display.end)];
   const ends = [...cuts.map(cut => cut.display.start), textBlock.display.end];
@@ -296,11 +296,11 @@ function betweenCuts(textBlock: TextBlock): TextRange[] {
  * One selectable span per range. A range with no tokens in it, such as a line
  * holding only "…", is not a selectable span.
  */
-function stretches(ranges: TextRange[], tokens: Token[], text: string): (TokenSpan & TextRange)[] {
+function stretches(ranges: DisplayTextRange[], tokens: Token[], displayText: string): (TokenSpan & DisplayTextRange)[] {
   return ranges.flatMap(range => {
     const tokenSpan = spanTouching(range, tokens);
     return tokenSpan
-      ? [{ ...tokenSpan, ...withPunctuation(tokenSpan, range, tokens, text) }]
+      ? [{ ...tokenSpan, ...withPunctuation(tokenSpan, range, tokens, displayText) }]
       : [];
   });
 }
@@ -310,11 +310,11 @@ function stretches(ranges: TextRange[], tokens: Token[], text: string): (TokenSp
  * any punctuation attached to them without a space. `"Really?" she asked.`
  * keeps both quotation marks and the full stop.
  */
-function withPunctuation({ first, last }: TokenSpan, within: TextRange, tokens: Token[], text: string): TextRange {
+function withPunctuation({ first, last }: TokenSpan, within: DisplayTextRange, tokens: Token[], displayText: string): DisplayTextRange {
   let { start } = tokens[first];
   let { end } = tokens[last];
-  while (start > within.start && text[start - 1].trim()) start--;
-  while (end < within.end && text[end].trim()) end++;
+  while (start > within.start && displayText[start - 1].trim()) start--;
+  while (end < within.end && displayText[end].trim()) end++;
   return { start, end };
 }
 
@@ -326,7 +326,7 @@ function withPunctuation({ first, last }: TokenSpan, within: TextRange, tokens: 
  *
  * A selectable span that mixes required text with neutral or decoy text also
  * comes out as `required` here. That is an authoring error, which
- * validation.checkSelectables() reports.
+ * validation.checkSelectableSpans() reports.
  */
 function roleOf(selectable: TokenSpan, key: KeySpan[]): SelectableSpan['role'] {
   const touching = key.filter(keySpan => meet(keySpan, selectable));

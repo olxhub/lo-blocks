@@ -15,7 +15,7 @@
 
 import React, { useEffect, useId, useRef } from 'react';
 import type { SelectedRange } from './selection';
-import type { SelectableIndex } from './model';
+import type { SelectableSpanIndex } from './model';
 
 interface RadiosProps {
   /** The group's visible name. */
@@ -61,7 +61,7 @@ interface SelectionListProps {
    * Called to change a token span's category, or with `category` null to remove it.
    * The arguments are those of selection.setRange().
    */
-  onChange: (from: SelectableIndex, to: SelectableIndex, category: string | null) => void;
+  onChange: (from: SelectableSpanIndex, to: SelectableSpanIndex, category: string | null) => void;
 }
 
 export function SelectionList({ items, categories, t, onChange }: SelectionListProps) {
@@ -82,11 +82,11 @@ export function SelectionList({ items, categories, t, onChange }: SelectionListP
   // the change has arrived from the store.
   const rows = JSON.stringify(items.map(({ from, to, category }) => [from, to, category]));
   useEffect(() => {
-    const selectableIndex = focusOn.current;
-    if (selectableIndex === null) return;
+    const selectableSpanIndex = focusOn.current;
+    if (selectableSpanIndex === null) return;
     focusOn.current = null;
     const ranges = JSON.parse(rows) as [number, number, string][];
-    const row = ranges.findIndex(([from, to]) => from <= selectableIndex && selectableIndex <= to);
+    const row = ranges.findIndex(([from, to]) => from <= selectableSpanIndex && selectableSpanIndex <= to);
     group.current!.querySelectorAll('select')[row]?.focus();
   }, [rows]);
   return (

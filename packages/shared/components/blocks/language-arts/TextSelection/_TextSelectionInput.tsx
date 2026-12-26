@@ -46,9 +46,9 @@ import { activityOf, parsedOf } from './authoring';
 import { answerRanges } from './grading';
 import { idsOf } from './ids';
 import { countSelected, decode, encode, isSelected, setRange, toStored } from './selection';
-import { markedOf, SelectableText, selectableSlicesOf, toneOf } from './_SelectableText';
+import { withRanges, SelectableText, selectableSlicesOf, toneOf } from './_SelectableText';
 import { Radios, SelectionList } from './_SelectionControls';
-import { NO_CATEGORY, type SelectableIndex } from './model';
+import { NO_CATEGORY, type SelectableSpanIndex } from './model';
 import { useDragSelection } from './useDragSelection';
 
 export default function TextSelectionInput(props: RuntimeProps) {
@@ -64,7 +64,7 @@ export default function TextSelectionInput(props: RuntimeProps) {
     () => activityOf(parsed, targetText, pick, declared),
     [parsed, targetText, pick, declared],
   );
-  const { text, categories } = passage;
+  const { displayText, categories } = passage;
   // useMemo, for a stable identity: these are the children of the memoized
   // SelectableControls. Without it every selectable span renders each time a
   // drag reaches another one. Replay: derived from the passage alone.
@@ -82,7 +82,7 @@ export default function TextSelectionInput(props: RuntimeProps) {
   const { showAnswer } = useGraderAnswer(props);
 
   // --- Derived from the above at every render ---
-  const marks = decode(passage, spans);
+  const selection = decode(passage, spans);
   // The stored category if the passage still declares it, otherwise the first.
   const activeCategory = categories.includes(storedCategory)
     ? storedCategory
@@ -98,8 +98,8 @@ export default function TextSelectionInput(props: RuntimeProps) {
   // It edits the marks of this render. Those are current: the store and React
   // process a write in microtasks, so the next render has happened before the
   // browser delivers the next event.
-  const edit = (from: SelectableIndex, to: SelectableIndex, category: string | null) => {
-    const next = encode(passage, setRange(passage, marks, from, to, category));
+  const edit = (from: SelectableSpanIndex, to: SelectableSpanIndex, category: string | null) => {
+    const next = encode(passage, setRange(passage, selection, from, to, category));
     // Writes nothing if the answer is unchanged, since the platform logs every
     // write. encode() is canonical, so equal answers are equal as JSON.
     if (JSON.stringify(next) === JSON.stringify(spans)) return;
@@ -109,18 +109,18 @@ export default function TextSelectionInput(props: RuntimeProps) {
   // What pressing a selectable span will do to it. A press toggles: a
   // selectable span selected in any category is cleared (null); an unselected
   // one gets the active category.
-  const categoryOnPress = (selectableIndex: SelectableIndex) =>
-    (isSelected(marks, selectableIndex) ? null : activeCategory);
+  const categoryOnPress = (selectableSpanIndex: SelectableSpanIndex) =>
+    (isSelected(selection, selectableSpanIndex) ? null : activeCategory);
   const { gesture, containerProps } = useDragSelection({
     passage,
     enabled: canEdit,
     categoryOnPress,
     // The pressed selectable span is stored by its IDs, like the answer, and
     // not as an index.
-    setAnchor: selectableIndex => {
-      const ids = selectableIndex === null
+    setAnchor: selectableSpanIndex => {
+      const ids = selectableSpanIndex === null
         ? null
-        : idsOf(passage, passage.selectables[selectableIndex]);
+        : idsOf(passage, passage.selectableSpans[selectableSpanIndex]);
       updateField(props, fields.gestureAnchor, ids);
     },
     commit: edit,
@@ -133,14 +133,14 @@ export default function TextSelectionInput(props: RuntimeProps) {
   //
   // Replay: the ref holds no state of its own. Its content is rebuilt from
   // props and fields at each render.
-  const toggle = useRef<(selectableIndex: SelectableIndex) => void>(null!);
+  const toggle = useRef<(selectableSpanIndex: SelectableSpanIndex) => void>(null!);
   // Set in an effect and not during render, because React may discard a render.
   useLayoutEffect(() => {
-    toggle.current = selectableIndex =>
-      edit(selectableIndex, selectableIndex, categoryOnPress(selectableIndex));
+    toggle.current = selectableSpanIndex =>
+      edit(selectableSpanIndex, selectableSpanIndex, categoryOnPress(selectableSpanIndex));
   });
   const onToggle = useCallback(
-    (selectableIndex: SelectableIndex) => toggle.current(selectableIndex), [],
+    (selectableSpanIndex: SelectableSpanIndex) => toggle.current(selectableSpanIndex), [],
   );
 
   // The "skip the passage" link, for keyboard users. It moves focus in script
@@ -156,9 +156,9 @@ export default function TextSelectionInput(props: RuntimeProps) {
   // --- What is drawn ---
   // `now` is the stored answer; `afterGesture` is what it would become if the
   // drag in progress were released. See SelectableTextProps in _SelectableText.tsx.
-  const now = markedOf(passage, marks);
+  const now = withRanges(passage, selection);
   const afterGesture = gesture
-    ? markedOf(passage, setRange(passage, marks, gesture.from, gesture.to, gesture.category))
+    ? withRanges(passage, setRange(passage, selection, gesture.from, gesture.to, gesture.category))
     : now;
   const answer = showAnswer ? answerRanges(passage) : [];
   // The required answer ranges, listed in words below the passage.
@@ -200,7 +200,7 @@ export default function TextSelectionInput(props: RuntimeProps) {
           must not land on its replacement.
         */}
         <SelectableText
-          key={canEdit ? text : 'read'}
+          key={canEdit ? displayText : 'read'}
           passage={passage}
           slices={slices}
           now={now}
@@ -215,7 +215,7 @@ export default function TextSelectionInput(props: RuntimeProps) {
       {canEdit && <div id={`${id}-end`} tabIndex={-1} />}
       {canEdit && (
         <div role="status" className="lo-text-selection__status">
-          {t('numberSelected', { number: countSelected(marks) })}
+          {t('numberSelected', { number: countSelected(selection) })}
         </div>
       )}
       {canEdit && categories.length > 0 && (

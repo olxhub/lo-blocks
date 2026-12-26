@@ -47,8 +47,8 @@ import { z } from 'zod';
 import { epochOf } from '@/lib/crdt/docText';
 import { idsOf, resolveIds } from './ids';
 import {
-  findSelectable, NO_CATEGORY, selectableIndices, selectablesBetween, type Passage,
-  type SelectableIndex, type StoredSelection, type StoredSpan, type TextRange, type TokenIndex,
+  findSelectableSpan, NO_CATEGORY, selectableSpanIndices, selectableSpansBetween, type Passage,
+  type SelectableSpanIndex, type StoredSelection, type StoredSpan, type DisplayTextRange, type TokenIndex,
   type TokenSpan,
 } from './model';
 
@@ -56,18 +56,18 @@ import {
  * The answer in memory. Opaque: other modules read it with the functions in
  * this file and change it with setRange().
  */
-export type Marks = ReadonlySet<string>;
+export type LearnerSelection = ReadonlySet<string>;
 
 /** A token span that is selected, and in which category. */
 type CategorizedSpan = { tokenSpan: TokenSpan; category: string };
 
 // One mark, as a string so that marks can be a Set: "3:verb", or "3:" with no
 // category. A category's name cannot contain a colon (authoring.ts checks).
-const markOf = (selectableIndex: SelectableIndex, category: string) =>
-  `${selectableIndex}:${category}`;
-// The cast is safe: markOf() wrote the number from a SelectableIndex.
-const selectableIndexOf = (mark: string) =>
-  Number(mark.slice(0, mark.indexOf(':'))) as SelectableIndex;
+const memberOf = (selectableSpanIndex: SelectableSpanIndex, category: string) =>
+  `${selectableSpanIndex}:${category}`;
+// The cast is safe: memberOf() wrote the number from a SelectableSpanIndex.
+const selectableSpanIndexOf = (member: string) =>
+  Number(member.slice(0, member.indexOf(':'))) as SelectableSpanIndex;
 
 /** The categories a mark may have. With none declared, only NO_CATEGORY. */
 const categoriesOf = ({ categories }: Passage) => (categories.length ? categories : [NO_CATEGORY]);
@@ -77,12 +77,12 @@ export const normalize = (passage: Passage, spans: unknown): StoredSpan[] =>
   encode(passage, decode(passage, spans));
 
 /** Any list of spans, as marks. What the passage does not support is left out. */
-export const decode = (passage: Passage, spans: unknown): Marks =>
-  toMarks(passage, resolveSpans(passage, checkCategories(passage, untrustedSpansSchema.parse(spans))));
+export const decode = (passage: Passage, spans: unknown): LearnerSelection =>
+  toLearnerSelection(passage, resolveSpans(passage, checkCategories(passage, untrustedSpansSchema.parse(spans))));
 
 /** Marks, as the list of spans to store. */
-export const encode = (passage: Passage, marks: Marks): StoredSpan[] =>
-  writeSpans(passage, groupMarks(passage, marks));
+export const encode = (passage: Passage, selection: LearnerSelection): StoredSpan[] =>
+  writeSpans(passage, toCategorizedSpans(passage, selection));
 
 // --- The six stages of normalize, in order ---
 
@@ -138,14 +138,14 @@ function resolveSpans(
  * whole: half a selectable span cannot be selected. Duplicates and overlapping
  * token spans collapse, since marks are a set.
  *
- * Exported for grading.correctMarks(), which builds marks from the key.
+ * Exported for grading.correctSelection(), which builds marks from the key.
  */
-export function toMarks(passage: Passage, spans: CategorizedSpan[]): Marks {
+export function toLearnerSelection(passage: Passage, spans: CategorizedSpan[]): LearnerSelection {
   return new Set(spans.flatMap(({ tokenSpan, category }) => {
     const ends = selectableEndsOf(passage, tokenSpan);
     if (!ends) return [];
-    return selectablesBetween(passage.selectables, ends.from, ends.to)
-      .map(selectableIndex => markOf(selectableIndex, category));
+    return selectableSpansBetween(passage.selectableSpans, ends.from, ends.to)
+      .map(selectableSpanIndex => memberOf(selectableSpanIndex, category));
   }));
 }
 
@@ -154,10 +154,10 @@ export function toMarks(passage: Passage, spans: CategorizedSpan[]): Marks {
  * the one that ends with its last. Null if either is missing.
  */
 function selectableEndsOf(
-  { selectables }: Passage, tokenSpan: TokenSpan,
-): { from: SelectableIndex; to: SelectableIndex } | null {
-  const from = findSelectable(selectables, selectable => selectable.first === tokenSpan.first);
-  const to = findSelectable(selectables, selectable => selectable.last === tokenSpan.last);
+  { selectableSpans }: Passage, tokenSpan: TokenSpan,
+): { from: SelectableSpanIndex; to: SelectableSpanIndex } | null {
+  const from = findSelectableSpan(selectableSpans, selectable => selectable.first === tokenSpan.first);
+  const to = findSelectableSpan(selectableSpans, selectable => selectable.last === tokenSpan.last);
   return from === null || to === null ? null : { from, to };
 }
 
@@ -167,12 +167,12 @@ function selectableEndsOf(
  * quickly"). With any other pick=, each selected selectable span is its own
  * token span.
  */
-function groupMarks(passage: Passage, marks: Marks): CategorizedSpan[] {
+function toCategorizedSpans(passage: Passage, selection: LearnerSelection): CategorizedSpan[] {
   return [NO_CATEGORY, ...passage.categories].flatMap(category => {
     const spans: CategorizedSpan[] = [];
-    selectableIndices(passage.selectables).forEach(selectableIndex => {
-      if (!marks.has(markOf(selectableIndex, category))) return;
-      const { first, last } = passage.selectables[selectableIndex];
+    selectableSpanIndices(passage.selectableSpans).forEach(selectableSpanIndex => {
+      if (!selection.has(memberOf(selectableSpanIndex, category))) return;
+      const { first, last } = passage.selectableSpans[selectableSpanIndex];
       const previous = spans[spans.length - 1];
       if (previous && extendsSpan(passage, previous.tokenSpan, first)) {
         previous.tokenSpan.last = last;
@@ -186,12 +186,12 @@ function groupMarks(passage: Passage, marks: Marks): CategorizedSpan[] {
 
 /** Whether the token `next` continues the token span: the next token, on the same line. */
 function extendsSpan(
-  { pick, tokens, text }: Passage, { last }: TokenSpan, next: TokenIndex,
+  { pick, tokens, displayText }: Passage, { last }: TokenSpan, next: TokenIndex,
 ): boolean {
   // pick="piece" is the author's word for one token per click.
   return pick === 'piece' && next === last + 1
     // Also false across text blocks, which "\n\n" separates in the display text.
-    && !text.slice(tokens[last].end, tokens[next].start).includes('\n');
+    && !displayText.slice(tokens[last].end, tokens[next].start).includes('\n');
 }
 
 /** 6. Writing. One stored span per token span, in passage order, each with its IDs. */
@@ -215,23 +215,23 @@ function inOrder(passage: Passage, spans: CategorizedSpan[]): CategorizedSpan[] 
  * selected. If it is in several, the first in declared order.
  */
 export function categoryOf(
-  passage: Passage, marks: Marks, selectableIndex: SelectableIndex,
+  passage: Passage, selection: LearnerSelection, selectableSpanIndex: SelectableSpanIndex,
 ): string | null {
-  return categoriesOf(passage).find(category => marks.has(markOf(selectableIndex, category))) ?? null;
+  return categoriesOf(passage).find(category => selection.has(memberOf(selectableSpanIndex, category))) ?? null;
 }
 
 /** Whether a selectable span is selected: in `category` if one is given, otherwise in any. */
 export function isSelected(
-  marks: Marks, selectableIndex: SelectableIndex, category?: string,
+  selection: LearnerSelection, selectableSpanIndex: SelectableSpanIndex, category?: string,
 ): boolean {
   return category === undefined
-    ? [...marks].some(mark => selectableIndexOf(mark) === selectableIndex)
-    : marks.has(markOf(selectableIndex, category));
+    ? [...selection].some(mark => selectableSpanIndexOf(mark) === selectableSpanIndex)
+    : selection.has(memberOf(selectableSpanIndex, category));
 }
 
 /** How many selectable spans are selected. One in two categories counts once. */
-export function countSelected(marks: Marks): number {
-  return new Set([...marks].map(selectableIndexOf)).size;
+export function countSelected(selection: LearnerSelection): number {
+  return new Set([...selection].map(selectableSpanIndexOf)).size;
 }
 
 /**
@@ -240,22 +240,22 @@ export function countSelected(marks: Marks): number {
  * (`from`, `to`).
  * `category` is NO_CATEGORY when the passage declares none.
  */
-export interface SelectedRange extends TextRange {
-  from: SelectableIndex;
-  to: SelectableIndex;
+export interface SelectedRange extends DisplayTextRange {
+  from: SelectableSpanIndex;
+  to: SelectableSpanIndex;
   text: string;
   category: string;
 }
 
 /** The selected token spans. One for each stored span that encode() would write, in the same order. */
-export function selectedRanges(passage: Passage, marks: Marks): SelectedRange[] {
-  const { selectables, text } = passage;
-  return inOrder(passage, groupMarks(passage, marks)).map(({ tokenSpan, category }) => {
-    // Never null: groupMarks() makes its token spans of selectable spans.
+export function selectedRanges(passage: Passage, selection: LearnerSelection): SelectedRange[] {
+  const { selectableSpans, displayText } = passage;
+  return inOrder(passage, toCategorizedSpans(passage, selection)).map(({ tokenSpan, category }) => {
+    // Never null: toCategorizedSpans() makes its token spans of selectable spans.
     const { from, to } = selectableEndsOf(passage, tokenSpan)!;
-    const { start } = selectables[from];
-    const { end } = selectables[to];
-    return { from, to, start, end, text: text.slice(start, end), category };
+    const { start } = selectableSpans[from];
+    const { end } = selectableSpans[to];
+    return { from, to, start, end, text: displayText.slice(start, end), category };
   });
 }
 
@@ -273,16 +273,16 @@ export function selectedRanges(passage: Passage, marks: Marks): SelectedRange[] 
  * Indices outside the passage are clamped to it.
  */
 export function setRange(
-  passage: Passage, marks: Marks, from: SelectableIndex, to: SelectableIndex, category: string | null,
-): Marks {
+  passage: Passage, selection: LearnerSelection, from: SelectableSpanIndex, to: SelectableSpanIndex, category: string | null,
+): LearnerSelection {
   // A category that the passage does not declare changes nothing.
-  if (category !== null && !categoriesOf(passage).includes(category)) return marks;
+  if (category !== null && !categoriesOf(passage).includes(category)) return selection;
   // An index can come from the page (useDragSelection.ts), so it is checked.
-  if (!Number.isInteger(from) || !Number.isInteger(to)) return marks;
-  const changed = selectablesBetween(passage.selectables, from, to);
+  if (!Number.isInteger(from) || !Number.isInteger(to)) return selection;
+  const changed = selectableSpansBetween(passage.selectableSpans, from, to);
   return new Set([
-    ...[...marks].filter(mark => !changed.includes(selectableIndexOf(mark))),
-    ...(category === null ? [] : changed.map(selectableIndex => markOf(selectableIndex, category))),
+    ...[...selection].filter(mark => !changed.includes(selectableSpanIndexOf(mark))),
+    ...(category === null ? [] : changed.map(selectableSpanIndex => memberOf(selectableSpanIndex, category))),
   ]);
 }
 
@@ -319,7 +319,7 @@ const untrustedSelectionSchema = z.object({
  * same hash with a chance of 1 in 2^32; an answer made on one would then be
  * read on the other.
  */
-export const fingerprintOf = ({ text }: Passage): string => epochOf(text);
+export const fingerprintOf = ({ displayText }: Passage): string => epochOf(displayText);
 
 // --- Migration: what a stored answer means on a passage that has changed ---
 //

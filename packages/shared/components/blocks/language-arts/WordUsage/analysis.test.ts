@@ -10,12 +10,12 @@ function parseAnnotated(markedText: string): {
   marks: { content: string; span: HighlightSpan }[];
 } {
   const { tree } = parse(`Prompt\n---\n${markedText}`);
-  const { text, tokens, key } = buildActivity(tree, { piece: 'word', pick: 'piece', categories: [] }).activity!.passage;
+  const { displayText, tokens, key } = buildActivity(tree, { piece: 'word', pick: 'piece', categories: [] }).activity!.passage;
   const marks = key.map(({ first, last }) => ({ start: tokens[first].start, end: tokens[last].end })).map(({ start, end }) => ({
-    content: text.slice(start, end),
+    content: displayText.slice(start, end),
     span: { offset: start, length: end - start },
   }));
-  return { text, marks };
+  return { text: displayText, marks };
 }
 
 function overlaps(a: HighlightSpan, b: HighlightSpan): boolean {

@@ -377,7 +377,7 @@ describe('src=', () => {
     const { idMap, errors } = await load('<TextSelectionInput id="file" src="verbs.textSelectionpeg"/>');
     expect(errors).toEqual([]);
     const [entry] = Object.values((idMap as any)[`${TEST_NS}/file`]) as any[];
-    expect(entry.kids.parsed.passage.text).toBe('Dogs bark.');
+    expect(entry.kids.parsed.passage.displayText).toBe('Dogs bark.');
   });
 
   it('refuses a file and inline text together', async () => {

@@ -30,15 +30,15 @@ import {
   useEffect, useEffectEvent, useLayoutEffect, useRef, useState,
   type DragEvent, type PointerEvent as ReactPointerEvent,
 } from 'react';
-import type { Passage, SelectableIndex } from './model';
+import type { Passage, SelectableSpanIndex } from './model';
 
 /** A gesture in progress. */
 interface Gesture {
   /** The pointer that pressed. Events from any other pointer are ignored. */
   pointerId: number;
   /** The selectable span that was pressed, and the last one the pointer has reached. */
-  from: SelectableIndex;
-  to: SelectableIndex;
+  from: SelectableSpanIndex;
+  to: SelectableSpanIndex;
   /**
    * What the range will become on release: this category, or cleared if null.
    * Decided at the press, from the pressed selectable span, and fixed for the
@@ -58,22 +58,22 @@ interface GestureOptions {
   /** False when the answer cannot be changed: no gesture can start, and one in progress ends. */
   enabled: boolean;
   /** What a press on this selectable span should do to it: a category, or null to clear. */
-  categoryOnPress: (selectableIndex: SelectableIndex) => string | null;
+  categoryOnPress: (selectableSpanIndex: SelectableSpanIndex) => string | null;
   /** Called with the pressed selectable span when a gesture starts, and with null when it ends. */
-  setAnchor: (selectableIndex: SelectableIndex | null) => void;
+  setAnchor: (selectableSpanIndex: SelectableSpanIndex | null) => void;
   /**
    * Called at most once per gesture, on a release away from the pressed
    * selectable span. The arguments are those of selection.setRange().
    */
-  commit: (from: SelectableIndex, to: SelectableIndex, category: string | null) => void;
+  commit: (from: SelectableSpanIndex, to: SelectableSpanIndex, category: string | null) => void;
 }
 
 /** The selectable span that a DOM element is in, if it is one of this passage's. */
-function selectableIndexAt(container: Element, element: Element | null): SelectableIndex | null {
+function selectableSpanIndexAt(container: Element, element: Element | null): SelectableSpanIndex | null {
   const label = element?.closest<HTMLElement>('[data-selectable]');
   if (!label || !container.contains(label)) return null;
-  // The cast is safe: _SelectableControl.tsx wrote the attribute from a SelectableIndex.
-  return Number(label.dataset.selectable) as SelectableIndex;
+  // The cast is safe: _SelectableControl.tsx wrote the attribute from a SelectableSpanIndex.
+  return Number(label.dataset.selectable) as SelectableSpanIndex;
 }
 
 /**
@@ -113,7 +113,7 @@ export function useDragSelection({ passage, enabled, categoryOnPress, setAnchor,
     if (button !== 0 || ctrlKey) return;
     // One gesture at a time.
     if (gesture && !gesture.released) return;
-    const from = selectableIndexAt(container.current!, target as Element);
+    const from = selectableSpanIndexAt(container.current!, target as Element);
     if (from === null) return;
     setGesture({ pointerId, from, to: from, category: categoryOnPress(from), released: false });
     setAnchor(from);
@@ -146,7 +146,7 @@ export function useDragSelection({ passage, enabled, categoryOnPress, setAnchor,
   // know effect events (6.1 does). It asks for endGesture in the dependency
   // list, where an effect event must not be.
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  useLayoutEffect(() => () => endGesture(), [passage.text, passage.selectables.length, enabled]);
+  useLayoutEffect(() => () => endGesture(), [passage.displayText, passage.selectableSpans.length, enabled]);
 
   // The window listeners for the gesture in its current state. They are
   // replaced at every render of the block, because `commit` and `setAnchor`
@@ -179,7 +179,7 @@ export function useDragSelection({ passage, enabled, categoryOnPress, setAnchor,
     // before the render that follows the last move, so the latest is kept here.
     let { to } = gesture;
     const under = ({ clientX, clientY }: PointerEvent) =>
-      selectableIndexAt(container.current!, document.elementFromPoint(clientX, clientY));
+      selectableSpanIndexAt(container.current!, document.elementFromPoint(clientX, clientY));
     const onMove = (event: PointerEvent) => {
       // No button is down, so the release happened where the page could not
       // see it, such as over a system dialog.

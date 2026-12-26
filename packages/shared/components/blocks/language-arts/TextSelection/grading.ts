@@ -41,11 +41,11 @@
 //   - credit by how near the selection is to a target range.
 
 import {
-  countSelected, isSelected, selectedRanges, toMarks, type Marks, type SelectedRange,
+  countSelected, isSelected, selectedRanges, toLearnerSelection, type LearnerSelection, type SelectedRange,
 } from './selection';
 import {
-  meet, NO_CATEGORY, selectableIndices, type Activity, type Condition, type KeySpan, type Passage,
-  type SelectableIndex, type SelectableSpan, type TokenSpan,
+  meet, NO_CATEGORY, selectableSpanIndices, type Activity, type Condition, type KeySpan, type Passage,
+  type SelectableSpanIndex, type SelectableSpan, type TokenSpan,
 } from './model';
 
 /** The values of the grader's scoring= attribute. See scoreOf(). */
@@ -81,30 +81,30 @@ export interface Stats {
   notedIds: string[];
 }
 
-export function computeStats(passage: Passage, marks: Marks): Stats {
+export function computeStats(passage: Passage, selection: LearnerSelection): Stats {
   const required = passage.key.filter(keySpan => keySpan.role === 'required');
   const isFound = (keySpan: KeySpan) =>
-    selectablesOf(passage, keySpan).every(selectableIndex =>
-      isSelected(marks, selectableIndex, keySpan.category));
+    selectableSpansOf(passage, keySpan).every(selectableSpanIndex =>
+      isSelected(selection, selectableSpanIndex, keySpan.category));
   // Neutral and decoy selectable spans are wrong; optional ones are not. A
   // required selectable span is wrong only if the key wants a category for it
   // and the learner has put it in a different one.
-  const isWrong = (selectableIndex: SelectableIndex) => {
-    const selectable = passage.selectables[selectableIndex];
+  const isWrong = (selectableSpanIndex: SelectableSpanIndex) => {
+    const selectable = passage.selectableSpans[selectableSpanIndex];
     if (selectable.role !== 'required') return selectable.role !== 'optional';
     const wanted = requiredCategoryOf(passage, selectable);
     return wanted !== undefined && passage.categories.some(category =>
-      category !== wanted && isSelected(marks, selectableIndex, category));
+      category !== wanted && isSelected(selection, selectableSpanIndex, category));
   };
-  const wrong = selectableIndices(passage.selectables).filter(selectableIndex =>
-    isSelected(marks, selectableIndex) && isWrong(selectableIndex));
+  const wrong = selectableSpanIndices(passage.selectableSpans).filter(selectableSpanIndex =>
+    isSelected(selection, selectableSpanIndex) && isWrong(selectableSpanIndex));
   // A note on a required phrase usually says "yes, because...", so it waits
   // until the whole phrase is found.
   const isNoted = (keySpan: KeySpan) => (keySpan.role === 'required'
     ? isFound(keySpan)
-    : selectablesOf(passage, keySpan).some(selectableIndex => isSelected(marks, selectableIndex)));
+    : selectableSpansOf(passage, keySpan).some(selectableSpanIndex => isSelected(selection, selectableSpanIndex)));
   return {
-    selected: countSelected(marks),
+    selected: countSelected(selection),
     required: required.length,
     found: required.filter(isFound).length,
     errors: wrong.length,
@@ -113,13 +113,13 @@ export function computeStats(passage: Passage, marks: Marks): Stats {
 }
 
 /** The selectable spans that share a token with `tokenSpan`. */
-const selectablesOf = ({ selectables }: Passage, tokenSpan: TokenSpan) =>
-  selectableIndices(selectables).filter(selectableIndex =>
-    meet(selectables[selectableIndex], tokenSpan));
+const selectableSpansOf = ({ selectableSpans }: Passage, tokenSpan: TokenSpan) =>
+  selectableSpanIndices(selectableSpans).filter(selectableSpanIndex =>
+    meet(selectableSpans[selectableSpanIndex], tokenSpan));
 
 /**
  * The category the key requires for a selectable span. Undefined if any
- * category would do. There is at most one: validation.checkSelectables()
+ * category would do. There is at most one: validation.checkSelectableSpans()
  * refuses a selectable span that is required in two.
  */
 const requiredCategoryOf = ({ key }: Passage, selectable: TokenSpan) =>
@@ -134,9 +134,9 @@ const requiredCategoryOf = ({ key }: Passage, selectable: TokenSpan) =>
  * learner that the category matters there, and would merge the selectable span
  * into a neighbouring token span where it does.
  */
-export function correctMarks(passage: Passage): Marks {
-  const required = passage.selectables.filter(selectable => selectable.role === 'required');
-  return toMarks(passage, required.map(selectable => ({
+export function correctSelection(passage: Passage): LearnerSelection {
+  const required = passage.selectableSpans.filter(selectable => selectable.role === 'required');
+  return toLearnerSelection(passage, required.map(selectable => ({
     tokenSpan: selectable,
     category: requiredCategoryOf(passage, selectable) ?? NO_CATEGORY,
   })));
@@ -154,16 +154,16 @@ export interface AnswerRange extends SelectedRange {
  * do not overlap.
  */
 export function answerRanges(passage: Passage): AnswerRange[] {
-  const withRole = (role: AnswerRange['role'], marks: Marks) =>
-    selectedRanges(passage, marks).map(range => ({ ...range, role }));
-  const selectablesOfRole = (role: SelectableSpan['role']) => {
-    const selectables = passage.selectables.filter(selectable => selectable.role === role);
-    return toMarks(passage, selectables.map(tokenSpan => ({ tokenSpan, category: NO_CATEGORY })));
+  const withRole = (role: AnswerRange['role'], selection: LearnerSelection) =>
+    selectedRanges(passage, selection).map(range => ({ ...range, role }));
+  const selectableSpansOfRole = (role: SelectableSpan['role']) => {
+    const selectableSpans = passage.selectableSpans.filter(selectable => selectable.role === role);
+    return toLearnerSelection(passage, selectableSpans.map(tokenSpan => ({ tokenSpan, category: NO_CATEGORY })));
   };
   return [
-    ...withRole('required', correctMarks(passage)),
-    ...withRole('optional', selectablesOfRole('optional')),
-    ...withRole('decoy', selectablesOfRole('decoy')),
+    ...withRole('required', correctSelection(passage)),
+    ...withRole('optional', selectableSpansOfRole('optional')),
+    ...withRole('decoy', selectableSpansOfRole('decoy')),
   ].sort((a, b) => a.start - b.start);
 }
 
