@@ -9,8 +9,7 @@
 //
 //   the prompt
 //   "Mark as"         the category for new selections; only with categories
-//   the passage       _PassageView.tsx for its structure, _annotations.tsx
-//                     for what is drawn in each text block
+//   the display text  with the answer shown on it (_SelectableText.tsx)
 //   "N selected"
 //   Your selections   a list with a way to change each (_SelectionControls.tsx); only
 //                     with categories
@@ -47,12 +46,9 @@ import { activityOf, parsedOf } from './authoring';
 import { answerRanges } from './grading';
 import { idsOf } from './ids';
 import { countSelected, decode, encode, isSelected, setRange, toStored } from './selection';
-import {
-  contentOf, markedOf, selectableSlicesOf, toneOf, type SelectionRenderState,
-} from './_annotations';
+import { markedOf, SelectableText, selectableSlicesOf, toneOf } from './_SelectableText';
 import { Radios, SelectionList } from './_SelectionControls';
-import { PassageView } from './_PassageView';
-import { NO_CATEGORY, type SelectableIndex, type TextBlock } from './model';
+import { NO_CATEGORY, type SelectableIndex } from './model';
 import { useDragSelection } from './useDragSelection';
 
 export default function TextSelectionInput(props: RuntimeProps) {
@@ -159,7 +155,7 @@ export default function TextSelectionInput(props: RuntimeProps) {
 
   // --- What is drawn ---
   // `now` is the stored answer; `afterGesture` is what it would become if the
-  // drag in progress were released. See SelectionRenderState in _annotations.tsx.
+  // drag in progress were released. See SelectableTextProps in _SelectableText.tsx.
   const now = markedOf(passage, marks);
   const afterGesture = gesture
     ? markedOf(passage, setRange(passage, marks, gesture.from, gesture.to, gesture.category))
@@ -167,10 +163,6 @@ export default function TextSelectionInput(props: RuntimeProps) {
   const answer = showAnswer ? answerRanges(passage) : [];
   // The required answer ranges, listed in words below the passage.
   const correct = answer.filter(({ role }) => role === 'required');
-  const renderState: SelectionRenderState = {
-    passage, slices, now, next: afterGesture, answer, editable: canEdit, id, t, onToggle,
-  };
-  const renderTextBlock = (textBlock: TextBlock) => contentOf(renderState, textBlock);
 
   const editableClass = canEdit ? ' lo-text-selection__passage--editable' : '';
   return (
@@ -207,7 +199,18 @@ export default function TextSelectionInput(props: RuntimeProps) {
           target's text changes: a click that began on a word that has since been replaced
           must not land on its replacement.
         */}
-        <PassageView key={canEdit ? text : 'read'} passage={passage} contentOf={renderTextBlock} />
+        <SelectableText
+          key={canEdit ? text : 'read'}
+          passage={passage}
+          slices={slices}
+          now={now}
+          next={afterGesture}
+          answer={answer}
+          editable={canEdit}
+          id={id}
+          t={t}
+          onToggle={onToggle}
+        />
       </div>
       {canEdit && <div id={`${id}-end`} tabIndex={-1} />}
       {canEdit && (

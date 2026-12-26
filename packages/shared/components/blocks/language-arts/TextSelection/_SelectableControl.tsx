@@ -22,7 +22,7 @@ import type { SelectableIndex } from './model';
 interface SelectableControlProps {
   selectableIndex: SelectableIndex;
   selected: boolean;
-  /** Which highlight colour: the index of its category (toneOf in _annotations.tsx). */
+  /** Which highlight colour: the index of its category (toneOf in _SelectableText.tsx). */
   tone: number;
   /** Set during a drag that would change this selectable span: what releasing would do. */
   preview?: 'select' | 'clear';

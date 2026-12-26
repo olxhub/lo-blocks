@@ -4,10 +4,10 @@
 // and feedback messages from that comparison. (Terms: model.ts.) The
 // functions are pure and do not depend on the lo-blocks platform.
 //
-// Three files call these functions: TextSelectionGrader.ts, to grade, and
-// _TextSelectionInput.tsx and _annotations.tsx, to draw the correct answer
-// when a grader reveals it. None of the three compares an answer with the
-// answer key itself.
+// Two files call these functions: TextSelectionGrader.ts, to grade, and
+// _TextSelectionInput.tsx, to get the ranges of the correct answer when a
+// grader reveals the correct answer (_SelectableText.tsx draws the ranges).
+// Neither file compares an answer with the answer key itself.
 //
 //   passage, marks  --computeStats()-->  Stats  --scoreOf()------>  score
 //                                               --feedbackFor()-->  feedback

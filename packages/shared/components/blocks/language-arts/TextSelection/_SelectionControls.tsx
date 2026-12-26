@@ -20,7 +20,7 @@ import type { SelectableIndex } from './model';
 interface RadiosProps {
   /** The group's visible name. */
   legend: string;
-  /** `tone`, if given, colours the label as that category (toneOf in _annotations.tsx). */
+  /** `tone`, if given, colours the label as that category (toneOf in _SelectableText.tsx). */
   options: { value: string; label: string; tone?: number }[];
   value: string;
   onChange: (value: string) => void;

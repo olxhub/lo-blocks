@@ -28,9 +28,9 @@
 //                            form, edits, and whether a stored answer still
 //                            applies
 //   grading.ts               comparing an answer with the answer key
-//   _TextSelectionInput.tsx  the React component, with _PassageView.tsx,
-//                            _annotations.tsx, _SelectableControl.tsx,
-//                            _SelectionControls.tsx and useDragSelection.ts
+//   _TextSelectionInput.tsx  the React component, with _SelectableText.tsx,
+//                            _SelectableControl.tsx, _SelectionControls.tsx
+//                            and useDragSelection.ts
 //
 // How data moves
 //
