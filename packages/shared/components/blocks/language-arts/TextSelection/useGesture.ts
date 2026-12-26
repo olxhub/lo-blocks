@@ -61,7 +61,7 @@ interface GestureOptions {
   setAnchor: (selectableIndex: SelectableIndex | null) => void;
   /**
    * Called at most once per gesture, on a release away from the pressed
-   * selectable span. The arguments are those of marks.setRange().
+   * selectable span. The arguments are those of selection.setRange().
    */
   commit: (from: SelectableIndex, to: SelectableIndex, category: string | null) => void;
 }

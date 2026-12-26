@@ -41,7 +41,7 @@
 
 import React, { Fragment, type ReactNode } from 'react';
 import type { AnswerRange } from './grading';
-import { categoryOf, selectedRanges, type Marks, type SelectedRange } from './marks';
+import { categoryOf, selectedRanges, type Marks, type SelectedRange } from './selection';
 import { SelectableControl } from './_ChoiceControl';
 import { linksIn, renderInline, takes, type Link, type TextSlice } from './_PassageView';
 import {

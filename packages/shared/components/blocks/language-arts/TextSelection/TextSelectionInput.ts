@@ -12,8 +12,8 @@
 //   passage.ts               source -> activity, the model everything reads
 //   validation.ts            authoring mistakes the grammar cannot see
 //   ids.ts                   the IDs by which a stored answer refers to text
-//   marks.ts                 the selected spans: stored form, in-memory form, edits
-//   storedSelection.ts       the stored answer, and whether it still applies
+//   selection.ts             the learner's answer: stored form, in-memory form,
+//                            edits, and whether a stored answer still applies
 //   grading.ts               comparing an answer with the key
 //   authoring.ts             attributes; where the activity comes from
 //   _TextSelectionInput.tsx  the component, with _PassageView, _annotations,
@@ -29,9 +29,9 @@
 //                     component. With target= there is none stored: it is
 //                     built from the target block's current text, anew at
 //                     each call.
-//   One edit          field `selection` -> storedSelection.readStored
-//                     -> marks.decode -> marks.setRange -> marks.encode
-//                     -> storedSelection.toStored -> field `selection`. The
+//   One edit          field `selection` -> selection.readStored
+//                     -> selection.decode -> selection.setRange -> selection.encode
+//                     -> selection.toStored -> field `selection`. The
 //                     write is in edit() in _TextSelectionInput.tsx, and
 //                     nowhere else.
 //   Grading           A grader receives this input's `value` selector, which
@@ -66,13 +66,13 @@
 //      with target=, the learner does. Two functions then decide what is
 //      read, and no other code does.
 //
-//      storedSelection.migrate() decides whether the stored spans are
+//      selection.migrate() decides whether the stored spans are
 //      considered at all. Two rules are kept there, because we expect to
 //      experiment: keepWhileIdsExist, in use, considers them always;
 //      exactTextOnly considers them only on the text they were made on, which
 //      the fingerprint in every answer records. One line picks the rule.
 //
-//      marks.normalize() then drops each span that this passage cannot hold:
+//      selection.normalize() then drops each span that this passage cannot hold:
 //      an ID refers to nothing, an end is inside a selectable span, or the
 //      category is not declared.
 
@@ -83,8 +83,7 @@ import * as state from '@/lib/state';
 import type { RuntimeProps } from '@/lib/types';
 import { stateKeyForGlobalRef } from '@/lib/types/id-grammar';
 import { activityOf, loadPassage, parsedOf, passageAttributes } from './authoring';
-import { decode, selectedRanges, spansSchema } from './marks';
-import { readStored } from './storedSelection';
+import { decode, readStored, selectedRanges, spansSchema } from './selection';
 import type { Activity, Passage, PickRule } from './model';
 
 // Everything this block stores. The first is the answer; the rest is

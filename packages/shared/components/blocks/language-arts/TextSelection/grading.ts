@@ -31,7 +31,7 @@
 
 import {
   countSelected, isSelected, selectedRanges, toMarks, type Marks, type SelectedRange,
-} from './marks';
+} from './selection';
 import {
   meet, NO_CATEGORY, selectableIndices, type Activity, type Condition, type KeySpan, type Passage,
   type SelectableIndex, type SelectableSpan, type TokenSpan,

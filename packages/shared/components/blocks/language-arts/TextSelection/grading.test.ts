@@ -1,7 +1,7 @@
 // packages/shared/components/blocks/language-arts/TextSelection/grading.test.ts
 import { describe, expect, it } from 'vitest';
 import { answerRanges, computeStats, correctMarks, scoreOf, SCORING, type Stats } from './grading';
-import { decode, isSelected, selectedRanges, setRange, type Marks } from './marks';
+import { decode, isSelected, selectedRanges, setRange, type Marks } from './selection';
 import { activityFrom, at, passageOf, PASSAGES, randomizer } from './testPassages';
 import { gradeCount } from './TextSelectionCountGrader';
 import TextSelectionGrader, { gradeSelections } from './TextSelectionGrader';

@@ -20,7 +20,7 @@ import { correctness } from '@/lib/grading/correctness';
 import type { RawGraderResult } from '@/lib/grading/model';
 import * as state from '@/lib/state';
 import type { RuntimeProps } from '@/lib/types';
-import { countSelected, decode, spansSchema } from './marks';
+import { countSelected, decode, spansSchema } from './selection';
 
 export const fields = state.fields(state.graderFields());
 

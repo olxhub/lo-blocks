@@ -21,7 +21,7 @@ import type { RawGraderResult } from '@/lib/grading/model';
 import * as state from '@/lib/state';
 import type { RuntimeProps } from '@/lib/types';
 import { computeStats, feedbackFor, scoreOf, SCORING, type Scoring } from './grading';
-import { decode, spansSchema } from './marks';
+import { decode, spansSchema } from './selection';
 import type { Activity } from './model';
 
 export const fields = state.fields(state.graderFields());

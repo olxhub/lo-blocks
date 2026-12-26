@@ -19,7 +19,7 @@
 //   ID               identifies a token ("#went.1", generated) or a key span
 //                    that the author named ("verb"). It is not a quotation
 //                    (ids.ts).
-//   Stored selection the learner's answer as stored (storedSelection.ts): a list
+//   Stored selection the learner's answer as stored (selection.ts): a list
 //                    of stored spans, which hold IDs, and a fingerprint of the
 //                    text that they were selected in.
 //   Tree             the syntax of a source. Activity: the checked model built from it.
@@ -83,7 +83,7 @@ export type TokenIndex = Branded<number, 'TokenIndex'>;
 
 /**
  * An index into Passage.selectables: what a click, a mark and an edit name. A
- * range of them is given as `from` and `to` (marks.setRange): both inclusive,
+ * range of them is given as `from` and `to` (selection.setRange): both inclusive,
  * in either order.
  *
  * The same number is usually also a valid TokenIndex, of some other token,
@@ -306,7 +306,7 @@ export function isCovered({ first, last }: TokenSpan, tokenSpans: TokenSpan[]): 
 //
 // Where a TokenIndex or a SelectableIndex comes from: the array it points
 // into. Every cast from a plain number is in this section, but for the two
-// places that read back an index this block wrote (marks.ts, useGesture.ts).
+// places that read back an index this block wrote (selection.ts, useGesture.ts).
 //
 // There is no arithmetic on indices: code that needs some does it on plain
 // numbers, and gets indices back from one of these functions.
@@ -371,7 +371,7 @@ export interface StoredSpan extends SpanEnds {
 
 /**
  * The value of the field `selection`. What comes back from storage is
- * `unknown` until storedSelection.readStored() has read it.
+ * `unknown` until selection.readStored() has read it.
  */
 export interface StoredSelection {
   spans: StoredSpan[];

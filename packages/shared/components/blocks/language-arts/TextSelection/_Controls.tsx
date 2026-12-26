@@ -11,7 +11,7 @@
 //                  the passage again, which matters most with a keyboard.
 
 import React, { useEffect, useId, useRef } from 'react';
-import type { SelectedRange } from './marks';
+import type { SelectedRange } from './selection';
 import type { SelectableIndex } from './model';
 
 interface RadiosProps {
@@ -56,7 +56,7 @@ interface SelectionListProps {
   t: (key: string, values?: Record<string, unknown>) => string;
   /**
    * Called to change a token span's category, or with `category` null to remove it.
-   * The arguments are those of marks.setRange().
+   * The arguments are those of selection.setRange().
    */
   onChange: (from: SelectableIndex, to: SelectableIndex, category: string | null) => void;
 }

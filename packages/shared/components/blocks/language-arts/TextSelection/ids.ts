@@ -51,7 +51,7 @@
 //
 // A generated ID means something only in the passage it was generated for. If
 // an earlier "went" is inserted above, "#went" is then that one, and a stored
-// answer follows it there (storedSelection.migrate() says what is done about
+// answer follows it there (selection.migrate() says what is done about
 // a passage that changes).
 //
 // TODO(later): IDs that the author assigns to single tokens. The rules agreed

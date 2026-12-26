@@ -44,13 +44,12 @@ import { DisplayError } from '@/lib/util/debug';
 import { activityOf, parsedOf } from './authoring';
 import { answerRanges } from './grading';
 import { idsOf } from './ids';
-import { countSelected, decode, encode, isSelected, setRange } from './marks';
+import { countSelected, decode, encode, isSelected, setRange, toStored } from './selection';
 import {
   contentOf, markedOf, selectableSlicesOf, toneOf, type SelectionRenderState,
 } from './_annotations';
 import { Radios, SelectionList } from './_Controls';
 import { PassageView } from './_PassageView';
-import { toStored } from './storedSelection';
 import { NO_CATEGORY, type SelectableIndex, type TextBlock } from './model';
 import { useGesture } from './useGesture';
 
@@ -78,7 +77,7 @@ export default function TextSelectionInput(props: RuntimeProps) {
   // What is read and what is written differ. The block's `selection` selector
   // gives the list of spans that are selected in this passage, already
   // normalized: stored spans that this passage cannot hold are left out. What
-  // is stored is an object around such a list (storedSelection.ts).
+  // is stored is an object around such a list (selection.ts).
   const [spans, setSelection] = useFieldState(props, fields.selection);
   const [storedCategory, setActiveCategory] = useFieldState(props, fields.activeCategory, null);
   const readOnly = useInputReadOnly(props) || props.readonly;
@@ -94,7 +93,7 @@ export default function TextSelectionInput(props: RuntimeProps) {
   const canEdit = !readOnly && !showAnswer;
 
   // --- Handlers ---
-  // The one way the answer changes. Takes the arguments of marks.setRange():
+  // The one way the answer changes. Takes the arguments of selection.setRange():
   // the selectable spans `from` through `to` become `category`, or are cleared
   // if it is null.
   //
