@@ -1,94 +1,99 @@
 // packages/shared/components/blocks/language-arts/TextSelection/selection.ts
 //
-// One learner's answer to one TextSelectionInput: its two representations,
-// the conversions between them, and the one function that changes an answer.
-// (Terms: model.ts.)
+// What one learner has selected in one TextSelectionInput: its two
+// representations, the conversions between them, and the one function that
+// changes it. (Terms: model.ts.)
 //
-//   Spans   The stored representation: a list with one entry for each
-//           selected token span. Each entry holds the IDs of where the token
-//           span begins and ends (ids.ts), and the token span's category.
-//   Marks   The representation in memory: a set of (selectable span index,
-//           category) pairs. The React components and the graders use Marks.
+//   StoredSpan[]      The stored representation: one StoredSpan for each
+//                     selected TokenSpan. A StoredSpan holds the SpanIds of
+//                     where its TokenSpan begins and ends (ids.ts), and the
+//                     TokenSpan's Category.
+//   LearnerSelection  The representation in memory: a set of
+//                     (SelectableSpanIndex, Category) pairs. The React
+//                     components and the graders use a LearnerSelection.
 //
-// For the display text "Learners forget new words quickly." with pick="piece",
+// For the DisplayText "Learners forget new words quickly." with pick="piece",
 // when the learner has selected "Learners", "words" and "quickly":
 //
-//   spans   [{ first: '#Learners', last: '#Learners' },
-//            { first: '#words', last: '#quickly' }]
-//   marks   selectable spans 0, 3 and 4
+//   StoredSpan[]      [{ first: '#Learners', last: '#Learners' },
+//                      { first: '#words', last: '#quickly' }]
+//   LearnerSelection  SelectableSpans 0, 3 and 4
 //
-// With categories="noun,verb" and "forget" marked as a verb:
+// With categories="noun,verb" and "forget" selected as a verb:
 //
-//   spans   [{ first: '#forget', last: '#forget', category: 'verb' }]
-//   marks   (selectable span 1, verb)
+//   StoredSpan[]      [{ first: '#forget', last: '#forget', category: 'verb' }]
+//   LearnerSelection  (SelectableSpan 1, verb)
 //
-// Why two forms. A list of spans can be read in a log, where indices could
-// not; but "is this selectable span selected?" and "toggle this selectable
-// span" are awkward questions to ask of it. Marks make those trivial. Only
-// spans are ever stored. Marks are derived at each render.
+// Why two representations. A list of StoredSpans can be read in a log, where
+// indices could not; but "is this SelectableSpan selected?" and "toggle this
+// SelectableSpan" are awkward questions to ask of a list. A LearnerSelection
+// makes those questions trivial. Only StoredSpans are ever stored. The
+// LearnerSelection is derived from them at each render.
 //
-// Most of this file deals with the list of spans alone. The last section,
-// "The stored answer", has the object that is stored around the list, and
-// decides whether a stored answer still applies to the passage at all.
+// Most of this file deals with the list of StoredSpans alone. The last
+// section, "The StoredSelection", has the object that is stored around the
+// list, and decides whether a StoredSelection still applies to the Passage
+// at all.
 //
-// Stored spans are not trusted. The author may have changed the answer key,
+// StoredSpans are not trusted. The author may have changed the answer key,
 // pick= or categories=, or the value may be malformed. So:
 //
-//   decode     any value -> marks the passage supports
-//   encode     marks -> the one canonical list of spans for them
+//   decode     any value -> the LearnerSelection that the Passage supports
+//   encode     LearnerSelection -> the one canonical list of StoredSpans
 //   normalize  decode, then encode
 //
-// A stored span is kept whole or dropped whole. One whose IDs are not in the
-// passage is dropped, never matched to something similar. Nothing here throws.
-// normalize() is idempotent, and decode(encode(marks)) gives back the same
-// marks.
+// A StoredSpan is kept whole or dropped whole. One whose SpanIds are not in the
+// Passage is dropped, never matched to something similar. Nothing here throws.
+// normalize() is idempotent, and decode(encode(selection)) gives back the
+// same LearnerSelection.
 
 import { z } from 'zod';
 import { epochOf } from '@/lib/crdt/docText';
 import { idsOf, resolveIds } from './ids';
 import {
-  findSelectableSpan, NO_CATEGORY, selectableSpanIndices, selectableSpansBetween, type Passage,
-  type SelectableSpanIndex, type StoredSelection, type StoredSpan, type DisplayTextRange, type TokenIndex,
-  type TokenSpan,
+  findSelectableSpan, NO_CATEGORY, selectableSpanIndices, selectableSpansBetween, type Category,
+  type DisplayTextRange, type Passage, type SelectableSpanIndex, type StoredSelection,
+  type StoredSpan, type TokenIndex, type TokenSpan,
 } from './model';
 
 /**
- * The answer in memory. Opaque: other modules read it with the functions in
- * this file and change it with setRange().
+ * What the learner has selected, in memory: a set of (SelectableSpanIndex,
+ * Category) pairs. Opaque: other modules read a LearnerSelection with the
+ * functions in this file and change it with setRange().
  */
 export type LearnerSelection = ReadonlySet<string>;
 
-/** A token span that is selected, and in which category. */
-type CategorizedSpan = { tokenSpan: TokenSpan; category: string };
+/** A TokenSpan that is selected, and in which Category. */
+type CategorizedSpan = { tokenSpan: TokenSpan; category: Category };
 
-// One mark, as a string so that marks can be a Set: "3:verb", or "3:" with no
-// category. A category's name cannot contain a colon (authoring.ts checks).
-const memberOf = (selectableSpanIndex: SelectableSpanIndex, category: string) =>
+// One member of a LearnerSelection, as a string so that a LearnerSelection can
+// be a Set: "3:verb", or "3:" with no Category. A Category's name cannot contain a colon (authoring.ts checks).
+const memberOf = (selectableSpanIndex: SelectableSpanIndex, category: Category) =>
   `${selectableSpanIndex}:${category}`;
 // The cast is safe: memberOf() wrote the number from a SelectableSpanIndex.
 const selectableSpanIndexOf = (member: string) =>
   Number(member.slice(0, member.indexOf(':'))) as SelectableSpanIndex;
 
-/** The categories a mark may have. With none declared, only NO_CATEGORY. */
+/** The Categories that the Passage allows. With none declared, only NO_CATEGORY. */
 const categoriesOf = ({ categories }: Passage) => (categories.length ? categories : [NO_CATEGORY]);
 
 /** Any list of spans, as the canonical list this block would write for it. */
 export const normalize = (passage: Passage, spans: unknown): StoredSpan[] =>
   encode(passage, decode(passage, spans));
 
-/** Any list of spans, as marks. What the passage does not support is left out. */
+/** Any list of spans, as a LearnerSelection. What the Passage does not support is left out. */
 export const decode = (passage: Passage, spans: unknown): LearnerSelection =>
   toLearnerSelection(passage, resolveSpans(passage, checkCategories(passage, untrustedSpansSchema.parse(spans))));
 
-/** Marks, as the list of spans to store. */
+/** A LearnerSelection, as the list of StoredSpans to store. */
 export const encode = (passage: Passage, selection: LearnerSelection): StoredSpan[] =>
   writeSpans(passage, toCategorizedSpans(passage, selection));
 
 // --- The six stages of normalize, in order ---
 
 /**
- * A stored span, with plain strings where StoredSpan (model.ts) has IDs: what
- * is in storage may not be the ID of anything in this passage.
+ * A StoredSpan, with plain strings where StoredSpan (model.ts) has SpanIds: what
+ * is in storage may not be the SpanId of anything in this passage.
  */
 const untrustedSpanSchema = z.object({
   first: z.string(),
@@ -101,7 +106,7 @@ export type UntrustedSpan = z.infer<typeof untrustedSpanSchema>;
 export const spansSchema = z.array(untrustedSpanSchema);
 
 /**
- * 1. Shape. Accepts any value. An entry that is not a stored span is dropped,
+ * 1. Shape. Accepts any value. An entry that is not a StoredSpan is dropped,
  * and a value that is not a list is read as an empty one.
  */
 export const untrustedSpansSchema = z.array(untrustedSpanSchema.nullable().catch(null))
@@ -109,12 +114,12 @@ export const untrustedSpansSchema = z.array(untrustedSpanSchema.nullable().catch
   .catch([]);
 
 /**
- * 2. Categories. Drops a span whose category the passage does not declare. If
- * the passage declares none, every span is kept and its category ignored.
+ * 2. Categories. Drops a span whose Category the passage does not declare. If
+ * the passage declares none, every span is kept and its Category ignored.
  */
 function checkCategories(
   { categories }: Passage, spans: UntrustedSpan[],
-): (UntrustedSpan & { category: string })[] {
+): (UntrustedSpan & { category: Category })[] {
   if (!categories.length) return spans.map(span => ({ ...span, category: NO_CATEGORY }));
   return spans.flatMap(span => {
     const { category } = span;
@@ -122,9 +127,9 @@ function checkCategories(
   });
 }
 
-/** 3. IDs. Finds the token span that each refers to, and drops those that refer to none. */
+/** 3. SpanIds. Finds the TokenSpan that each refers to, and drops those that refer to none. */
 function resolveSpans(
-  passage: Passage, spans: (UntrustedSpan & { category: string })[],
+  passage: Passage, spans: (UntrustedSpan & { category: Category })[],
 ): CategorizedSpan[] {
   return spans.flatMap(span => {
     const tokenSpan = resolveIds(passage, span);
@@ -133,12 +138,12 @@ function resolveSpans(
 }
 
 /**
- * 4. Selectable spans. Marks every selectable span in each token span. A
- * token span that starts or ends in the middle of a selectable span is dropped
- * whole: half a selectable span cannot be selected. Duplicates and overlapping
- * token spans collapse, since marks are a set.
+ * 4. SelectableSpans. Selects every SelectableSpan in each TokenSpan. A
+ * TokenSpan that starts or ends in the middle of a SelectableSpan is dropped
+ * whole: half a SelectableSpan cannot be selected. Duplicates and overlapping
+ * TokenSpans collapse, since a LearnerSelection is a set.
  *
- * Exported for grading.correctSelection(), which builds marks from the key.
+ * Exported for grading.correctSelection(), which builds a LearnerSelection from the answer key.
  */
 export function toLearnerSelection(passage: Passage, spans: CategorizedSpan[]): LearnerSelection {
   return new Set(spans.flatMap(({ tokenSpan, category }) => {
@@ -150,7 +155,7 @@ export function toLearnerSelection(passage: Passage, spans: CategorizedSpan[]): 
 }
 
 /**
- * The selectable span that starts with the first token of the token span, and
+ * The SelectableSpan that starts with the first Token of the TokenSpan, and
  * the one that ends with its last. Null if either is missing.
  */
 function selectableEndsOf(
@@ -162,10 +167,10 @@ function selectableEndsOf(
 }
 
 /**
- * 5. Grouping. Marks back to token spans, per category. With pick="piece",
- * selected tokens next to each other on a line are one token span ("words
- * quickly"). With any other pick=, each selected selectable span is its own
- * token span.
+ * 5. Grouping. A LearnerSelection back to TokenSpans, per Category. With pick="piece",
+ * selected Tokens next to each other on a line are one TokenSpan ("words
+ * quickly"). With any other pick=, each selected SelectableSpan is its own
+ * TokenSpan.
  */
 function toCategorizedSpans(passage: Passage, selection: LearnerSelection): CategorizedSpan[] {
   return [NO_CATEGORY, ...passage.categories].flatMap(category => {
@@ -184,17 +189,17 @@ function toCategorizedSpans(passage: Passage, selection: LearnerSelection): Cate
   });
 }
 
-/** Whether the token `next` continues the token span: the next token, on the same line. */
+/** Whether the Token `next` continues the TokenSpan: the next Token, on the same line. */
 function extendsSpan(
   { pick, tokens, displayText }: Passage, { last }: TokenSpan, next: TokenIndex,
 ): boolean {
-  // pick="piece" is the author's word for one token per click.
+  // pick="piece" is the author's word for one Token per click.
   return pick === 'piece' && next === last + 1
-    // Also false across text blocks, which "\n\n" separates in the display text.
+    // Also false across TextBlocks, which "\n\n" separates in the DisplayText.
     && !displayText.slice(tokens[last].end, tokens[next].start).includes('\n');
 }
 
-/** 6. Writing. One stored span per token span, in passage order, each with its IDs. */
+/** 6. Writing. One StoredSpan per TokenSpan, in passage order, each with its SpanIds. */
 function writeSpans(passage: Passage, spans: CategorizedSpan[]): StoredSpan[] {
   return inOrder(passage, spans).map(({ tokenSpan, category }) => ({
     ...idsOf(passage, tokenSpan),
@@ -202,16 +207,16 @@ function writeSpans(passage: Passage, spans: CategorizedSpan[]): StoredSpan[] {
   }));
 }
 
-/** By position in the passage; at the same position, by declared order of category. */
+/** By position in the passage; at the same position, by declared order of Category. */
 function inOrder(passage: Passage, spans: CategorizedSpan[]): CategorizedSpan[] {
   const rank = ({ category }: CategorizedSpan) => passage.categories.indexOf(category);
   return [...spans].sort((a, b) => a.tokenSpan.first - b.tokenSpan.first || rank(a) - rank(b));
 }
 
-// --- Reading marks ---
+// --- Reading a LearnerSelection ---
 
 /**
- * The category a selectable span is selected in, or null if it is not
+ * The Category a SelectableSpan is selected in, or null if it is not
  * selected. If it is in several, the first in declared order.
  */
 export function categoryOf(
@@ -220,23 +225,23 @@ export function categoryOf(
   return categoriesOf(passage).find(category => selection.has(memberOf(selectableSpanIndex, category))) ?? null;
 }
 
-/** Whether a selectable span is selected: in `category` if one is given, otherwise in any. */
+/** Whether a SelectableSpan is selected: in `category` if one is given, otherwise in any. */
 export function isSelected(
-  selection: LearnerSelection, selectableSpanIndex: SelectableSpanIndex, category?: string,
+  selection: LearnerSelection, selectableSpanIndex: SelectableSpanIndex, category?: Category,
 ): boolean {
   return category === undefined
     ? [...selection].some(mark => selectableSpanIndexOf(mark) === selectableSpanIndex)
     : selection.has(memberOf(selectableSpanIndex, category));
 }
 
-/** How many selectable spans are selected. One in two categories counts once. */
+/** How many SelectableSpans are selected. One in two Categories counts once. */
 export function countSelected(selection: LearnerSelection): number {
   return new Set([...selection].map(selectableSpanIndexOf)).size;
 }
 
 /**
- * One selected token span, in the form the renderer draws: its range of the
- * display text, the text itself, and its first and last selectable spans
+ * One selected TokenSpan, in the form the renderer draws: its range of the
+ * DisplayText, the text itself, and its first and last SelectableSpans
  * (`from`, `to`).
  * `category` is NO_CATEGORY when the passage declares none.
  */
@@ -244,14 +249,17 @@ export interface SelectedRange extends DisplayTextRange {
   from: SelectableSpanIndex;
   to: SelectableSpanIndex;
   text: string;
-  category: string;
+  category: Category;
 }
 
-/** The selected token spans. One for each stored span that encode() would write, in the same order. */
+/**
+ * The selected TokenSpans. One for each StoredSpan that encode() would write,
+ * in the same order.
+ */
 export function selectedRanges(passage: Passage, selection: LearnerSelection): SelectedRange[] {
   const { selectableSpans, displayText } = passage;
   return inOrder(passage, toCategorizedSpans(passage, selection)).map(({ tokenSpan, category }) => {
-    // Never null: toCategorizedSpans() makes its token spans of selectable spans.
+    // Never null: toCategorizedSpans() makes its TokenSpans of SelectableSpans.
     const { from, to } = selectableEndsOf(passage, tokenSpan)!;
     const { start } = selectableSpans[from];
     const { end } = selectableSpans[to];
@@ -263,19 +271,19 @@ export function selectedRanges(passage: Passage, selection: LearnerSelection): S
 
 /**
  * The one editing operation: a click, a drag and a keyboard toggle all end
- * here. Afterwards, every selectable span from `from` through `to` (inclusive,
+ * here. Afterwards, every SelectableSpan from `from` through `to` (inclusive,
  * in either order) is selected in `category` and no other, or, if `category`
  * is null, is not selected. Pass NO_CATEGORY when the passage declares none.
  *
- *   setRange(passage, marks, 3, 4, NO_CATEGORY)   select "words" and "quickly"
- *   setRange(passage, marks, 3, 3, null)          clear "words"
+ *   setRange(passage, selection, 3, 4, NO_CATEGORY)   select "words" and "quickly"
+ *   setRange(passage, selection, 3, 3, null)          clear "words"
  *
  * Indices outside the passage are clamped to it.
  */
 export function setRange(
-  passage: Passage, selection: LearnerSelection, from: SelectableSpanIndex, to: SelectableSpanIndex, category: string | null,
+  passage: Passage, selection: LearnerSelection, from: SelectableSpanIndex, to: SelectableSpanIndex, category: Category | null,
 ): LearnerSelection {
-  // A category that the passage does not declare changes nothing.
+  // A Category that the passage does not declare changes nothing.
   if (category !== null && !categoriesOf(passage).includes(category)) return selection;
   // An index can come from the page (useDragSelection.ts), so it is checked.
   if (!Number.isInteger(from) || !Number.isInteger(to)) return selection;
@@ -286,7 +294,7 @@ export function setRange(
   ]);
 }
 
-// --- The stored answer ---
+// --- The StoredSelection ---
 //
 // The value of the field `selection`: the learner's answer as it is stored.
 //
@@ -312,7 +320,7 @@ const untrustedSelectionSchema = z.object({
 });
 
 /**
- * A short hash of the passage's display text.
+ * A short hash of the passage's DisplayText.
  *
  * This is the platform's FNV-1a, 32 bits in hex. It is synchronous and gives
  * the same result in every browser and session. Two different texts get the
@@ -321,17 +329,17 @@ const untrustedSelectionSchema = z.object({
  */
 export const fingerprintOf = ({ displayText }: Passage): string => epochOf(displayText);
 
-// --- Migration: what a stored answer means on a passage that has changed ---
+// --- Migration: what a StoredSelection means on a passage that has changed ---
 //
 // We do not yet know the right rule, and want to experiment. So there is more
 // than one rule here, and a constant that picks one. Keeping two alive is
 // deliberate: it keeps the code honest that the rule can be swapped, where a
 // single rule would soon be assumed everywhere.
 //
-// A rule gets the passage as it is now and the stored answer, and returns the
+// A rule gets the passage as it is now and the StoredSelection, and returns the
 // spans that still apply. readStored() normalizes what it returns, which drops
-// every span with an ID that the passage does not have. A rule must be pure:
-// reading never writes, so the stored answer is left as it was.
+// every span with a SpanId that the passage does not have. A rule must be pure:
+// reading never writes, so the StoredSelection is left as it was.
 
 type MigrationRule = (
   passage: Passage, stored: { spans: UntrustedSpan[]; fingerprint: string },
@@ -339,7 +347,7 @@ type MigrationRule = (
 
 export const MIGRATION_RULES = {
   /**
-   * Keep a span while both of its IDs still refer to something.
+   * Keep a span while both of its SpanIds still refer to something.
    *
    * For "Learners" selected in "Learners forget new words quickly."
    * (#Learners):
@@ -351,8 +359,8 @@ export const MIGRATION_RULES = {
    *                                  nothing reports it.
    *
    * A span also grows if words are added between its two ends. Spans stored
-   * by an assigned ID (ids.ts) have neither fault, which is one reason for an
-   * author to assign IDs.
+   * by an assigned SpanId (ids.ts) have neither fault, which is one reason for an
+   * author to assign SpanIds.
    */
   keepWhileIdsExist: (_passage, { spans }) => spans,
 
@@ -369,7 +377,7 @@ export const MIGRATION_RULES = {
 /**
  * The rule in use, for authored passages and for a learner's own text alike.
  * To experiment, change this line, or add a rule above: for example one that
- * keeps spans with assigned IDs always, and those with generated IDs only
+ * keeps spans with assigned SpanIds always, and those with generated SpanIds only
  * while the fingerprint matches.
  */
 export const migrate: MigrationRule = MIGRATION_RULES.keepWhileIdsExist;

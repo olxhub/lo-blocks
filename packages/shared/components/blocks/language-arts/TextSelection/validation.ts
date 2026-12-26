@@ -1,9 +1,9 @@
 // packages/shared/components/blocks/language-arts/TextSelection/validation.ts
 //
-// Finds the mistakes in an authored source that the grammar
+// Finds the mistakes in an AuthoredSource that the grammar
 // (textSelection.pegjs) cannot detect. The grammar rejects malformed syntax,
 // such as a bracket that never closes. The checks in this file need the
-// tokens and selectable spans that passage.ts computes. (Terms: model.ts.)
+// Tokens and SelectableSpans that passage.ts computes. (Terms: model.ts.)
 // Two examples:
 //
 //   The mo[on rose].
@@ -14,17 +14,17 @@
 //     with text that counts against the learner. No answer could be right.
 //
 // validate() returns a list of Diagnostic objects, each with the range of
-// the authored source that it concerns. If any Diagnostic is an error,
-// passage.buildActivity() returns no Activity object and the content load
-// fails, so no learner sees a display text whose answer key is wrong.
-// validate() changes nothing in the Passage object that it checks.
+// the AuthoredSource that it concerns. If any Diagnostic is an error,
+// passage.buildActivity() returns no Activity and the content load
+// fails, so no learner sees a DisplayText whose answer key is wrong.
+// validate() changes nothing in the Passage that it checks.
 //
 // Each Diagnostic's message is written for authors, and says how to correct
 // the mistake.
 
 import {
-  intersect, isCovered, meet, nodesIn, NOWHERE, type Diagnostic, type InlineNode, type KeyNode,
-  type Passage, type AuthoredSourceRange, type SyntaxTree,
+  intersect, isCovered, meet, nodesIn, NOWHERE, type AuthoredSourceRange, type Diagnostic,
+  type InlineNode, type KeyNode, type Passage, type SyntaxTree,
 } from './model';
 
 // Makers of diagnostics: error(code, message, source), warning(...).
@@ -37,7 +37,7 @@ const warning = problem('warning');
  * Every problem with the passage.
  *
  * `keyNodes` are the tree nodes the key was built from. The passage's key no
- * longer knows where in the source each key span was written; the nodes do, and a
+ * longer knows where in the source each KeySpan was written; the nodes do, and a
  * diagnostic has to point there.
  *
  * `tree` is null when the passage is another block's text (target=), which
@@ -56,7 +56,7 @@ export function validate(passage: Passage, keyNodes: KeyNode[], tree: SyntaxTree
 /**
  * Whether the bracketed node contains a word. Passage.key holds exactly the
  * nodes that do, in the same order, which is how checkSelectableSpans() pairs a
- * key span with its node.
+ * KeySpan with its node.
  */
 const hasWords = ({ tokens }: Passage, { display }: KeyNode) =>
   tokens.some(token => intersect(token, display));
@@ -82,7 +82,7 @@ function checkTokens({ displayText, textBlocks, tokens }: Passage, keyNodes: Key
   ];
 }
 
-/** Each key span by itself: its ID, its category, and whether it has words. */
+/** Each KeySpan by itself: its SpanId, its Category, and whether it has words. */
 function checkKey(passage: Passage, keyNodes: KeyNode[]): Diagnostic[] {
   const { categories } = passage;
   return keyNodes.flatMap((node, i) => {
@@ -99,7 +99,7 @@ function checkKey(passage: Passage, keyNodes: KeyNode[]): Diagnostic[] {
       ));
     }
     if (!hasWords(passage, node)) {
-      // A required key span without words could never be found. The others are inert.
+      // A required KeySpan without words could never be found. The others are inert.
       const report = role === 'required' ? error : warning;
       found.push(report(
         'empty-span',
@@ -113,9 +113,9 @@ function checkKey(passage: Passage, keyNodes: KeyNode[]): Diagnostic[] {
 }
 
 /**
- * Required selectable spans that no answer could get right: see the
+ * Required SelectableSpans that no answer could get right: see the
  * pick="block" example at the top. Each problem is reported once per
- * selectable span, however many key spans are in it.
+ * SelectableSpan, however many KeySpans are in it.
  */
 function checkSelectableSpans(passage: Passage, keyNodes: KeyNode[]): Diagnostic[] {
   const { selectableSpans, key } = passage;
@@ -178,7 +178,7 @@ function checkPick({ textBlocks, pick, tokens, key }: Passage, authored: SyntaxT
   return found;
 }
 
-/** Feedback rules that can never apply, and notes for IDs that do not exist. */
+/** Feedback rules that can never apply, and notes for SpanIds that do not exist. */
 function checkFeedback({ rules, feedback }: SyntaxTree, keyNodes: KeyNode[]): Diagnostic[] {
   const fallback = rules.findIndex(rule => !rule.conditions.length);
   const known = new Set(keyNodes.map(node => node.id));

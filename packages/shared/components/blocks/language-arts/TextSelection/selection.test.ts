@@ -10,7 +10,7 @@ import type { Passage } from './model';
 const NONE: LearnerSelection = new Set();
 const categoriesOf = (p: Passage) => (p.categories.length ? p.categories : ['']);
 
-/** Any set of marks, several categories to a selectable span included, which only decoding can produce. */
+/** Any LearnerSelection, several Categories to a SelectableSpan included, which only decoding can produce. */
 function randomSelection(p: Passage, random: (n: number) => number): LearnerSelection {
   return new Set(p.selectableSpans.flatMap((_, selectable) => categoriesOf(p).flatMap(category =>
     (random(2) ? [...setRange(p, NONE, selectable, selectable, category)] : []))));
@@ -22,7 +22,7 @@ const JUNK = [
   [{ first: null, last: '#went' }], [{ first: ['went'], last: ['went'] }], [at('#')], [at('')], [at('#__proto__')],
   [at('#constructor', '#toString')], [{ ...at('#went'), category: {} }],
   [{ first: { first: [] }, last: {} }, [[at('#went')]], 4, { ...at('#went'), category: 'claim', extra: [1] }],
-  // The format before this one, and one with a separate form for a named key span.
+  // The format before this one, and one with a separate form for a named KeySpan.
   [{ span: 'went' }], [{ span: '#went' }], [{ id: 'went' }],
 ];
 
@@ -136,7 +136,7 @@ describe('normalize, one issue each', () => {
     // "a c" begins inside "x a"; "x b" ends inside "b c".
     expect(normalize(cut, [{ first: '#a', last: '#c', category: 'claim' }, { first: '#x', last: '#b', category: 'claim' }])).toEqual([]);
     expect(normalize(cut, [{ first: '#x', last: '#c', category: 'claim' }])).toHaveLength(2);
-    // Inert text between bracketed selectable spans is not part of any.
+    // Inert text between bracketed SelectableSpans is not part of any.
     expect(normalize(passageOf('[a] b [c]', 'bracketed'), [at('#a', '#c')])).toEqual([at('#a'), at('#c')]);
   });
 
@@ -226,7 +226,7 @@ describe('setRange', () => {
   });
 });
 
-// --- The stored answer ---
+// --- The StoredSelection ---
 
 const TEXT = 'Learners forget new words quickly.';
 const passage = passageOf(TEXT);

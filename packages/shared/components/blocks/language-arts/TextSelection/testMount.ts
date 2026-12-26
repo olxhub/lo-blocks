@@ -16,7 +16,7 @@ export const SOURCE_NAME = 'text-selection';
 export const inputOlx = (id: string, body: string, attributes = '') =>
   `<TextSelectionInput id="${id}" ${attributes}><![CDATA[Pick some.\n---\n${body}]]></TextSelectionInput>`;
 
-/** A stored answer made on this text: what the field `selection` then holds. */
+/** A StoredSelection made on this text: what the field `selection` then holds. */
 export const answerOn = (displayText: string, spans: unknown) =>
   ({ spans, fingerprint: fingerprintOf({ displayText } as Passage) });
 
@@ -71,7 +71,7 @@ export async function mount(olx: string, inputId: string) {
 }
 
 // jsdom has no layout, nor what a PointerEvent adds to a MouseEvent. The
-// helpers find selectable spans by [data-selectable], as useDragSelection.ts does.
+// helpers find SelectableSpans by [data-selectable], as useDragSelection.ts does.
 let under: Element = document.body;
 export function installPointer() {
   window.PointerEvent = class extends MouseEvent {

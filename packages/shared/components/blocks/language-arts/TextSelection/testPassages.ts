@@ -5,8 +5,8 @@
 import { expect } from 'vitest';
 import { buildActivity, parse } from './passage';
 import type {
-  Activity, Passage, PassageOptions, PickRule, SelectableSpanIndex, AuthoredSourceRange, SpanId, DisplayTextRange,
-  TokenIndex,
+  Activity, AuthoredSourceRange, DisplayTextRange, Passage, PassageOptions, PickRule,
+  SelectableSpanIndex, SpanId, TokenIndex,
 } from './model';
 
 export function build(body: string, pick: PickRule = 'piece', categories: string[] = []) {
@@ -29,7 +29,7 @@ export const tokenTexts = ({ displayText, tokens }: Passage) =>
 export const selectableTexts = ({ displayText, selectableSpans }: Passage) =>
   selectableSpans.map(({ start, end }) => displayText.slice(start, end));
 
-/** A stored span from one ID through another, by default the same one. */
+/** A StoredSpan from one SpanId through another, by default the same one. */
 export const at = (first: string, last = first) => ({ first, last });
 
 const LEARNER_TEXT = 'I tried § it.\nThen I tried 3.5 more [times].\r\n\r\n \nIt worked, it did.';
@@ -38,8 +38,8 @@ const plain = (text: string, options: PassageOptions) =>
   buildActivity(text, options).activity!.passage;
 
 /**
- * Repeated words, words that end like an occurrence ("3.5"), IDs, line breaks,
- * text blocks, categories: everything that IDs and marks depend on.
+ * Repeated words, words that end like an occurrence ("3.5"), SpanIds, line breaks,
+ * TextBlocks, categories: everything that SpanIds and a LearnerSelection depend on.
  */
 export const PASSAGES: [string, Passage][] = [
   ['repeats', passageOf(
@@ -86,11 +86,11 @@ export function randomizer(seed: number): (n: number) => number {
 // line below starts to compile.
 
 export function refusedByTheTypes(token: TokenIndex, inSource: AuthoredSourceRange) {
-  // @ts-expect-error an index into tokens is not an index into selectableSpans
+  // @ts-expect-error an index into Tokens is not an index into selectableSpans
   const selectable: SelectableSpanIndex = token;
-  // @ts-expect-error a range of the source is not a range of the display text
+  // @ts-expect-error a range of the source is not a range of the DisplayText
   const inDisplay: DisplayTextRange = inSource;
-  // @ts-expect-error text is not an ID, even if it is spelled like one
+  // @ts-expect-error text is not a SpanId, even if it is spelled like one
   const id: SpanId = '#went.1';
   return [selectable, inDisplay, id];
 }

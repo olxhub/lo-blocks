@@ -1,26 +1,26 @@
 // packages/shared/components/blocks/language-arts/TextSelection/authoring.ts
 //
-// Code shared by the two blocks whose tag holds an authored source:
+// Code shared by the two blocks whose tag holds an AuthoredSource:
 // TextSelectionInput and SimpleTextSelection. (Terms: model.ts.)
 //
 // The file has two parts. The first is the five OLX attributes that both
-// tags accept: pick, categories, src, target and readonly.
+// tags accept: pick, Categories, src, target and readonly.
 //
-// The second is the functions that obtain an Activity object for a block.
+// The second is the functions that obtain an Activity for a block.
 // The text to select in reaches a block in one of three ways:
 //
-//   inline   The authored source is the content of the tag.
-//   src=     The authored source is a file.
-//   target=  There is no authored source. The display text is the current
+//   inline   The AuthoredSource is the content of the tag.
+//   src=     The AuthoredSource is a file.
+//   target=  There is no AuthoredSource. The DisplayText is the current
 //            text of another block, such as an essay the learner is still
 //            writing, and is not known until run time.
 //
-// For inline and src=, loadPassage() builds the Activity object once, when
+// For inline and src=, loadPassage() builds the Activity once, when
 // course content loads. The lo-blocks platform stores that object as the
 // block's kids, so an authoring error stops the content load and the browser
-// never parses an authored source. For target=, the block's kids hold null,
-// and activityOf() builds the Activity object in the browser from the target
-// block's current text. activityOf() returns the Activity object in all
+// never parses an AuthoredSource. For target=, the block's kids hold null,
+// and activityOf() builds the Activity in the browser from the target
+// block's current text. activityOf() returns the Activity in all
 // three cases.
 
 import { z } from 'zod';
@@ -37,11 +37,11 @@ const namesIn = (list?: string) => list?.split(',').map(name => name.trim()) ?? 
 /** The OLX attributes that <TextSelectionInput> and <SimpleTextSelection> both accept. */
 export const passageAttributes = {
   ...src,
-  // TODO(later): a `piece` attribute for other kinds of token than a word
+  // TODO(later): a `piece` attribute for other kinds of Token than a word
   // (letters, syllables, punctuation): a rule in passage.tokenize() and a
-  // form of token ID in ids.ts for each.
+  // form of Token SpanId in ids.ts for each.
   //
-  // 'piece' and 'block' are the authors' words for a token and a text block
+  // 'piece' and 'block' are the authors' words for a Token and a TextBlock
   // (PickRule in model.ts).
   pick: z.enum(['piece', 'between-cuts', 'block', 'bracketed']).default('piece')
     .describe('What one click selects: a piece, a stretch between cuts (§ or a line break), ' +
@@ -80,7 +80,7 @@ const EXCERPT_LENGTH = 90;
 /**
  * A diagnostic as an author reads it:
  *
- *   Line 4: The ID "claim" is already used in this passage.
+ *   Line 4: The SpanId "claim" is already used in this passage.
  *       …evidence for the [second claim|claim] is weaker…
  */
 function formatDiagnostic({ message, source: at }: Diagnostic, source: string): string {

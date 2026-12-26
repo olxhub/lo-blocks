@@ -1,6 +1,8 @@
 // packages/shared/components/blocks/language-arts/TextSelection/grading.test.ts
 import { describe, expect, it } from 'vitest';
-import { answerRanges, computeStats, correctSelection, scoreOf, SCORING, type Stats } from './grading';
+import {
+  answerRanges, computeStats, correctSelection, scoreOf, SCORING, type Stats,
+} from './grading';
 import { decode, isSelected, selectedRanges, setRange, type LearnerSelection } from './selection';
 import { activityFrom, at, passageOf, PASSAGES, randomizer } from './testPassages';
 import { gradeCount } from './TextSelectionCountGrader';
@@ -11,7 +13,7 @@ const NONE: LearnerSelection = new Set();
 /** In place of a translation: the key and its counts. */
 const t = (key: string, { found, required, errors }: Stats) => `${key} ${found}/${required}/${errors}`;
 const grade = (activity: Activity, spans: unknown) => gradeSelections(activity, spans, 'rightMinusWrong', 1, t);
-/** One stored span for each of the given token IDs. */
+/** One StoredSpan for each of the given Token SpanIds. */
 const words = (list: string) => list.split(' ').filter(Boolean).map(word => at(`#${word}`));
 
 describe('the correct answer', () => {
@@ -23,7 +25,7 @@ describe('the correct answer', () => {
   });
 
   it.each([
-    // Its neighbour's category is not required of "Dogs", so they are two.
+    // Its neighbour's Category is not required of "Dogs", so they are two.
     ['[Dogs] [bark|:noun]', [['Dogs', ''], ['bark', 'noun']]],
     ['[Dogs] [bark|:verb]', [['Dogs', ''], ['bark', 'verb']]],
     ['[Dogs|:noun] [bark|:noun]', [['Dogs bark', 'noun']]],

@@ -3,16 +3,16 @@ description: A passage in which learners select words, phrases, sentences or par
 ---*/
 // packages/shared/components/blocks/language-arts/TextSelection/textSelection.pegjs
 //
-// The peggy grammar of an authored source (model.ts defines the term). The
-// grammar turns the four sections of an authored source into a syntax tree,
-// and reports syntax errors with their positions in the authored source.
+// The peggy grammar of an AuthoredSource (model.ts defines the term). The
+// grammar turns the four sections of an AuthoredSource into a SyntaxTree,
+// and reports syntax errors with their positions in the AuthoredSource.
 // The grammar checks syntax only: validation.ts finds the mistakes that need
-// the tokens and selectable spans. SimpleTextSelection.md describes the
+// the Tokens and SelectableSpans. SimpleTextSelection.md describes the
 // format for authors.
 //
 // The four sections are separated by --- lines: a prompt; the text to select
 // in ("passage" in this grammar); scoring rules; properties by ID.
-// Passage supports the documented Markdown subset and nonnested key spans.
+// Passage supports the documented Markdown subset and nonnested KeySpans.
 // ]( always makes a link; ~~ always makes a decoy.
 // Recovery returns diagnostics; default parsing throws the first error.
 // Stateful reporting/opening rules must execute once, without backtracking:
@@ -22,7 +22,7 @@ description: A passage in which learners select words, phrases, sentences or par
 {
   const diagnostics = [];
   // Context that a PEG cannot express.
-  let textBlock = null;  // the open text block; decides which next lines continue it
+  let textBlock = null;  // the open TextBlock; decides which next lines continue it
   let closer = null;     // what closes the innermost open bracket
   // Peggy counts braces inside strings too, so keep them paired in actions.
   const CLOSER = { '[': ']', '{': '}', '~~': '~~' };
@@ -143,7 +143,7 @@ ExtraSection
 RawLines = (!Separator RawLine)*
 RawLine = [^\r\n]* NewLine / [^\r\n]+
 
-// ─── Passage: text blocks ───────────────────────────────────────────────────
+// ─── Passage: TextBlocks ───────────────────────────────────────────────────
 
 Passage "passage"
   = lines:(
@@ -180,8 +180,8 @@ QuoteMarker = ">" Blank*
 // A bare ">" separates paragraphs of a quote.
 EmptyLine = BlankLine / Indent QuoteMarker LineEnd
 
-// The next line belongs to the same text block if it looks like it, by the
-// kind of text block.
+// The next line belongs to the same TextBlock if it looks like it, by the
+// kind of TextBlock.
 LineBreak "line break" = br:BreakNode next:Inline? { return [br, next]; }
 BreakNode
   = Space* NewLine Continuation {
@@ -194,7 +194,7 @@ Continuation
   / indent:Indent &{ return textBlock.type === 'listItem' && indent.length > textBlock.indent; } !TextBlockStart
 TextBlockStart = LineEnd / Separator / Heading / QuoteMarker / ListItem
 
-// ─── Passage: text inside a text block ──────────────────────────────────────
+// ─── Passage: text inside a TextBlock ──────────────────────────────────────
 
 Inline
   = PlainText / Spaces / LineBreak / Escape / Cut / Image
@@ -214,7 +214,7 @@ Image "image: ![alt](url)"
       return { type: 'image', alt: alt.join(''), src, source: here() };
     }
 
-// One rule: whether "[" opens a key span or a link is known only at the other end.
+// One rule: whether "[" opens a KeySpan or a link is known only at the other end.
 RequiredOrLink "[required] or [link](url)"
   = open:OpenSquare content:Inline* suffix:Suffix? close:CloseSquare? {
       if (!close?.link) return keyNode('required', open, content, suffix, close);
@@ -351,7 +351,7 @@ Properties "properties by ID"
     }
 FeedbackById "id & id: feedback"
   = ids:IdReference|1.., "&"| ":" text:Feedback { return { ids, text, source: here() }; }
-// Any text: validation.ts reports a name that no key span in the passage has.
+// Any text: validation.ts reports a name that no KeySpan in the passage has.
 IdReference = [^&:\r\n]* { return text().trim(); }
 
 // ─── Lines and characters ───────────────────────────────────────────────────

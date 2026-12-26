@@ -95,8 +95,8 @@ const TextSelectionGrader = blocks.core({
   componentLoader: () => import('@/components/blocks/grading/_GraderShell').then(m => m.default),
   fields,
   inputSchema: spansSchema,
-  // The grader shows no answer of its own: the input marks the answer in the
-  // passage.
+  // The grader shows no answer of its own: the input highlights the correct
+  // answer in the DisplayText.
   answerDisplayMode: 'custom',
   attributes: z.object({
     scoring: z.enum(SCORING).optional()

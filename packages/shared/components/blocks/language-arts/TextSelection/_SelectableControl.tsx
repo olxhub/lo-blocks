@@ -1,15 +1,15 @@
 // packages/shared/components/blocks/language-arts/TextSelection/_SelectableControl.tsx
 //
-// The React component for one selectable span while the learner can change
+// The React component for one SelectableSpan while the learner can change
 // the answer. (Terms: model.ts.) The component is an HTML checkbox whose
-// <label> is the selectable span's text. A screen reader announces, for
+// <label> is the SelectableSpan's text. A screen reader announces, for
 // example, "forget, checkbox, not checked". The <input> is visually hidden,
 // and textselection.css styles the label's text to show whether the
-// selectable span is selected or has keyboard focus.
+// SelectableSpan is selected or has keyboard focus.
 //
 // A native checkbox gives keyboard operation and screen-reader announcements
 // without extra code. The component is wrapped in React.memo because one
-// display text can hold several hundred selectable spans.
+// DisplayText can hold several hundred SelectableSpans.
 //
 //   <label data-selectable="1">
 //     <input type="checkbox">      invisible
@@ -22,15 +22,15 @@ import type { SelectableSpanIndex } from './model';
 interface SelectableControlProps {
   selectableSpanIndex: SelectableSpanIndex;
   selected: boolean;
-  /** Which highlight colour: the index of its category (toneOf in _SelectableText.tsx). */
+  /** Which highlight colour: the index of its Category (toneOf in _SelectableText.tsx). */
   tone: number;
-  /** Set during a drag that would change this selectable span: what releasing would do. */
+  /** Set during a drag that would change this SelectableSpan: what releasing would do. */
   preview?: 'select' | 'clear';
-  /** DOM id of the label that names this selectable span's category, if it has one. */
+  /** DOM id of the label that names this SelectableSpan's Category, if it has one. */
   describedBy?: string;
   /** Called when the checkbox changes, however that was caused. */
   onToggle: (selectableSpanIndex: SelectableSpanIndex) => void;
-  /** The selectable span's text, already rendered. */
+  /** The SelectableSpan's text, already rendered. */
   children: ReactNode;
 }
 
@@ -54,16 +54,16 @@ function forwardClick(event: MouseEvent<HTMLLabelElement>) {
 // TODO(later): one tab stop for a group of words, with arrow keys inside it,
 // once that has been tested with screen readers.
 //
-// memo: avoids re-rendering every selectable span. A passage can have
+// memo: avoids re-rendering every SelectableSpan. A passage can have
 // hundreds, and a drag re-renders the block at every word it crosses. With
-// memo, only the selectable spans whose look changes re-render (a test checks
+// memo, only the SelectableSpans whose look changes re-render (a test checks
 // this with 700).
 // Replay: the component is a pure function of its props.
 export const SelectableControl = memo(function SelectableControl({
   selectableSpanIndex, selected, tone, preview, describedBy, onToggle, children,
 }: SelectableControlProps) {
   return (
-    // data-selectable is how useDragSelection.ts finds which selectable span is under the pointer.
+    // data-selectable is how useDragSelection.ts finds which SelectableSpan is under the pointer.
     <label
       className="lo-text-selection__selectable"
       data-selectable={selectableSpanIndex}

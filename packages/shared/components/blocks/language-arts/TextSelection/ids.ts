@@ -1,47 +1,48 @@
 // packages/shared/components/blocks/language-arts/TextSelection/ids.ts
 //
-// The IDs by which a stored answer refers to tokens and key spans.
-// (Terms: model.ts.) Only this file knows how an ID is made and what an ID
+// The SpanIds by which a StoredSelection refers to Tokens and KeySpans.
+// (Terms: model.ts.) Only this file knows how a SpanId is made and what a SpanId
 // refers to.
 //
-// A stored answer does not hold token indices, because an index changes when
-// an author inserts a word earlier in the authored source. A stored answer
-// holds IDs.
+// A StoredSelection does not hold Token indices, because an index changes when
+// an author inserts a word earlier in the AuthoredSource. A StoredSelection
+// holds SpanIds.
 //
-// The file has three functions. generateTokenIds() gives each token its ID
-// when passage.ts builds the tokens. idsOf() converts a token span into the
-// pair of IDs to store. resolveIds() converts a stored pair of IDs back into
-// a token span, or into null if the pair refers to no token span of the
-// display text.
+// The file has three functions. generateTokenIds() gives each Token its SpanId
+// when passage.ts builds the Tokens. idsOf() converts a TokenSpan into the
+// pair of SpanIds to store. resolveIds() converts a stored pair of SpanIds back into
+// a TokenSpan, or into null if the pair refers to no TokenSpan of the
+// DisplayText.
 //
-// Every token has a generated ID. An author may also assign an ID, as
-// everywhere in OLX; today an author can assign one only to a key span. The
-// two kinds of ID are told apart by a prefix:
+// Every Token has a generated SpanId. An author may also assign a SpanId, as
+// everywhere in OLX; today an author can assign one only to a KeySpan. The
+// two kinds of SpanId are told apart by a prefix:
 //
-//   Generated ID  "#forget.1". Begins with "#". Refers to one token.
-//                 generateTokenIds() makes it from the token's text, so that a
-//                 person can follow an event log. That is only how it is made:
-//                 an ID is not a quotation, and must never be used as the text.
-//   Assigned ID   "verb". No prefix. The author chose it. Today only a key span
-//                 can be given one, as in [went|verb], and it refers to that
-//                 key span, however many tokens it has.
+//   Generated  "#forget.1". Begins with "#". Refers to one Token.
+//              generateTokenIds() makes it from the Token's text, so that a
+//              person can follow an event log. That is only how it is made:
+//              a SpanId is not a quotation, and must never be used as the
+//              text.
+//   Assigned   "verb". No prefix. The author chose it. Today only a KeySpan
+//              can be given one, as in [went|verb], and it refers to that
+//              KeySpan, however many Tokens it has.
 //
 // Why the generated kind carries the prefix, and not the assigned kind. The
 // prefix says "nobody chose this; it came from the text as it was". So:
 //
-//   - The two kinds can never collide. An author is free to name a key span
-//     "claim" in a passage that contains the word "claim", and assigning an ID
-//     to one token can never make it a duplicate of another's generated ID.
-//   - A reader of stored data sees which IDs an author stands behind. An
-//     assigned ID keeps its meaning when the text is corrected or translated;
-//     a generated ID is only as stable as the text around it.
-//   - It leaves room for an author to keep a generated ID on purpose. After
-//     correcting "Teh" to "The", writing the token's ID out as "#Teh" would
+//   - The two kinds can never collide. An author is free to name a KeySpan
+//     "claim" in a passage that contains the word "claim", and assigning a SpanId
+//     to one Token can never make it a duplicate of another's generated SpanId.
+//   - A reader of stored data sees which SpanIds an author stands behind. An
+//     assigned SpanId keeps its meaning when the text is corrected or translated;
+//     a generated SpanId is only as stable as the text around it.
+//   - It leaves room for an author to keep a generated SpanId on purpose. After
+//     correcting "Teh" to "The", writing the Token's SpanId out as "#Teh" would
 //     keep the answers stored for it. (There is no syntax for this yet.)
 //
-// A stored span has two IDs, `first` and `last`. It runs from the first token
-// of what `first` refers to, through the last token of what `last` refers to.
-// In the passage "I went home, then went out." the six tokens get the IDs
+// A StoredSpan has two SpanIds, `first` and `last`. It runs from the first Token
+// of what `first` refers to, through the last Token of what `last` refers to.
+// In the passage "I went home, then went out." the six Tokens get the SpanIds
 //
 //   #I   #went   #home   #then   #went.1   #out
 //
@@ -52,30 +53,30 @@
 //   the first "went", if the
 //   source has [went|verb]     { first: 'verb', last: 'verb' }
 //
-// The two IDs mark where a span begins and ends. They are not its text, and
+// The two SpanIds mark where a span begins and ends. They are not its text, and
 // nothing in them shows what is between.
 //
-// Why a key span the author named is stored by that name: the name says what
-// the text is for. A translated passage can have a key span "verb" too, though
-// it shares no token with this one, and an analyst can count who selected the
+// Why a KeySpan the author named is stored by that name: the name says what
+// the text is for. A translated passage can have a KeySpan "verb" too, though
+// it shares no Token with this one, and an analyst can count who selected the
 // verb.
 //
-// A generated ID means something only in the passage it was generated for. If
-// an earlier "went" is inserted above, "#went" is then that one, and a stored
-// answer follows it there (selection.migrate() says what is done about
+// A generated SpanId means something only in the passage it was generated for. If
+// an earlier "went" is inserted above, "#went" is then that one, and a
+// StoredSelection follows it there (selection.migrate() says what is done about
 // a passage that changes).
 //
-// TODO(later): IDs that the author assigns to single tokens. The rules agreed
+// TODO(later): SpanIds that the author assigns to single Tokens. The rules agreed
 // for that, so that the generator below need not change:
-//   - A generated ID counts every token with the same text, whether or not an
-//     earlier one was assigned an ID. In "the dog ate the cat" the second
+//   - A generated SpanId counts every Token with the same text, whether or not an
+//     earlier one was assigned a SpanId. In "the dog ate the cat" the second
 //     "the" is "#the.1" even if the first is assigned "art". So assigning an
-//     ID never changes the ID of another token.
-//   - An author may write a "#" ID out, to keep one that was once generated.
-//     If it is the same as an ID still being generated for another token, that
+//     SpanId never changes the SpanId of another Token.
+//   - An author may write a "#" SpanId out, to keep one that was once generated.
+//     If it is the same as a SpanId still being generated for another Token, that
 //     is an authoring error.
-// TODO(later): tokens within a word. Text that a learner is still editing needs
-// stable IDs from the editor.
+// TODO(later): Tokens within a word. Text that a learner is still editing needs
+// stable SpanIds from the editor.
 
 import { findToken, type Passage, type SpanEnds, type SpanId, type TokenSpan } from './model';
 
@@ -83,16 +84,16 @@ import { findToken, type Passage, type SpanEnds, type SpanId, type TokenSpan } f
 const mint = (id: string) => id as SpanId;
 
 /**
- * Generates an ID for each token, given the texts of all tokens in passage
- * order. passage.ts calls this once and keeps each ID on its token (Token.id).
+ * Generates a SpanId for each Token, given the texts of all Tokens in passage
+ * order. passage.ts calls this once and keeps each SpanId on its Token (Token.id).
  *
- * The ID is "#" and the token's text. Later tokens with the same text also get
+ * The SpanId is "#" and the Token's text. Later Tokens with the same text also get
  * a count: "#went", "#went.1", "#went.2". Case matters: "Went" is another text.
  *
  * A text that itself ends in a dot and digits gets a count even the first
- * time, so "3.5" has the ID "#3.5.0". Otherwise two tokens could share an ID:
- * in "3 3 3.1", the second token and the third would both be "#3.1". As it is,
- * their IDs are "#3", "#3.1" and "#3.1.0".
+ * time, so "3.5" has the SpanId "#3.5.0". Otherwise two Tokens could share a SpanId:
+ * in "3 3 3.1", the second Token and the third would both be "#3.1". As it is,
+ * their SpanIds are "#3", "#3.1" and "#3.1.0".
  */
 export function generateTokenIds(texts: string[]): SpanId[] {
   const seen = new Map<string, number>();
@@ -107,17 +108,17 @@ export function generateTokenIds(texts: string[]): SpanId[] {
 }
 
 /**
- * The ID that refers to the key span an author named `name`: the name itself.
+ * The SpanId that refers to the KeySpan an author named `name`: the name itself.
  * The grammar allows only letters, digits, "-" and "_" in a name, so it cannot
- * begin with "#" and be taken for a generated ID.
+ * begin with "#" and be taken for a generated SpanId.
  */
 const assignedIdOf = (name: string) => mint(name);
 
 /**
- * The IDs to store for a token span. If it is exactly a key span that the
- * author named, both are that key span's assigned ID. Otherwise they are the
- * IDs of its first and last tokens, also where a named key span begins or ends
- * there. So every token span has one stored form, and no two share it.
+ * The SpanIds to store for a TokenSpan. If it is exactly a KeySpan that the
+ * author named, both are that KeySpan's assigned SpanId. Otherwise they are the
+ * SpanIds of its first and last Tokens, also where a named KeySpan begins or ends
+ * there. So every TokenSpan has one stored form, and no two share it.
  */
 export function idsOf({ tokens, key }: Passage, { first, last }: TokenSpan): SpanEnds {
   const named = key.find(keySpan => keySpan.id && keySpan.first === first && keySpan.last === last);
@@ -127,13 +128,13 @@ export function idsOf({ tokens, key }: Passage, { first, last }: TokenSpan): Spa
 }
 
 /**
- * The token span that a stored span covers in this passage, or null. Takes any
- * strings, since what is in storage may not be the ID of anything here. Such a
+ * The TokenSpan that a StoredSpan covers in this passage, or null. Takes any
+ * strings, since what is in storage may not be the SpanId of anything here. Such a
  * string refers to nothing; the nearest match is never guessed.
  *
- * This accepts more than idsOf() writes. A named key span can be given by its
- * tokens, so an author can name a key span, which leaves the passage's text as
- * it was, without losing the answers stored for it. And the two kinds of ID can
+ * This accepts more than idsOf() writes. A named KeySpan can be given by its
+ * Tokens, so an author can name a KeySpan, which leaves the passage's text as
+ * it was, without losing the answers stored for it. And the two kinds of SpanId can
  * be mixed: with [went|verb] in the passage at the top,
  * { first: 'verb', last: '#home' } is "went home".
  */
@@ -144,11 +145,11 @@ export function resolveIds(passage: Passage, ids: { first: string; last: string 
   const { first } = from;
   const { last } = to;
   const { tokens } = passage;
-  // A token span reads forwards, and stays inside one text block.
+  // A TokenSpan reads forwards, and stays inside one TextBlock.
   return first <= last && tokens[first].textBlock === tokens[last].textBlock ? { first, last } : null;
 }
 
-/** The token span that one ID refers to, or null. */
+/** The TokenSpan that one SpanId refers to, or null. */
 function resolveId({ tokens, key }: Passage, id: string): TokenSpan | null {
   const token = findToken(tokens, candidate => candidate.id === id);
   if (token !== null) return { first: token, last: token };

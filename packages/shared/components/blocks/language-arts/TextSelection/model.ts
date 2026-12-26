@@ -4,67 +4,63 @@
 // functions that construct or test values of those types. Nothing in this
 // file depends on React or on the lo-blocks platform.
 //
-// Vocabulary. The comments in every file of this directory use these terms.
+// Defined terms. In the comments of every file in this directory, a CamelCase
+// word such as DisplayText or SelectableSpan is a type, and the comment on
+// that type is the definition of the term. All of these types are in this
+// file, except LearnerSelection (selection.ts). In the order in which the
+// block builds them:
 //
-//   Authored source  The text an author writes inside a <TextSelectionInput>
-//                    or <SimpleTextSelection> tag, or in the file that the
-//                    OLX attribute src= names. It has up to four sections:
-//                    a prompt; the text to select in, with Markdown-like
-//                    markup and answer-key brackets; feedback rules chosen
-//                    by the learner's counts; feedback for named key spans.
-//   Syntax tree      What the grammar (textSelection.pegjs) returns for one
-//                    authored source.
-//   Display text     The second section with its markup removed: the
-//                    characters the learner reads.
-//   Text block       One heading, paragraph, block quote or list item of the
-//                    display text. A text block is not an OLX block.
-//   Token            One word of the display text. A token is the smallest
-//                    unit a learner can select.
-//   Token span       One or more neighbouring tokens inside one text block.
-//   Cut              A place in the second section where the author wrote §
-//                    or a line break. A stretch is the tokens between two
-//                    neighbouring cuts.
-//   Selectable span  A token span that one click selects. The OLX attribute
-//                    pick= decides which token spans are selectable spans.
-//   Key span         A token span that the author bracketed as [required],
-//                    {optional} or ~~decoy~~. The answer key is all the key
-//                    spans of one authored source. A selectable span that
-//                    shares no token with a key span is neutral, and counts
-//                    as wrong if the learner selects it.
-//   Category         A name declared in the OLX attribute categories=, such
-//                    as "claim", that a learner gives to a selected
-//                    selectable span.
-//   Answer           The selectable spans that one learner has selected in
-//                    one TextSelectionInput, each with its category. In
-//                    memory an answer is a Marks value (selection.ts).
-//   ID               A string that identifies one token or one named key
-//                    span in a stored answer (ids.ts). An ID is not a
-//                    quotation of the display text.
-//   Stored answer    An answer as the redux field `selection` holds it: a
-//                    list of stored spans, which refer to tokens by ID, and
-//                    a fingerprint of the display text (selection.ts).
-//   Passage object   The display text with its text blocks, tokens,
-//                    selectable spans, answer key and categories.
-//   Activity object  A Passage object with the prompt and the two feedback
-//                    sections: everything built from one authored source.
+//   AuthoredSource   what the author wrote
+//   SyntaxTree       what the grammar returns for one AuthoredSource
+//   DisplayText      the characters the learner reads
+//   TextBlock        one paragraph, heading, block quote or list item
+//   Token            one word
+//   TokenSpan        neighbouring Tokens
+//   SelectableSpan   a TokenSpan that one click selects
+//   KeySpan          a TokenSpan that the author bracketed as an answer
+//   Category         a name, such as "claim", that a learner gives to a
+//                    selected SelectableSpan
+//   Passage          the DisplayText with everything above
+//   Activity         a Passage with its prompt and feedback
 //
-// A range is measured in characters (TextRange, SourceRange). A span is
-// measured in tokens (TokenSpan, SelectableSpan, KeySpan).
+//   LearnerSelection the SelectableSpans one learner has selected, in memory
+//   StoredSelection  the same as it is stored: StoredSpans, which refer to
+//                    Tokens by SpanId
 //
-// The sections of this file, in order: coordinates; the syntax tree and the
-// functions that walk it; Passage and Activity; tests on ranges and token
-// spans; the functions that create indices; the stored answer.
+// A range is measured in characters (DisplayTextRange, AuthoredSourceRange).
+// A span is measured in Tokens (TokenSpan, SelectableSpan, KeySpan).
+//
+// The sections of this file, in order: coordinates; the SyntaxTree and the
+// functions that walk it; Passage and Activity; tests on ranges and
+// TokenSpans; the functions that create indices; the StoredSelection.
 
 import type { Branded } from '@/lib/types/brand';
 import { integers } from '@/lib/util';
 
 // --- Coordinates ---
-//
-// Four kinds of number point into four different things: the display text,
-// the authored source, Passage.tokens and Passage.selectableSpans. A value of one
+
+/**
+ * The text an author writes inside a <TextSelectionInput> or
+ * <SimpleTextSelection> tag, or in the file that the OLX attribute src=
+ * names. An AuthoredSource has up to four sections, separated by --- lines:
+ * a prompt; the text to select in, with Markdown-like markup and answer-key
+ * brackets; feedback rules chosen by the learner's counts; feedback for
+ * named KeySpans.
+ */
+export type AuthoredSource = string;
+
+/**
+ * The characters the learner reads: the second section of an AuthoredSource
+ * with its markup removed. TextBlocks are separated by "\n\n", and a line
+ * break inside a TextBlock is "\n".
+ */
+export type DisplayText = string;
+
+// Four kinds of number point into four different things: the DisplayText,
+// the AuthoredSource, Passage.tokens and Passage.selectableSpans. A value of one
 // kind used as another is always a bug, and at run time nothing tells them
-// apart; these types do. SpanId does the same for strings: an ID often looks
-// like text of the passage, and must not be used as text.
+// apart; these types do. SpanId does the same for strings: a SpanId often looks
+// like a piece of the DisplayText, and must not be used as text.
 //
 // Counts, lengths and single offsets are plain numbers. An offset is used
 // beside the text it points into, and added to and compared freely; branding
@@ -73,11 +69,11 @@ import { integers } from '@/lib/util';
 declare const RANGE_OF: unique symbol;
 
 /**
- * A range of the display text: half-open, in UTF-16 units, so that
- * `text.slice(start, end)` is what it covers.
+ * A range of the DisplayText: half-open, in UTF-16 units, so that
+ * `displayText.slice(start, end)` is what it covers.
  *
  * `{ start, end }` may be written wherever one is wanted. Once a value has
- * this type it cannot be passed as a SourceRange: the phantom field differs.
+ * this type it cannot be passed as an AuthoredSourceRange: the phantom field differs.
  * It is optional and never set, so a range stays plain JSON. A brand would be
  * stricter, and need a cast at each of the many places a range is computed.
  */
@@ -88,10 +84,11 @@ export interface DisplayTextRange {
 }
 
 /**
- * A range of the source as authored, markup included: where a diagnostic
- * points. Same units as a TextRange and never interchangeable with one: the
- * two texts differ wherever there is markup. Only the grammar measures the
- * source; the rest of the block passes these on, to a message.
+ * A range of the AuthoredSource, markup included: where a diagnostic
+ * points. Same units as a DisplayTextRange and never interchangeable with
+ * one: the two texts differ wherever there is markup. Only the grammar
+ * measures the AuthoredSource; the rest of the block passes an
+ * AuthoredSourceRange on, to a message.
  */
 export interface AuthoredSourceRange {
   start: number;
@@ -110,31 +107,37 @@ export interface AuthoredSourceRange {
 export type TokenIndex = Branded<number, 'TokenIndex'>;
 
 /**
- * An index into Passage.selectableSpans: what a click, a mark and an edit name. A
- * range of them is given as `from` and `to` (selection.setRange): both inclusive,
- * in either order.
+ * An index into Passage.selectableSpans: what a click, a member of a
+ * LearnerSelection and an edit name. A range of them is given as `from` and
+ * `to` (selection.setRange): both inclusive, in either order.
  *
- * The same number is usually also a valid TokenIndex, of some other token,
+ * The same number is usually also a valid TokenIndex, of some other Token,
  * which is why the two are types. Given out by the functions under "Indices"
- * below, and read back in
- * the two places where this block wrote one: a mark, a data-selectable attribute.
+ * below, and read back in the two places where this block wrote one: a
+ * LearnerSelection, a data-selectable attribute.
  */
 export type SelectableSpanIndex = Branded<number, 'SelectableSpanIndex'>;
 
 /**
- * Identifies a token span of one passage: "#went.1" is a token, and "verb" the
- * key span that the author named "verb" (ids.ts). A token's ID is generated, which
- * the "#" shows, and happens to be built from the token's text. It must never be
- * used as that text.
+ * A string that identifies a TokenSpan of one Passage in a StoredSelection:
+ * "#went.1" is a Token, and "verb" the KeySpan that the author named "verb"
+ * (ids.ts). A Token's SpanId is generated, which the "#" shows, and happens
+ * to be built from the Token's text. It must never be used as that text.
  *
- * One type for both kinds, because either may stand wherever an ID is wanted.
+ * One type for both kinds, because either may stand wherever a SpanId is wanted.
  * Made only in ids.ts. A string from storage is not one, and no cast makes it
  * one: ids.resolveIds() takes any strings, and gives a TokenSpan or null.
  */
 export type SpanId = Branded<string, 'TextSelectionSpanId'>;
 
-/** The category of every mark where none are declared. Never stored. */
-export const NO_CATEGORY = '';
+/**
+ * A name declared in the OLX attribute categories=, such as "claim", that a
+ * learner gives to a selected SelectableSpan.
+ */
+export type Category = string;
+
+/** The Category of every member of a LearnerSelection where none are declared. Never stored. */
+export const NO_CATEGORY: Category = '';
 
 export interface Diagnostic {
   /** Any error blocks the activity: a wrong key must not reach a learner. */
@@ -144,7 +147,7 @@ export interface Diagnostic {
   source: AuthoredSourceRange;
 }
 
-// --- Syntax tree: what textSelection.pegjs returns ---
+// --- SyntaxTree: what textSelection.pegjs returns ---
 
 type KeyRole = 'required' | 'optional' | 'decoy';
 
@@ -154,11 +157,11 @@ interface NodeBase {
   display: DisplayTextRange;
 }
 
-/** Within a text block, the display ranges of the leaves tile the text block's range. */
+/** Within a TextBlock, the display ranges of the leaves tile the TextBlock's range. */
 export type LeafNode = NodeBase & (
   /** `value` is unescaped but not whitespace-normalized; the display slice is. */
   | { type: 'text'; value: string }
-  /** One "\n" of the display text. */
+  /** One "\n" of the DisplayText. */
   | { type: 'break' }
   /** A cut, like an image, has an empty display range. */
   | { type: 'cut' }
@@ -171,7 +174,7 @@ export type ContainerNode = NodeBase & { children: InlineNode[] } & (
   /** `href` is unvalidated author input; the renderer must check its scheme. */
   | { type: 'link'; href: string }
   /** `id` and `category` are absent, not empty, when not authored. */
-  | { type: 'key'; role: KeyRole; id?: string; category?: string }
+  | { type: 'key'; role: KeyRole; id?: string; category?: Category }
 );
 
 export type InlineNode = LeafNode | ContainerNode;
@@ -184,7 +187,11 @@ type TextBlockKind =
   /** `indent` is the marker's source column; `ordinal` is null for bullets. */
   | { type: 'listItem'; indent: number; ordinal: number | null };
 
-/** Text blocks are a flat list. List markers are presentation, not display text. */
+/**
+ * One heading, paragraph, block quote or list item of the DisplayText. A
+ * TextBlock is not an OLX block. TextBlocks are a flat list. List markers are
+ * presentation, not DisplayText.
+ */
 export type TextBlock = NodeBase & { children: InlineNode[] } & TextBlockKind;
 
 /** A node as parsed: without display ranges. */
@@ -214,6 +221,7 @@ interface FeedbackById {
   text: string;
 }
 
+/** What the grammar (textSelection.pegjs) returns for one AuthoredSource. */
 export interface SyntaxTree {
   prompt: string;
   /** Null if there is none, which is also a diagnostic. */
@@ -222,10 +230,10 @@ export interface SyntaxTree {
   feedback: (FeedbackById & { source: AuthoredSourceRange })[];
 }
 
-// --- Walking the syntax tree ---
+// --- Walking the SyntaxTree ---
 //
 // These work on the tree as parsed and on the tree after passage.ts has given
-// its nodes their ranges in the display text.
+// its nodes their ranges in the DisplayText.
 
 /**
  * The source range of a node that no author wrote: one built from another
@@ -244,70 +252,84 @@ export function nodesIn<N extends { type: string; children?: any[] }>(
     [child, ...(child.children ? nodesIn<N>([child as { children: N[] }]) : [])]));
 }
 
-/** A marked stretch of the passage: [required], {optional} or ~~decoy~~. */
+/** A bracketed part of the text to select in: [required], {optional} or ~~decoy~~. */
 export type KeyNode = Extract<ContainerNode, { type: 'key' }>;
 export const isKey = (node: InlineNode): node is KeyNode => node.type === 'key';
 
 // --- Activity: the one model for the renderer, the graders and validation ---
 
 /**
- * The pick= attribute: one click selects a token, a stretch, a text block, or
- * a key span (nothing else can be selected).
+ * The OLX attribute pick=: one click selects a Token, a stretch, a TextBlock,
+ * or a KeySpan (nothing else can be selected). A cut is a place in the
+ * AuthoredSource where the author wrote § or a line break, and a stretch is
+ * the Tokens between two neighbouring cuts.
  *
- * The values 'piece' and 'block' mean a token and a text block. Authors write
+ * The values 'piece' and 'block' mean a Token and a TextBlock. Authors write
  * them in OLX and content stores them, so they keep the older words.
  */
 export type PickRule = 'piece' | 'between-cuts' | 'block' | 'bracketed';
 
+/** One word of the DisplayText. A Token is the smallest unit a learner can select. */
 export interface Token extends DisplayTextRange {
   /** Index into Passage.textBlocks. */
   textBlock: number;
-  /** Unique in the passage (ids.ts). For the token's text, slice Passage.text. */
+  /** Unique in the Passage (ids.ts). For the Token's text, slice Passage.displayText. */
   id: SpanId;
 }
 
-/** Neighbouring tokens in one text block, both ends inclusive. */
+/** One or more neighbouring Tokens in one TextBlock, both ends inclusive. */
 export interface TokenSpan {
   first: TokenIndex;
   last: TokenIndex;
 }
 
 /**
- * The range is what is displayed as the selectable span: a stretch or text
- * block with the punctuation attached to its ends.
+ * A TokenSpan that one click selects. PickRule decides which TokenSpans are
+ * SelectableSpans. The DisplayTextRange is what is displayed as the
+ * SelectableSpan: a stretch or TextBlock with the punctuation attached to
+ * its ends.
  */
 export interface SelectableSpan extends TokenSpan, DisplayTextRange {
+  /** Neutral if no Token is in a KeySpan. Selecting a neutral SelectableSpan counts as wrong. */
   role: KeyRole | 'neutral';
 }
 
+/** A TokenSpan that the author bracketed as [required], {optional} or ~~decoy~~. */
 export interface KeySpan extends TokenSpan {
   role: KeyRole;
   /** As the author wrote it, "verb". The SpanId made from it is the same string. */
   id?: string;
-  category?: string;
+  category?: Category;
 }
 
 /**
- * Plain JSON: the server sends it to the browser. Never mutated: its identity
- * is a memo key.
+ * The DisplayText with its TextBlocks, Tokens, SelectableSpans, answer key
+ * and Categories: everything built from the second section of an
+ * AuthoredSource and the OLX attributes pick= and categories=.
+ *
+ * A Passage is plain JSON: the server sends it to the browser. A Passage is
+ * never mutated: its identity is a memo key.
  */
 export interface Passage {
-  /** Display text; text blocks joined by "\n\n", line breaks "\n". */
-  displayText: string;
+  displayText: DisplayText;
   textBlocks: TextBlock[];
   pick: PickRule;
   tokens: Token[];
   /** Disjoint, ascending. */
   selectableSpans: SelectableSpan[];
-  /** In passage order. Key spans without tokens are left out. */
+  /** The answer key, in the order of the DisplayText. KeySpans without Tokens are left out. */
   key: KeySpan[];
   /** Empty when none are declared. */
-  categories: string[];
+  categories: Category[];
 }
 
-/** The attributes that shape a passage. */
+/** The OLX attributes pick= and categories=, which a Passage is built with. */
 export type PassageOptions = Pick<Passage, 'pick' | 'categories'>;
 
+/**
+ * A Passage with the prompt and the two feedback sections: everything built
+ * from one AuthoredSource.
+ */
 export interface Activity {
   /** Markdown. */
   prompt: string;
@@ -316,15 +338,15 @@ export interface Activity {
   feedback: FeedbackById[];
 }
 
-// --- Tests on ranges of text and on token spans ---
+// --- Tests on ranges of text and on TokenSpans ---
 
 /** Do the ranges share any text? */
 export const intersect = (a: DisplayTextRange, b: DisplayTextRange) => a.start < b.end && b.start < a.end;
 
-/** Do the token spans share a token? */
+/** Do the TokenSpans share a Token? */
 export const meet = (a: TokenSpan, b: TokenSpan) => a.first <= b.last && b.first <= a.last;
 
-/** Is every token of the token span in one of `tokenSpans`? */
+/** Is every Token of the TokenSpan in one of `tokenSpans`? */
 export function isCovered({ first, last }: TokenSpan, tokenSpans: TokenSpan[]): boolean {
   return integers(first, last).every(i =>
     tokenSpans.some(tokenSpan => tokenSpan.first <= i && i <= tokenSpan.last));
@@ -354,17 +376,17 @@ export const tokenIndices = (tokens: Token[]) => indicesOf<TokenIndex>(tokens);
 export const selectableSpanIndices = (selectableSpans: SelectableSpan[]) =>
   indicesOf<SelectableSpanIndex>(selectableSpans);
 
-/** The index of the first token that passes, or null. */
+/** The index of the first Token that passes, or null. */
 export const findToken = (tokens: Token[], test: (token: Token) => boolean) =>
   find<Token, TokenIndex>(tokens, test);
 
-/** The index of the first selectable span that passes, or null. */
+/** The index of the first SelectableSpan that passes, or null. */
 export const findSelectableSpan = (
   selectableSpans: SelectableSpan[], test: (selectable: SelectableSpan) => boolean,
 ) => find<SelectableSpan, SelectableSpanIndex>(selectableSpans, test);
 
 /**
- * The selectable spans from one index through another, in either order. The
+ * The SelectableSpans from one index through another, in either order. The
  * ends are plain numbers, and may be outside the array: what exists is
  * returned.
  */
@@ -376,13 +398,13 @@ export function selectableSpansBetween(
   return integers(lowest, highest) as SelectableSpanIndex[];
 }
 
-// --- Stored answer ---
+// --- StoredSelection ---
 
 /**
- * A token span as storage refers to it: from the first token of what `first`
- * refers to, through the last token of what `last` refers to. Both are always
+ * A TokenSpan as storage refers to it: from the first Token of what `first`
+ * refers to, through the last Token of what `last` refers to. Both are always
  * written, even if they are the same. TokenSpan is the same thing in memory,
- * with indices in place of IDs. Made by ids.idsOf().
+ * with indices in place of SpanIds. Made by ids.idsOf().
  */
 export interface SpanEnds {
   first: SpanId;
@@ -390,19 +412,21 @@ export interface SpanEnds {
 }
 
 /**
- * One selected token span, as this block writes it. `category` is present
- * exactly when the input declares categories.
+ * One selected TokenSpan, as this block writes it. `category` is present
+ * exactly when the input declares Categories.
  */
 export interface StoredSpan extends SpanEnds {
-  category?: string;
+  category?: Category;
 }
 
 /**
- * The value of the field `selection`. What comes back from storage is
- * `unknown` until selection.readStored() has read it.
+ * What one learner has selected in one TextSelectionInput, as the redux
+ * field `selection` holds it. In memory the same thing is a LearnerSelection
+ * (selection.ts). What comes back from storage is `unknown` until
+ * selection.readStored() has read it.
  */
 export interface StoredSelection {
   spans: StoredSpan[];
-  /** A hash of the text that `spans` were selected in. */
+  /** A hash of the DisplayText that `spans` were selected in. */
   fingerprint: string;
 }

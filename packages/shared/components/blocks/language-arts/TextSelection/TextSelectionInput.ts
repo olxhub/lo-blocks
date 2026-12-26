@@ -1,31 +1,31 @@
 // packages/shared/components/blocks/language-arts/TextSelection/TextSelectionInput.ts
 //
 // The OLX block definition of TextSelectionInput. A TextSelectionInput shows
-// a display text in which the learner selects words, phrases, sentences or
-// paragraphs, and may give each selected one a category. A TextSelectionInput
+// a DisplayText in which the learner selects words, phrases, sentences or
+// paragraphs, and may give each selected one a Category. A TextSelectionInput
 // can stand alone, ungraded, or be graded by a TextSelectionGrader or a
 // TextSelectionCountGrader. (Terms: model.ts.)
 //
 // This file declares four things to the lo-blocks platform: the block's OLX
 // attributes, the redux fields that hold the learner's answer, the selectors
 // through which graders and other blocks read that answer, and the function
-// that parses the authored source when course content loads.
+// that parses the AuthoredSource when course content loads.
 //
 // A developer new to this directory should read this file first. Below are
 // a list of the other files, the path that data takes through them, and the
 // invariants that hold across all of them.
 //
 //   model.ts                 the vocabulary, the data types and small helpers
-//   textSelection.pegjs      the grammar of an authored source
-//   passage.ts               authored source -> Activity object
-//   validation.ts            mistakes in an authored source that the grammar
+//   textSelection.pegjs      the grammar of an AuthoredSource
+//   passage.ts               AuthoredSource -> Activity
+//   validation.ts            mistakes in an AuthoredSource that the grammar
 //                            cannot detect
 //   authoring.ts             the OLX attributes shared with
-//                            SimpleTextSelection; obtaining the Activity
-//                            object for a block
-//   ids.ts                   the IDs by which a stored answer refers to tokens
+//                            SimpleTextSelection; obtaining the
+//                            Activity for a block
+//   ids.ts                   the SpanIds by which a StoredSelection refers to Tokens
 //   selection.ts             the learner's answer: stored form, in-memory
-//                            form, edits, and whether a stored answer still
+//                            form, edits, and whether a StoredSelection still
 //                            applies
 //   grading.ts               comparing an answer with the answer key
 //   _TextSelectionInput.tsx  the React component, with _SelectableText.tsx,
@@ -63,7 +63,7 @@
 //      it records the text that the answer was made on, which nothing else
 //      stored here does.
 //
-//   3. Reading never writes. A stored answer may not fit the passage (the
+//   3. Reading never writes. A StoredSelection may not fit the passage (the
 //      content changed, or the value is malformed). It is normalized each
 //      time it is read, and the stored value is left as it was.
 //
@@ -75,19 +75,19 @@
 //      answer still replays exactly. And which control has keyboard focus is
 //      not recorded (_SelectionControls.tsx).
 //
-//   6. The passage can change under a stored answer: an author edits it, or,
+//   6. The passage can change under a StoredSelection: an author edits it, or,
 //      with target=, the learner does. Two functions then decide what is
 //      read, and no other code does.
 //
-//      selection.migrate() decides whether the stored spans are
+//      selection.migrate() decides whether the StoredSpans are
 //      considered at all. Two rules are kept there, because we expect to
 //      experiment: keepWhileIdsExist, in use, considers them always;
 //      exactTextOnly considers them only on the text they were made on, which
 //      the fingerprint in every answer records. One line picks the rule.
 //
 //      selection.normalize() then drops each span that this passage cannot hold:
-//      an ID refers to nothing, an end is inside a selectable span, or the
-//      category is not declared.
+//      a SpanId refers to nothing, an end is inside a SelectableSpan, or the
+//      Category is not declared.
 
 import { z } from 'zod';
 import { core, input } from '@/lib/blocks';
@@ -105,12 +105,12 @@ export const fields = state.fields([
   // The answer, a StoredSelection (model.ts):
   // { spans: [{ first: '#words', last: '#quickly' }, ...], fingerprint: '79c605b3' }.
   'selection',
-  // The category that new selections get. Only written when categories= is set.
+  // The Category that new selections get. Only written when categories= is set.
   'activeCategory',
-  // From a press on a selectable span until that gesture ends (useDragSelection.ts):
-  // the IDs of that selectable span, { first, last }. Otherwise null.
+  // From a press on a SelectableSpan until that gesture ends (useDragSelection.ts):
+  // the SpanIds of that SelectableSpan, { first, last }. Otherwise null.
   'gestureAnchor',
-  // TODO(later): the selectable spans a drag has reached. See the HACK in useDragSelection.ts.
+  // TODO(later): the SelectableSpans a drag has reached. See the HACK in useDragSelection.ts.
   // 'gesturePath',
 ]);
 
@@ -126,8 +126,8 @@ const selectActivity = (reduxState: unknown, props: RuntimeProps): Activity =>
   activityOf(parsedOf(props), targetTextOf(reduxState, props), props.pick, props.categories);
 
 /**
- * Makes a selector for something computed from the passage and the stored
- * answer, in the platform's { deps, compute } form.
+ * Makes a selector for something computed from the passage and the
+ * StoredSelection, in the platform's { deps, compute } form.
  *
  * `deps` lists what the passage and the answer are made from: content,
  * attributes, and values in the store. Each keeps its identity until it

@@ -1,19 +1,19 @@
 // packages/shared/components/blocks/language-arts/TextSelection/useDragSelection.ts
 //
-// A React hook that lets the learner select several selectable spans with
-// one mouse drag: press on one selectable span, move across others, release.
-// (Terms: model.ts.) Every selectable span from the first to the last then
+// A React hook that lets the learner select several SelectableSpans with
+// one mouse drag: press on one SelectableSpan, move across others, release.
+// (Terms: model.ts.) Every SelectableSpan from the first to the last then
 // gets what a click would have given the first: selected if the first was
 // not selected, cleared if the first was selected.
 //
-// A gesture starts with a press on a selectable span and can end in two ways.
+// A gesture starts with a press on a SelectableSpan and can end in two ways.
 //
-//   Released on another selectable span
+//   Released on another SelectableSpan
 //     This hook commits the whole range in one edit. The browser's click
-//     event goes to an element that contains both selectable spans, so no
+//     event goes to an element that contains both SelectableSpans, so no
 //     checkbox sees it.
 //
-//   Released on the same selectable span
+//   Released on the same SelectableSpan
 //     That is an ordinary click. This hook does nothing to the answer; the
 //     browser's click reaches the checkbox (_SelectableControl.tsx), which
 //     toggles as it would for the keyboard. Committing here as well would
@@ -30,23 +30,23 @@ import {
   useEffect, useEffectEvent, useLayoutEffect, useRef, useState,
   type DragEvent, type PointerEvent as ReactPointerEvent,
 } from 'react';
-import type { Passage, SelectableSpanIndex } from './model';
+import type { Category, Passage, SelectableSpanIndex } from './model';
 
 /** A gesture in progress. */
 interface Gesture {
   /** The pointer that pressed. Events from any other pointer are ignored. */
   pointerId: number;
-  /** The selectable span that was pressed, and the last one the pointer has reached. */
+  /** The SelectableSpan that was pressed, and the last one the pointer has reached. */
   from: SelectableSpanIndex;
   to: SelectableSpanIndex;
   /**
-   * What the range will become on release: this category, or cleared if null.
-   * Decided at the press, from the pressed selectable span, and fixed for the
+   * What the range will become on release: this Category, or cleared if null.
+   * Decided at the press, from the pressed SelectableSpan, and fixed for the
    * gesture.
    */
-  category: string | null;
+  category: Category | null;
   /**
-   * True between a release on the pressed selectable span and the click event
+   * True between a release on the pressed SelectableSpan and the click event
    * that follows it. The gesture is kept until then so that the anchor is cleared
    * after the checkbox has toggled.
    */
@@ -57,18 +57,18 @@ interface GestureOptions {
   passage: Passage;
   /** False when the answer cannot be changed: no gesture can start, and one in progress ends. */
   enabled: boolean;
-  /** What a press on this selectable span should do to it: a category, or null to clear. */
+  /** What a press on this SelectableSpan should do to it: a Category, or null to clear. */
   categoryOnPress: (selectableSpanIndex: SelectableSpanIndex) => string | null;
-  /** Called with the pressed selectable span when a gesture starts, and with null when it ends. */
+  /** Called with the pressed SelectableSpan when a gesture starts, and with null when it ends. */
   setAnchor: (selectableSpanIndex: SelectableSpanIndex | null) => void;
   /**
    * Called at most once per gesture, on a release away from the pressed
-   * selectable span. The arguments are those of selection.setRange().
+   * SelectableSpan. The arguments are those of selection.setRange().
    */
-  commit: (from: SelectableSpanIndex, to: SelectableSpanIndex, category: string | null) => void;
+  commit: (from: SelectableSpanIndex, to: SelectableSpanIndex, category: Category | null) => void;
 }
 
-/** The selectable span that a DOM element is in, if it is one of this passage's. */
+/** The SelectableSpan that a DOM element is in, if it is one of this passage's. */
 function selectableSpanIndexAt(container: Element, element: Element | null): SelectableSpanIndex | null {
   const label = element?.closest<HTMLElement>('[data-selectable]');
   if (!label || !container.contains(label)) return null;
@@ -85,7 +85,7 @@ export function useDragSelection({ passage, enabled, categoryOnPress, setAnchor,
 
   // HACK: the gesture is local state and not a field, against this block's
   // rule that interaction state is in fields. A field would write one event
-  // for every selectable span a drag crosses. Whether that is too many has not been
+  // for every SelectableSpan a drag crosses. Whether that is too many has not been
   // measured, and the platform has no field yet that batches them.
   //
   // What that costs. The log has the press (gestureAnchor), the answer if the
@@ -104,7 +104,7 @@ export function useDragSelection({ passage, enabled, categoryOnPress, setAnchor,
 
   const onPointerDown = ({ target, pointerId, pointerType, button, ctrlKey }: ReactPointerEvent) => {
     // Only a mouse. The browser captures touch and pen pointers, so the click
-    // after a drag would go to the pressed selectable span and toggle it a
+    // after a drag would go to the pressed SelectableSpan and toggle it a
     // second time.
     // TODO(later): dragging with a pen.
     if (!enabled || pointerType !== 'mouse') return;
@@ -163,7 +163,7 @@ export function useDragSelection({ passage, enabled, categoryOnPress, setAnchor,
       setAnchor(null);
     };
     if (gesture.released) {
-      // Released on the pressed selectable span: wait for the click. It reaches the
+      // Released on the pressed SelectableSpan: wait for the click. It reaches the
       // window after the checkbox has toggled, and then the gesture ends. If
       // any other input arrives first, no click is coming, and the gesture
       // ends there. Those listeners capture, so that a new press ends this
@@ -175,7 +175,7 @@ export function useDragSelection({ passage, enabled, categoryOnPress, setAnchor,
       return () => listeners.abort();
     }
 
-    // The last selectable span reached. Also in gesture.to, but a release can arrive
+    // The last SelectableSpan reached. Also in gesture.to, but a release can arrive
     // before the render that follows the last move, so the latest is kept here.
     let { to } = gesture;
     const under = ({ clientX, clientY }: PointerEvent) =>
@@ -188,8 +188,8 @@ export function useDragSelection({ passage, enabled, categoryOnPress, setAnchor,
         return;
       }
       const reached = under(event);
-      // Over a gap between selectable spans, or outside the passage: the range
-      // still ends at the last selectable span reached.
+      // Over a gap between SelectableSpans, or outside the passage: the range
+      // still ends at the last SelectableSpan reached.
       if (reached === null || reached === to) return;
       to = reached;
       setGesture({ ...gesture, to });

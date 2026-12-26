@@ -9,11 +9,11 @@
 // grader reveals the correct answer (_SelectableText.tsx draws the ranges).
 // Neither file compares an answer with the answer key itself.
 //
-//   passage, marks  --computeStats()-->  Stats  --scoreOf()------>  score
-//                                               --feedbackFor()-->  feedback
+//   Passage, LearnerSelection  --computeStats()-->  Stats  --scoreOf()------>  score
+//                                                          --feedbackFor()-->  feedback
 //
-// computeStats() counts how many required key spans the learner found and
-// how many selected selectable spans are wrong. scoreOf() converts those
+// computeStats() counts how many required KeySpans the learner found and
+// how many selected SelectableSpans are wrong. scoreOf() converts those
 // counts into a score from 0 to 1, by the rule that the OLX attribute
 // scoring= of TextSelectionGrader names. feedbackFor() returns the authored
 // feedback messages whose conditions those counts meet.
@@ -25,7 +25,7 @@
 //
 //   [Feedback] helps [learners] when it is ~~frequent~~ and {really} timely.
 //
-// two key spans are required, "frequent" is a decoy, and "really" is optional. A
+// two KeySpans are required, "frequent" is a decoy, and "really" is optional. A
 // learner who selects "Feedback", "frequent" and "really" has
 //
 //   selected 3   required 2   found 1   errors 1
@@ -36,16 +36,17 @@
 // shows what instructors want.
 //
 // TODO(later), each as another grader:
-//   - every selectable span has to be given a category;
+//   - every SelectableSpan has to be given a Category;
 //   - a selection that counts only if another one is right, as evidence for a claim;
 //   - credit by how near the selection is to a target range.
 
 import {
-  countSelected, isSelected, selectedRanges, toLearnerSelection, type LearnerSelection, type SelectedRange,
+  countSelected, isSelected, selectedRanges, toLearnerSelection, type LearnerSelection,
+  type SelectedRange,
 } from './selection';
 import {
-  meet, NO_CATEGORY, selectableSpanIndices, type Activity, type Condition, type KeySpan, type Passage,
-  type SelectableSpanIndex, type SelectableSpan, type TokenSpan,
+  meet, NO_CATEGORY, selectableSpanIndices, type Activity, type Condition, type KeySpan,
+  type Passage, type SelectableSpan, type SelectableSpanIndex, type TokenSpan,
 } from './model';
 
 /** The values of the grader's scoring= attribute. See scoreOf(). */
@@ -55,28 +56,28 @@ export type Scoring = typeof SCORING[number];
 /**
  * The counts that score and feedback are computed from.
  *
- * The units differ on purpose. `required` and `found` count key spans, because
- * the author bracketed key spans: a three-word phrase is one thing to find.
- * `selected` and `errors` count selectable spans, because that is what the
+ * The units differ on purpose. `required` and `found` count KeySpans, because
+ * the author bracketed KeySpans: a three-word phrase is one thing to find.
+ * `selected` and `errors` count SelectableSpans, because that is what the
  * learner clicks.
  */
 export interface Stats {
-  /** Selectable spans the learner has selected. */
+  /** SelectableSpans the learner has selected. */
   selected: number;
-  /** Required key spans. */
+  /** Required KeySpans. */
   required: number;
-  /** Required key spans selected in full, in their category if they have one. */
+  /** Required KeySpans selected in full, in their Category if they have one. */
   found: number;
   /**
-   * Selected selectable spans that are wrong: neutral or decoy text, or
-   * required text put in the wrong category. One error per selectable span,
-   * however many categories it is in. Optional text is never an error.
+   * Selected SelectableSpans that are wrong: neutral or decoy text, or
+   * required text put in the wrong Category. One error per SelectableSpan,
+   * however many Categories it is in. Optional text is never an error.
    */
   errors: number;
   /**
-   * IDs of the key spans whose authored note should be shown. A required key
-   * span's note shows once the whole key span is found; an optional or decoy key
-   * span's note shows as soon as any part of it is selected.
+   * SpanIds of the KeySpans whose authored note should be shown. A required
+   * KeySpan's note shows once the whole KeySpan is found; an optional or decoy
+   * KeySpan's note shows as soon as any part of it is selected.
    */
   notedIds: string[];
 }
@@ -86,8 +87,8 @@ export function computeStats(passage: Passage, selection: LearnerSelection): Sta
   const isFound = (keySpan: KeySpan) =>
     selectableSpansOf(passage, keySpan).every(selectableSpanIndex =>
       isSelected(selection, selectableSpanIndex, keySpan.category));
-  // Neutral and decoy selectable spans are wrong; optional ones are not. A
-  // required selectable span is wrong only if the key wants a category for it
+  // Neutral and decoy SelectableSpans are wrong; optional ones are not. A
+  // required SelectableSpan is wrong only if the key wants a Category for it
   // and the learner has put it in a different one.
   const isWrong = (selectableSpanIndex: SelectableSpanIndex) => {
     const selectable = passage.selectableSpans[selectableSpanIndex];
@@ -112,27 +113,27 @@ export function computeStats(passage: Passage, selection: LearnerSelection): Sta
   };
 }
 
-/** The selectable spans that share a token with `tokenSpan`. */
+/** The SelectableSpans that share a Token with `tokenSpan`. */
 const selectableSpansOf = ({ selectableSpans }: Passage, tokenSpan: TokenSpan) =>
   selectableSpanIndices(selectableSpans).filter(selectableSpanIndex =>
     meet(selectableSpans[selectableSpanIndex], tokenSpan));
 
 /**
- * The category the key requires for a selectable span. Undefined if any
- * category would do. There is at most one: validation.checkSelectableSpans()
- * refuses a selectable span that is required in two.
+ * The Category the key requires for a SelectableSpan. Undefined if any
+ * Category would do. There is at most one: validation.checkSelectableSpans()
+ * refuses a SelectableSpan that is required in two.
  */
 const requiredCategoryOf = ({ key }: Passage, selectable: TokenSpan) =>
   key.find(keySpan => keySpan.role === 'required' && keySpan.category && meet(keySpan, selectable))?.category;
 
 /**
- * The correct answer as marks: every required selectable span, in the category
+ * The correct answer as a LearnerSelection: every required SelectableSpan, in the Category
  * the key requires for it. Used to show the answer, never stored.
  *
- * Where the key requires no particular category, the mark has NO_CATEGORY,
- * even in a passage that declares categories. Picking one would tell the
- * learner that the category matters there, and would merge the selectable span
- * into a neighbouring token span where it does.
+ * Where the key requires no particular Category, the member has NO_CATEGORY,
+ * even in a passage that declares Categories. Picking one would tell the
+ * learner that the Category matters there, and would merge the SelectableSpan
+ * into a neighbouring TokenSpan where it does.
  */
 export function correctSelection(passage: Passage): LearnerSelection {
   const required = passage.selectableSpans.filter(selectable => selectable.role === 'required');
@@ -142,15 +143,15 @@ export function correctSelection(passage: Passage): LearnerSelection {
   })));
 }
 
-/** A range to mark when the answer is shown, and what the key says about it. */
+/** A range to highlight when the correct answer is shown, and what the key says about it. */
 export interface AnswerRange extends SelectedRange {
   role: Exclude<SelectableSpan['role'], 'neutral'>;
 }
 
 /**
- * Everything to mark when the answer is shown, in passage order: required
+ * Everything to highlight when the correct answer is shown, in passage order: required
  * text (the correct answer), optional text (allowed, not needed) and decoys
- * (tempting, wrong). The ranges follow selectable spans, as selections do, and
+ * (tempting, wrong). The ranges follow SelectableSpans, as selections do, and
  * do not overlap.
  */
 export function answerRanges(passage: Passage): AnswerRange[] {

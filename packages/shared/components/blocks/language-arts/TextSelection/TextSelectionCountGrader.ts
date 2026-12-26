@@ -1,7 +1,7 @@
 // packages/shared/components/blocks/language-arts/TextSelection/TextSelectionCountGrader.ts
 //
 // The OLX block definition of TextSelectionCountGrader. A
-// TextSelectionCountGrader checks how many selectable spans the learner
+// TextSelectionCountGrader checks how many SelectableSpans the learner
 // selected in one TextSelectionInput, and ignores which ones. The author
 // sets the allowed number with the OLX attributes min= and max=.
 // (Terms: model.ts.)
@@ -28,7 +28,7 @@ import { countSelected, decode, spansSchema } from './selection';
 
 export const fields = state.fields(state.graderFields());
 
-/** The grade for `selected` selectable spans, when from `min` to `max` are wanted. */
+/** The grade for `selected` SelectableSpans, when from `min` to `max` are wanted. */
 export function gradeCount(selected: number, min = 1, max = Infinity): RawGraderResult {
   // As in TextSelectionGrader: nothing selected is not yet an answer.
   if (selected === 0) return { correct: correctness.unsubmitted, message: '' };

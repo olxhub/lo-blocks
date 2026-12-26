@@ -1,13 +1,13 @@
 // packages/shared/components/blocks/language-arts/TextSelection/_SelectableText.tsx
 //
-// Draws the display text of one Passage object as HTML, with one answer
-// shown on that display text. (Terms: model.ts.) The functions in this file
+// Draws the DisplayText of one Passage as HTML, with one answer
+// shown on that DisplayText. (Terms: model.ts.) The functions in this file
 // hold no state.
 //
-// The prop `editable` chooses between two drawings of the same display text.
+// The prop `editable` chooses between two drawings of the same DisplayText.
 //
-//   editable    Each selectable span is a checkbox whose label is the
-//               selectable span's text (_SelectableControl.tsx). The learner
+//   editable    Each SelectableSpan is a checkbox whose label is the
+//               SelectableSpan's text (_SelectableControl.tsx). The learner
 //               selects with a click, a drag or the keyboard.
 //   read-only   Plain prose with the selected text highlighted and no
 //               checkboxes. Links work. A TextSelectionInput with
@@ -15,34 +15,34 @@
 //               of the correct answer.
 //
 // The file is in the order that the HTML nests in the editable drawing.
-// First, each text block becomes its element: <p>, <h3> to <h6>, <li> or
-// <blockquote>. Second, the content of one text block is cut into slices:
-// one slice for each selectable span, and one for the text between two
-// neighbouring selectable spans. Third, the inline markup inside one slice
+// First, each TextBlock becomes its element: <p>, <h3> to <h6>, <li> or
+// <blockquote>. Second, the content of one TextBlock is cut into slices:
+// one slice for each SelectableSpan, and one for the text between two
+// neighbouring SelectableSpans. Third, the inline markup inside one slice
 // is drawn: emphasis, links and images.
 //
-//   SelectableText              1. the display text as a whole
+//   SelectableText              1. the DisplayText as a whole
 //     drawLists                    list items, nested into <ul> and <ol>
-//     drawTextBlockContent      2. the content of one text block
+//     drawTextBlockContent      2. the content of one TextBlock
 //       drawEditableContent        the editable drawing
 //       drawReadOnlyContent        the read-only drawing
 //         drawSlice                one slice: checkbox, highlight or plain text
-//         drawLabels               the words after a slice, such as a category
+//         drawLabels               the words after a slice, such as a Category
 //     drawInline                3. the inline markup inside one slice
 //
 // The slices of the editable drawing are cut by selectableSlicesOf(), which
-// _TextSelectionInput.tsx calls once for each Passage object, because every
+// _TextSelectionInput.tsx calls once for each Passage, because every
 // checkbox re-renders when its content is a new object.
 //
 // In the read-only drawing, steps two and three nest the other way round. The
-// inline markup of the whole text block is drawn first. Each piece of text
-// inside that markup is then cut into slices wherever a selected token span
+// inline markup of the whole TextBlock is drawn first. Each piece of text
+// inside that markup is then cut into slices wherever a selected TokenSpan
 // begins or ends, and wherever a range of the correct answer begins or ends
 // when a grader reveals the correct answer. A link that is partly selected
 // therefore stays one <a>, with the highlight inside the <a>.
 //
 // Example: the paragraph "Learners forget new words quickly.", where each
-// word is a selectable span and the learner has selected "forget".
+// word is a SelectableSpan and the learner has selected "forget".
 //
 //   editable    [Learners] [forget ✓] [new] [words] [quickly].
 //   read-only   Learners <mark>forget</mark> new words quickly.
@@ -53,21 +53,21 @@
 //   selectableSpans  0 "Learners" [0, 8)    1 "forget" [9, 15)   2 "new" [16, 19)
 //                3 "words" [20, 25)     4 "quickly" [26, 33)
 //
-// The spaces and the full stop belong to no selectable span.
+// The spaces and the full stop belong to no SelectableSpan.
 
 import React, { Fragment, type ReactNode } from 'react';
 import { resolveContentPath } from '@/lib/content/contentPaths';
 import type { AnswerRange } from './grading';
 import {
-  NO_CATEGORY, selectableSpanIndices, type InlineNode, type Passage, type SelectableSpanIndex,
-  type TextBlock, type DisplayTextRange,
+  NO_CATEGORY, selectableSpanIndices, type Category, type DisplayTextRange, type InlineNode,
+  type Passage, type SelectableSpanIndex, type TextBlock,
 } from './model';
 import { categoryOf, selectedRanges, type LearnerSelection, type SelectedRange } from './selection';
 import { SelectableControl } from './_SelectableControl';
 
 /**
- * An answer in two forms: the marks, and the ranges of the display text that
- * the marks cover. Marks answer "is selectable span 3 selected?"; ranges say
+ * A LearnerSelection with the DisplayTextRanges that it covers. The
+ * LearnerSelection answers "is SelectableSpan 3 selected?"; the ranges say
  * where to draw.
  *
  * With "Learners" selected:
@@ -92,10 +92,10 @@ interface SelectableTextProps {
   passage: Passage;
   /**
    * selectableSlicesOf(passage). Must keep its identity between renders, or
-   * every selectable span re-renders.
+   * every SelectableSpan re-renders.
    */
   slices: SelectableSlices;
-  /** The learner's stored answer. */
+  /** The learner's StoredSelection. */
   now: SelectionWithRanges;
   /** The answer if the drag in progress were released now. With no drag, equal to `now`. */
   next: SelectionWithRanges;
@@ -106,20 +106,20 @@ interface SelectableTextProps {
   answer: AnswerRange[];
   /** True for the editable drawing, false for the read-only drawing. */
   editable: boolean;
-  /** Prefix for the DOM ids of category labels. Unique to one TextSelectionInput on the page. */
+  /** Prefix for the DOM ids of Category labels. Unique to one TextSelectionInput on the page. */
   id: string;
   /** Translates an i18n key. */
   t: (key: string, values?: Record<string, unknown>) => string;
   /**
    * Called when a checkbox is clicked. Must keep its identity between
-   * renders, or every selectable span re-renders.
+   * renders, or every SelectableSpan re-renders.
    */
   onToggle: (selectableSpanIndex: SelectableSpanIndex) => void;
 }
 
-// --- 1. The display text: one element for each text block ---
+// --- 1. The DisplayText: one element for each TextBlock ---
 
-// An authored "#" becomes <h3>, since a display text sits in a page (<h1>)
+// An authored "#" becomes <h3>, since a DisplayText sits in a page (<h1>)
 // under a title (<h2>). "####" and anything deeper become <h6>.
 const HEADINGS = ['h3', 'h4', 'h5', 'h6'] as const;
 
@@ -128,7 +128,7 @@ export function SelectableText(props: SelectableTextProps) {
   const elements: ReactNode[] = [];
   for (let i = 0; i < textBlocks.length; i++) {
     const textBlock = textBlocks[i];
-    // Each text block gets dir="auto", so that a display text can mix
+    // Each TextBlock gets dir="auto", so that a DisplayText can mix
     // left-to-right and right-to-left paragraphs.
     if (textBlock.type === 'listItem') {
       // Gather `textBlock` and the list items that follow it, to draw them
@@ -191,12 +191,12 @@ function drawLists(props: SelectableTextProps, items: ListItem[]): ReactNode[] {
   return lists;
 }
 
-// --- 2. The content of one text block: slices ---
+// --- 2. The content of one TextBlock: slices ---
 
 /**
- * A slice of a text block. A slice is either one selectable span, or text that
- * is not drawn as a selectable span (`selectableSpanIndex: null`): in the editable
- * drawing, the text between two selectable spans; in the read-only drawing,
+ * A slice of a TextBlock. A slice is either one SelectableSpan, or text that
+ * is not drawn as a SelectableSpan (`selectableSpanIndex: null`): in the editable
+ * drawing, the text between two SelectableSpans; in the read-only drawing,
  * any text.
  */
 interface TextSlice extends DisplayTextRange {
@@ -209,12 +209,12 @@ function drawTextBlockContent(props: SelectableTextProps, textBlock: TextBlock):
     : drawReadOnlyContent(props, textBlock);
 }
 
-// Editable drawing. The slices depend only on the Passage object, so they are
-// built once for each Passage object and not at every render.
+// Editable drawing. The slices depend only on the Passage, so they are
+// built once for each Passage and not at every render.
 
 function drawEditableContent(props: SelectableTextProps, textBlock: TextBlock): ReactNode {
   return props.slices.get(textBlock)!.map(slice => (
-    // An image between two selectable spans is a slice with an empty range, so
+    // An image between two SelectableSpans is a slice with an empty range, so
     // `start` alone is not unique.
     <Fragment key={`${slice.start}-${slice.selectableSpanIndex}`}>
       {drawSlice(props, slice, slice.content)}
@@ -228,7 +228,7 @@ function drawEditableContent(props: SelectableTextProps, textBlock: TextBlock): 
  * One slice in the editable drawing. `content` is the slice's text with its
  * inline markup already drawn.
  *
- * The example paragraph is ten slices: five selectable spans, the four spaces
+ * The example paragraph is ten slices: five SelectableSpans, the four spaces
  * between them, and the full stop.
  *   { start: 0, end: 8, selectableSpanIndex: 0, content: 'Learners', links: [] }
  *   { start: 8, end: 9, selectableSpanIndex: null, content: ' ', links: [] }
@@ -241,15 +241,15 @@ interface SelectableSlice extends TextSlice {
   links: Link[];
 }
 
-/** The slices of every text block of one Passage object. */
+/** The slices of every TextBlock of one Passage. */
 type SelectableSlices = Map<TextBlock, SelectableSlice[]>;
 
 export const selectableSlicesOf = (passage: Passage): SelectableSlices =>
   new Map(passage.textBlocks.map(textBlock => [textBlock, cutAtSelectableSpans(passage, textBlock)]));
 
 /**
- * A text block as alternating slices: the text before the first selectable
- * span, a selectable span, the text between, and so on. A slice with nothing
+ * A TextBlock as alternating slices: the text before the first
+ * SelectableSpan, a SelectableSpan, the text between, and so on. A slice with nothing
  * to show is dropped; a slice with no text may still hold an image.
  */
 function cutAtSelectableSpans(
@@ -302,7 +302,7 @@ function drawReadOnlyContent(props: SelectableTextProps, textBlock: TextBlock): 
   const inLink = (range: DisplayTextRange) => links.some(({ display }) => covers(display, range));
   return drawInline(textBlock.children, { ...textBlock.display, selectableSpanIndex: null }, {
     // Inside a link, labels are held back and added after the <a>, so that a
-    // category's name is not read out as part of the link text.
+    // Category's name is not read out as part of the link text.
     text: range => cutAt(range, [...now.ranges, ...answer]).map(piece => (
       <Fragment key={piece.start}>
         {drawSlice(props, { ...piece, selectableSpanIndex: null }, displayText.slice(piece.start, piece.end))}
@@ -337,7 +337,7 @@ const covers = (outer: DisplayTextRange, inner: DisplayTextRange) =>
 // One slice, in either drawing.
 
 /**
- * Draws one slice: a selectable span as a checkbox, other text as plain or
+ * Draws one slice: a SelectableSpan as a checkbox, other text as plain or
  * highlighted text. Every range in `now`, `next` and `answer` must either
  * cover the slice completely or not touch the slice.
  */
@@ -364,7 +364,7 @@ function drawSlice(props: SelectableTextProps, slice: TextSlice, content: ReactN
 interface Look {
   /** Whether the slice is selected in `next`, the answer that releasing the drag would give. */
   selected: boolean;
-  /** The colour of the slice's category (toneOf). */
+  /** The colour of the slice's Category (toneOf). */
   tone: number;
   /** Set while a drag would change the slice: releasing would select or clear the slice. */
   preview?: 'select' | 'clear';
@@ -372,7 +372,7 @@ interface Look {
 
 function lookOf({ passage, now, next }: SelectableTextProps, slice: TextSlice): Look {
   const { selectableSpanIndex } = slice;
-  // The slice's category in an answer; null when the slice is not selected there.
+  // The slice's Category in an answer; null when the slice is not selected there.
   const categoryIn = ({ selection, ranges }: SelectionWithRanges) => (selectableSpanIndex === null
     ? ranges.find(selected => covers(selected, slice))?.category ?? null
     : categoryOf(passage, selection, selectableSpanIndex));
@@ -391,11 +391,11 @@ function changeOf(before: string | null, after: string | null): Look['preview'] 
 }
 
 /**
- * Which highlight colour a category gets: its position in the declared list,
- * or 0 when the Passage object declares no categories. textselection.css has
+ * Which highlight colour a Category gets: its position in the declared list,
+ * or 0 when the Passage declares no Categories. textselection.css has
  * four colours.
  */
-export const toneOf = ({ categories }: Passage, category: string) =>
+export const toneOf = ({ categories }: Passage, category: Category) =>
   Math.max(0, categories.indexOf(category));
 
 /** Where a range of the correct answer covers the slice, wraps the content to style it by role. */
@@ -422,7 +422,7 @@ function drawHighlight({ editable }: SelectableTextProps, look: Look, content: R
   );
 }
 
-// The words after a slice: a category's name, or "also fine" / "not this" when
+// The words after a slice: a Category's name, or "also fine" / "not this" when
 // the correct answer is shown.
 
 /** i18n keys for the labels on optional and decoy text when the correct answer is shown. */
@@ -432,15 +432,15 @@ const ROLE_LABEL = { optional: 'answerOptional', decoy: 'answerDecoy' } as const
  * The labels for every selected range and every range of the correct answer
  * that ends inside `range`.
  *
- * A category label sits after its checkbox, not inside the checkbox's
- * <label>, so the category label describes the selectable span without
- * becoming part of the checkbox's name. Labels follow the stored answer
+ * A Category label sits after its checkbox, not inside the checkbox's
+ * <label>, so the Category label describes the SelectableSpan without
+ * becoming part of the checkbox's name. Labels follow the StoredSelection
  * (`now`), not the drag preview: adding a label shifts the text after it, and
  * text must not move under a pointer that is dragging.
  *
  * When the correct answer is shown, optional and decoy text get a label.
  * Required text does not; _TextSelectionInput.tsx lists required text below
- * the display text instead.
+ * the DisplayText instead.
  */
 function drawLabels(props: SelectableTextProps, range: DisplayTextRange): ReactNode {
   const { passage, now, answer, t } = props;
@@ -470,7 +470,7 @@ function drawLabels(props: SelectableTextProps, range: DisplayTextRange): ReactN
 const labelIdOf = ({ passage, id }: SelectableTextProps, { start, category }: SelectedRange) =>
   `${id}-category-${start}-${toneOf(passage, category)}`;
 
-/** The ids of a selectable span's category labels, for its checkbox's aria-describedby. */
+/** The ids of a SelectableSpan's Category labels, for its checkbox's aria-describedby. */
 function labelIdsOf(props: SelectableTextProps, selectable: DisplayTextRange): string | undefined {
   const { passage: { categories }, now } = props;
   if (!categories.length) return undefined;
@@ -491,7 +491,7 @@ interface InlineDrawing {
 /**
  * The portion of `nodes` that lies within `slice`, drawn. Null if no node
  * does. Markup that extends past the slice is cut at the slice's edge: for the
- * selectable span "words" in "*new words*", the result is <em>words</em>.
+ * SelectableSpan "words" in "*new words*", the result is <em>words</em>.
  */
 function drawInline(
   nodes: InlineNode[], slice: TextSlice, drawing: InlineDrawing,
@@ -514,12 +514,12 @@ function drawInlineNode(node: InlineNode, slice: TextSlice, drawing: InlineDrawi
     case 'break': return <br />;
     case 'cut': return null;
     // An image cannot be selected. An image's path is relative to the content
-    // root, whichever file the authored source is in.
+    // root, whichever file the AuthoredSource is in.
     // TODO(later): resolve a relative path, of an image or a link, against the
     // file that the path was authored in. Missing: where that file is. For the
     // OLX attribute src= the file is known only in authoring.loadPassage(), at
     // content load, which would have to resolve the path there (the provider's
-    // resolveRelativePath) and keep the result in the syntax tree. A link's
+    // resolveRelativePath) and keep the result in the SyntaxTree. A link's
     // href is passed on as written.
     case 'image':
       return <img src={resolveContentPath(node.src)!} alt={node.alt} draggable={false} />;
@@ -534,9 +534,9 @@ function drawInlineNode(node: InlineNode, slice: TextSlice, drawing: InlineDrawi
  * Whether a slice includes a node, given the node's range. For a node with
  * text: whether the slice and the node overlap. A node with no text, such as
  * an image, has an empty range; one that sits exactly at the edge of a
- * selectable span goes to the slice beside the selectable span, so that an
+ * SelectableSpan goes to the slice beside the SelectableSpan, so that an
  * image is never inside a checkbox's label unless the image is strictly inside
- * the selectable span.
+ * the SelectableSpan.
  */
 function takes(slice: TextSlice, { start, end }: DisplayTextRange): boolean {
   if (start < end) return slice.start < end && start < slice.end;
@@ -545,7 +545,7 @@ function takes(slice: TextSlice, { start, end }: DisplayTextRange): boolean {
     : slice.start < start && start < slice.end;
 }
 
-/** A link node of the syntax tree: its href and its range of the display text. */
+/** A link node of the SyntaxTree: its href and its range of the DisplayText. */
 type Link = Extract<InlineNode, { type: 'link' }>;
 
 /** The safe links among `nodes`, at any depth. */

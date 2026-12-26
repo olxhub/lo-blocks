@@ -4,19 +4,19 @@
 // TextSelectionInput.ts describes what the block stores and the invariants
 // that this component relies on; read that file first.
 //
-// The component reads the block's redux fields, obtains the Activity object
+// The component reads the block's redux fields, obtains the Activity
 // (authoring.ts), and lays out the block. On screen, top to bottom:
 //
 //   the prompt
-//   "Mark as"         the category for new selections; only with categories
-//   the display text  with the answer shown on it (_SelectableText.tsx)
+//   "Mark as"         the Category for new selections; only with Categories
+//   the DisplayText  with the answer shown on it (_SelectableText.tsx)
 //   "N selected"
 //   Your selections   a list with a way to change each (_SelectionControls.tsx); only
-//                     with categories
+//                     with Categories
 //   the correct answer, when the grader shows it
 //
 // The passage is drawn in one of two ways. While the answer can be changed,
-// it is the editable rendering: each selectable span is a native checkbox
+// it is the editable rendering: each SelectableSpan is a native checkbox
 // whose label is its text, set in ordinary headings, paragraphs and lists.
 // Otherwise it is the read-only rendering: plain prose with the selections
 // highlighted. That is what a read-only input shows (readonly="true"), and
@@ -26,7 +26,7 @@
 //
 //   a checkbox's change event   a click, a tap, the keyboard, a screen reader
 //   useDragSelection.ts               a drag with the mouse across several
-//                               selectable spans
+//                               SelectableSpans
 //
 // TODO(later): test with screen readers. None has been tried.
 
@@ -48,7 +48,7 @@ import { idsOf } from './ids';
 import { countSelected, decode, encode, isSelected, setRange, toStored } from './selection';
 import { withRanges, SelectableText, selectableSlicesOf, toneOf } from './_SelectableText';
 import { Radios, SelectionList } from './_SelectionControls';
-import { NO_CATEGORY, type SelectableSpanIndex } from './model';
+import { NO_CATEGORY, type Category, type SelectableSpanIndex } from './model';
 import { useDragSelection } from './useDragSelection';
 
 export default function TextSelectionInput(props: RuntimeProps) {
@@ -66,7 +66,7 @@ export default function TextSelectionInput(props: RuntimeProps) {
   );
   const { displayText, categories } = passage;
   // useMemo, for a stable identity: these are the children of the memoized
-  // SelectableControls. Without it every selectable span renders each time a
+  // SelectableControls. Without it every SelectableSpan renders each time a
   // drag reaches another one. Replay: derived from the passage alone.
   const slices = useMemo(() => selectableSlicesOf(passage), [passage]);
   const { t } = useBlockTranslation(props);
@@ -74,7 +74,7 @@ export default function TextSelectionInput(props: RuntimeProps) {
 
   // What is read and what is written differ. The block's `selection` selector
   // gives the list of spans that are selected in this passage, already
-  // normalized: stored spans that this passage cannot hold are left out. What
+  // normalized: StoredSpans that this passage cannot hold are left out. What
   // is stored is an object around such a list (selection.ts).
   const [spans, setSelection] = useFieldState(props, fields.selection);
   const [storedCategory, setActiveCategory] = useFieldState(props, fields.activeCategory, null);
@@ -83,7 +83,7 @@ export default function TextSelectionInput(props: RuntimeProps) {
 
   // --- Derived from the above at every render ---
   const selection = decode(passage, spans);
-  // The stored category if the passage still declares it, otherwise the first.
+  // The stored Category if the passage still declares it, otherwise the first.
   const activeCategory = categories.includes(storedCategory)
     ? storedCategory
     : categories[0] ?? NO_CATEGORY;
@@ -92,13 +92,13 @@ export default function TextSelectionInput(props: RuntimeProps) {
 
   // --- Handlers ---
   // The one way the answer changes. Takes the arguments of selection.setRange():
-  // the selectable spans `from` through `to` become `category`, or are cleared
+  // the SelectableSpans `from` through `to` become `category`, or are cleared
   // if it is null.
   //
-  // It edits the marks of this render. Those are current: the store and React
-  // process a write in microtasks, so the next render has happened before the
+  // It edits the LearnerSelection of this render. That LearnerSelection is
+  // current: the store and React process a write in microtasks, so the next render has happened before the
   // browser delivers the next event.
-  const edit = (from: SelectableSpanIndex, to: SelectableSpanIndex, category: string | null) => {
+  const edit = (from: SelectableSpanIndex, to: SelectableSpanIndex, category: Category | null) => {
     const next = encode(passage, setRange(passage, selection, from, to, category));
     // Writes nothing if the answer is unchanged, since the platform logs every
     // write. encode() is canonical, so equal answers are equal as JSON.
@@ -106,16 +106,16 @@ export default function TextSelectionInput(props: RuntimeProps) {
     setSelection(toStored(passage, next));
   };
 
-  // What pressing a selectable span will do to it. A press toggles: a
-  // selectable span selected in any category is cleared (null); an unselected
-  // one gets the active category.
+  // What pressing a SelectableSpan will do to it. A press toggles: a
+  // SelectableSpan selected in any Category is cleared (null); an unselected
+  // one gets the active Category.
   const categoryOnPress = (selectableSpanIndex: SelectableSpanIndex) =>
     (isSelected(selection, selectableSpanIndex) ? null : activeCategory);
   const { gesture, containerProps } = useDragSelection({
     passage,
     enabled: canEdit,
     categoryOnPress,
-    // The pressed selectable span is stored by its IDs, like the answer, and
+    // The pressed SelectableSpan is stored by its SpanIds, like the answer, and
     // not as an index.
     setAnchor: selectableSpanIndex => {
       const ids = selectableSpanIndex === null
@@ -127,7 +127,7 @@ export default function TextSelectionInput(props: RuntimeProps) {
   });
 
   // onToggle is a prop of every memoized SelectableControl, so it must be the
-  // same function at every render or every selectable span re-renders. But what a toggle
+  // same function at every render or every SelectableSpan re-renders. But what a toggle
   // does depends on the current answer. So onToggle never changes, and calls
   // through a ref that holds the latest render's handler.
   //
@@ -154,7 +154,7 @@ export default function TextSelectionInput(props: RuntimeProps) {
   if (error) return <DisplayError props={props} title="TextSelectionInput" message={error} />;
 
   // --- What is drawn ---
-  // `now` is the stored answer; `afterGesture` is what it would become if the
+  // `now` is the StoredSelection; `afterGesture` is what it would become if the
   // drag in progress were released. See SelectableTextProps in _SelectableText.tsx.
   const now = withRanges(passage, selection);
   const afterGesture = gesture

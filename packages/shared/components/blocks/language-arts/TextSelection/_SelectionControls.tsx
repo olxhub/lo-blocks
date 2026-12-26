@@ -1,26 +1,26 @@
 // packages/shared/components/blocks/language-arts/TextSelection/_SelectionControls.tsx
 //
 // The two React components of form controls that TextSelectionInput shows
-// outside the display text. (Terms: model.ts.) Both appear only when the
-// block's OLX attribute categories= declares at least one category.
+// outside the DisplayText. (Terms: model.ts.) Both appear only when the
+// block's OLX attribute categories= declares at least one Category.
 //
-//   Radios          A radio-button group above the display text. The learner
-//                   chooses the category that the next selection will get.
-//   SelectionList   A list below the display text, headed "Your selections".
-//                   Each row is one selected token span, with a menu that
-//                   changes its category and a button that clears it. With
+//   Radios          A radio-button group above the DisplayText. The learner
+//                   chooses the Category that the next selection will get.
+//   SelectionList   A list below the DisplayText, headed "Your selections".
+//                   Each row is one selected TokenSpan, with a menu that
+//                   changes its Category and a button that clears it. With
 //                   the list, a learner can review and correct an answer
-//                   without finding each word in the display text again,
+//                   without finding each word in the DisplayText again,
 //                   which matters most with a keyboard.
 
 import React, { useEffect, useId, useRef } from 'react';
 import type { SelectedRange } from './selection';
-import type { SelectableSpanIndex } from './model';
+import type { Category, SelectableSpanIndex } from './model';
 
 interface RadiosProps {
   /** The group's visible name. */
   legend: string;
-  /** `tone`, if given, colours the label as that category (toneOf in _SelectableText.tsx). */
+  /** `tone`, if given, colours the label as that Category (toneOf in _SelectableText.tsx). */
   options: { value: string; label: string; tone?: number }[];
   value: string;
   onChange: (value: string) => void;
@@ -53,25 +53,25 @@ export function Radios({ legend, options, value, onChange }: RadiosProps) {
 }
 
 interface SelectionListProps {
-  /** The selected token spans, in passage order. */
+  /** The selected TokenSpans, in passage order. */
   items: SelectedRange[];
-  categories: string[];
+  categories: Category[];
   t: (key: string, values?: Record<string, unknown>) => string;
   /**
-   * Called to change a token span's category, or with `category` null to remove it.
+   * Called to change a TokenSpan's Category, or with `category` null to remove it.
    * The arguments are those of selection.setRange().
    */
-  onChange: (from: SelectableSpanIndex, to: SelectableSpanIndex, category: string | null) => void;
+  onChange: (from: SelectableSpanIndex, to: SelectableSpanIndex, category: Category | null) => void;
 }
 
 export function SelectionList({ items, categories, t, onChange }: SelectionListProps) {
   const heading = useId();
   const group = useRef<HTMLDivElement>(null);
-  // Keeping keyboard focus across a change of category. Changing a token
-  // span's category can merge it with a neighbour, and then the menu that had
-  // focus no longer exists. So the handler notes a selectable span in the
-  // token span here, and once the new rows are rendered, the effect below
-  // focuses the row that now holds that selectable span.
+  // Keeping keyboard focus across a change of Category. Changing a
+  // TokenSpan's Category can merge it with a neighbour, and then the menu that had
+  // focus no longer exists. So the handler notes a SelectableSpan in the
+  // TokenSpan here, and once the new rows are rendered, the effect below
+  // focuses the row that now holds that SelectableSpan.
   //
   // useRef: holds a pending focus between an event and the next render.
   // Replay: focus is not in the log, so there is nothing to restore; nothing
@@ -101,8 +101,8 @@ export function SelectionList({ items, categories, t, onChange }: SelectionListP
       {items.length === 0 ? <p>{t('nothingSelected')}</p> : (
         <ul>
           {items.map(({ from, to, text, category }, i) => (
-            // The key cannot be `from` alone: a stored answer can have the same
-            // selectable span in two categories, as two rows.
+            // The key cannot be `from` alone: a StoredSelection can have the same
+            // SelectableSpan in two Categories, as two rows.
             <li key={`${from}-${items.slice(0, i).filter(item => item.from === from).length}`}>
               <span dir="auto">{text}</span>
               <select

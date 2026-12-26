@@ -28,7 +28,7 @@ describe('structure', () => {
 
     expect(getByRole('group', { name: 'Pick some.' })).toBeTruthy();
     expect(getByRole('heading', { level: 3 }).textContent).toBe('Tides');
-    // Emphasis crossing a cut is split; the selectable spans are not.
+    // Emphasis crossing a cut is split; the SelectableSpans are not.
     const [rises, falls] = Array.from(container.querySelectorAll('p label > span'));
     expect(rises.innerHTML).toBe('The <em>sea rises.</em>');
     expect(falls.innerHTML).toMatch(/^<em>It<\/em> falls<img [^>]*alt="moon"[^>]*>\.$/);
@@ -192,7 +192,7 @@ describe('target=', () => {
     fireEvent.click(box('Because.'));
     await waitFor(() => expect(container.textContent).toContain('✅'));
 
-    // "Because." is still there, with the same ID.
+    // "Because." is still there, with the same SpanId.
     write(EDITED);
     await waitFor(() => expect(selectable('I think so!')).toBeTruthy());
     expect(checked()).toEqual(['Because.']);

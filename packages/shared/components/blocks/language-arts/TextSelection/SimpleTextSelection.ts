@@ -15,8 +15,8 @@
 //   </CapaProblem>
 //
 // SimpleTextSelection has no React component and stores no learner state.
-// Learner state is stored under the three generated IDs, so the way those
-// IDs are formed must not change.
+// Learner state is stored under the OLX IDs of those three generated blocks, so the way those
+// OLX IDs are formed must not change.
 
 import { z } from 'zod';
 import { dev } from '@/lib/blocks';
@@ -27,7 +27,7 @@ import * as state from '@/lib/state';
 import { asDefinitionRef, joinDefinitionRef, parseLeafId, splitNs } from '@/lib/types/id-grammar';
 import { loadPassage, passageAttributes } from './authoring';
 
-// The endings of the generated IDs.
+// The endings of the three generated OLX IDs.
 const PROBLEM = parseLeafId('problem');
 const GRADER = parseLeafId('grader');
 const INPUT = parseLeafId('input');

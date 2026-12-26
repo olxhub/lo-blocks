@@ -402,7 +402,7 @@ it('takes no notice of an anchor left in the store', async () => {
 describe('links', () => {
   const links = (root: Element) => Array.from(root.querySelectorAll('[role="group"] a'))
     .map(link => [link.getAttribute('aria-label') ?? link.textContent, link.getAttribute('href')]);
-  // The same input twice: to mark, and then read-only.
+  // The same input twice: editable, and then read-only.
   const twice = (id: string, text: string, attributes = '') =>
     `<Vertical id="${id}_page">${inputOlx(id, text, attributes)}<Use ref="${id}" readonly="true"/></Vertical>`;
   const [marking, readOnly] = [0, 1].map(which =>
@@ -612,7 +612,7 @@ it('renders the selectable spans that change, not the passage of 700', async () 
     toggle: await during(() => clickWithMouse(selectable('word300'))),
   };
   expect(checked()).toHaveLength(12);
-  // Protects: a change renders the selectable spans it touches, a few times each, and never the passage.
+  // Protects: a change renders the SelectableSpans it touches, a few times each, and never the passage.
   const touched = { press: 1, move: 1, jump: 9, release: 11, toggle: 1 };
   const RENDERS_EACH = 5;
   for (const [step, selectableSpans] of Object.entries(touched)) {

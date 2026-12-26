@@ -1,47 +1,47 @@
 // packages/shared/components/blocks/language-arts/TextSelection/passage.ts
 //
-// Converts an authored source into an Activity object. (Terms: model.ts.)
+// Converts an AuthoredSource into an Activity. (Terms: model.ts.)
 //
-//   authored source  --parse()-->  syntax tree  --buildActivity()-->  Activity
+//   AuthoredSource  --parse()-->  SyntaxTree  --buildActivity()-->  Activity
 //
 // parse() runs the grammar (textSelection.pegjs). buildActivity() computes
-// three things from the syntax tree, each from the one before:
+// three things from the SyntaxTree, each from the one before:
 //
-//   1. Display text      The text to select in, without its markup.
-//   2. Tokens            The words of the display text.
-//   3. Selectable spans  What one click selects, which depends on the OLX
-//                        attribute pick=. Each selectable span gets a role
+//   1. DisplayText      The text to select in, without its markup.
+//   2. Tokens            The words of the DisplayText.
+//   3. SelectableSpans  What one click selects, which depends on the OLX
+//                        attribute pick=. Each SelectableSpan gets a role
 //                        from the answer key.
 //
 // buildActivity() then passes the result to validation.ts. The React
-// components and the graders read only the Activity object. None of them
-// reads the authored source.
+// components and the graders read only the Activity. None of them
+// reads the AuthoredSource.
 //
-// Example. The second section of an authored source is
+// Example. The second section of an AuthoredSource is
 //
 //   [Feedback helps.] § Praise *alone* does not.
 //
-//   display text   "Feedback helps. Praise alone does not."
-//   tokens         Feedback, helps, Praise, alone, does, not
-//   key            one required key span: tokens 0-1
-//   selectable spans, by pick=
-//     piece          six, one per token; the first two are required
+//   DisplayText   "Feedback helps. Praise alone does not."
+//   Tokens         Feedback, helps, Praise, alone, does, not
+//   key            one required KeySpan: Tokens 0-1
+//   SelectableSpans, by pick=
+//     piece          six, one per Token; the first two are required
 //     between-cuts   "Feedback helps." (required), "Praise alone does not."
 //     bracketed      "Feedback helps", and nothing else can be selected
 //     block          the whole paragraph. That mixes required text with
 //                    other text, so validation refuses it.
 //
-// buildActivity() builds the Passage object even when the authored source
+// buildActivity() builds the Passage even when the AuthoredSource
 // makes no sense. validation.ts then reports what is wrong, and
-// buildActivity() returns no Activity object if any report is an error.
+// buildActivity() returns no Activity if any report is an error.
 
 import * as grammar from './_textSelectionParser';
 import { generateTokenIds } from './ids';
 import {
   intersect, isCovered, isKey, meet, nodesIn, NOWHERE, tokenIndices, type Activity,
-  type Diagnostic, type InlineNode, type KeyNode, type KeySpan, type LeafNode, type Passage,
-  type PassageOptions, type PickRule, type SelectableSpan, type TextBlock, type DisplayTextRange,
-  type Token, type TokenSpan, type SyntaxTree, type Unplaced,
+  type AuthoredSource, type Diagnostic, type DisplayTextRange, type InlineNode, type KeyNode,
+  type KeySpan, type LeafNode, type Passage, type PassageOptions, type PickRule, type SelectableSpan,
+  type SyntaxTree, type TextBlock, type Token, type TokenSpan, type Unplaced,
 } from './model';
 import { error, validate } from './validation';
 
@@ -49,7 +49,7 @@ import { error, validate } from './validation';
  * Source to tree: syntax only. An author's mistakes never throw: they come
  * back as diagnostics, with as much of the tree as could be read.
  */
-export function parse(source: string): { tree: SyntaxTree; diagnostics: Diagnostic[] } {
+export function parse(source: AuthoredSource): { tree: SyntaxTree; diagnostics: Diagnostic[] } {
   try {
     return grammar.parse(source, { recover: true });
   } catch (e) {
@@ -117,10 +117,10 @@ function treeOfText(text: string): SyntaxTree {
 
 const isLeaf = (node: InlineNode | Unplaced<InlineNode>) => !('children' in node);
 
-// --- Display text ---
+// --- DisplayText ---
 
 /**
- * Step 1. Builds the display text, and gives every node of the tree its range
+ * Step 1. Builds the DisplayText, and gives every node of the tree its range
  * in it.
  *
  * Spaces are tidied on the way: a run of spaces becomes one, and spaces at
@@ -131,7 +131,7 @@ function layOut(textBlocks: Unplaced<TextBlock>[]): { displayText: string; textB
   let displayText = '';
   const placed = textBlocks.map(textBlock => {
     const leaves = nodesIn([textBlock]).filter(isLeaf) as Unplaced<LeafNode>[];
-    // A text block of only images adds nothing, not even a separator.
+    // A TextBlock of only images adds nothing, not even a separator.
     const visible = leaves.some(leaf => leaf.type === 'text' && leaf.value.trim());
     if (visible && displayText) displayText += '\n\n';
     const start = displayText.length;
@@ -146,7 +146,7 @@ function layOut(textBlocks: Unplaced<TextBlock>[]): { displayText: string; textB
   return { displayText, textBlocks: placed };
 }
 
-/** What each leaf of a text block adds to the display text. */
+/** What each leaf of a TextBlock adds to the DisplayText. */
 function displayStrings(leaves: Unplaced<LeafNode>[]): string[] {
   const strings: string[] = [];
   // False at the start of a line and after a space: a space here would double up.
@@ -192,19 +192,19 @@ function place(
 
 // --- Step 2. Tokens ---
 //
-// A token is what a reader would point at as one thing: a word, a number, a
-// URL. Punctuation, whitespace and emoji are not tokens.
+// A Token is what a reader would point at as one thing: a word, a number, a
+// URL. Punctuation, whitespace and emoji are not Tokens.
 //
-// Stored answers refer to tokens by IDs, which are generated from their text
-// (ids.ts). So if these rules split a passage differently, the IDs in existing
-// answers no longer refer to the same tokens, or to any. That is why
+// StoredSelections refer to Tokens by SpanIds, which are generated from their text
+// (ids.ts). So if these rules split a passage differently, the SpanIds in existing
+// answers no longer refer to the same Tokens, or to any. That is why
 // the rules are explicit regexes and not Intl.Segmenter, whose output varies
 // between browsers and Node versions.
 //
 // TODO(later): Chinese, Japanese and Thai need another rule: here an unspaced
-// run of text is one token.
+// run of text is one Token.
 
-// A URL or DOI is one token. It ends in a letter, digit or slash, which leaves
+// A URL or DOI is one Token. It ends in a letter, digit or slash, which leaves
 // out the sentence's own punctuation.
 const URL_PATTERN = String.raw`https?:\/\/[^\s<>"“”—]*[\p{L}\p{N}\/]`;
 const DOI_PATTERN = String.raw`10\.\p{Nd}{4,9}\/[^\s<>"“”—]*[\p{L}\p{N}]`;
@@ -235,8 +235,8 @@ const TOKEN = new RegExp(
 );
 
 /**
- * The tokens of the display text, in order. They do not overlap and none is
- * empty. None contains whitespace, so none crosses a text block.
+ * The Tokens of the DisplayText, in order. They do not overlap and none is
+ * empty. None contains whitespace, so none crosses a TextBlock.
  */
 function tokenize(displayText: string, textBlocks: TextBlock[]): Token[] {
   const words = Array.from(displayText.matchAll(TOKEN));
@@ -249,9 +249,9 @@ function tokenize(displayText: string, textBlocks: TextBlock[]): Token[] {
   });
 }
 
-// --- Step 3. The key and the selectable spans ---
+// --- Step 3. The key and the SelectableSpans ---
 
-/** The tokens that a range of text touches, as a token span. Null if it touches none. */
+/** The Tokens that a range of text touches, as a TokenSpan. Null if it touches none. */
 function spanTouching(range: DisplayTextRange, tokens: Token[]): TokenSpan | null {
   const touched = tokenIndices(tokens).filter(i => intersect(tokens[i], range));
   return touched.length ? { first: touched[0], last: touched[touched.length - 1] } : null;
@@ -265,15 +265,15 @@ function keySpanOf({ role, id, category, display }: KeyNode, tokens: Token[]): K
 function findSelectableSpans(
   { displayText, textBlocks, tokens, key }: Pick<Passage, 'displayText' | 'textBlocks' | 'tokens' | 'key'>, pick: PickRule,
 ): (TokenSpan & DisplayTextRange)[] {
-  // A token span with its text range: from its first token through its last,
+  // A TokenSpan with its text range: from its first Token through its last,
   // with no punctuation around them.
   const bare = ({ first, last }: TokenSpan) =>
     ({ first, last, start: tokens[first].start, end: tokens[last].end });
-  // 'piece' and 'block' are pick= values as authors write them: a token and
-  // a text block (PickRule in model.ts).
+  // 'piece' and 'block' are pick= values as authors write them: a Token and
+  // a TextBlock (PickRule in model.ts).
   switch (pick) {
     case 'piece': return tokenIndices(tokens).map(i => bare({ first: i, last: i }));
-    // Disjoint and ascending, as selectable spans must be: the grammar reports
+    // Disjoint and ascending, as SelectableSpans must be: the grammar reports
     // nested brackets.
     case 'bracketed': return key.map(bare);
     case 'block': return stretches(textBlocks.map(textBlock => textBlock.display), tokens, displayText);
@@ -282,7 +282,7 @@ function findSelectableSpans(
 }
 
 /**
- * The ranges of a text block between its cuts: authored § marks and line breaks.
+ * The ranges of a TextBlock between its cuts: authored § marks and line breaks.
  * TODO(later): stretches found by a sentence splitter or an author's pattern.
  */
 function betweenCuts(textBlock: TextBlock): DisplayTextRange[] {
@@ -293,8 +293,8 @@ function betweenCuts(textBlock: TextBlock): DisplayTextRange[] {
 }
 
 /**
- * One selectable span per range. A range with no tokens in it, such as a line
- * holding only "…", is not a selectable span.
+ * One SelectableSpan per range. A range with no Tokens in it, such as a line
+ * holding only "…", is not a SelectableSpan.
  */
 function stretches(ranges: DisplayTextRange[], tokens: Token[], displayText: string): (TokenSpan & DisplayTextRange)[] {
   return ranges.flatMap(range => {
@@ -306,7 +306,7 @@ function stretches(ranges: DisplayTextRange[], tokens: Token[], displayText: str
 }
 
 /**
- * The text of a stretch as displayed: from its first token to its last, plus
+ * The text of a stretch as displayed: from its first Token to its last, plus
  * any punctuation attached to them without a space. `"Really?" she asked.`
  * keeps both quotation marks and the full stop.
  */
@@ -319,12 +319,12 @@ function withPunctuation({ first, last }: TokenSpan, within: DisplayTextRange, t
 }
 
 /**
- * A selectable span's role, from the key spans it touches. If any is required,
- * the selectable span is required; otherwise if any is a decoy, it is a decoy.
- * It is optional only if optional key spans cover every one of its tokens.
+ * A SelectableSpan's role, from the KeySpans it touches. If any is required,
+ * the SelectableSpan is required; otherwise if any is a decoy, it is a decoy.
+ * It is optional only if optional KeySpans cover every one of its Tokens.
  * Otherwise it is neutral.
  *
- * A selectable span that mixes required text with neutral or decoy text also
+ * A SelectableSpan that mixes required text with neutral or decoy text also
  * comes out as `required` here. That is an authoring error, which
  * validation.checkSelectableSpans() reports.
  */
