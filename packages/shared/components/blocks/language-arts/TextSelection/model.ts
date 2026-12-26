@@ -25,10 +25,25 @@
 //     What the author wrote inside the tag: every section, with its markup.
 //       'Select the verb.\n---\nDogs [bark|sound:verb] *loudly*.'
 //
+//   AuthoredSourceRange  { start, end }
+//     Some characters of the AuthoredSource: where an error message points.
+//     The range of "[bark|sound:verb]":
+//       { start: 26, end: 43 }
+//
 //   SyntaxTree           { prompt, passage, rules, feedback }
 //     What the grammar (textSelection.pegjs) returns for one AuthoredSource.
+//     Each node has its AuthoredSourceRange in `source`.
 //       { prompt: 'Select the verb.',
-//         passage: { textBlocks: [{ type: 'paragraph', children: [...] }] },
+//         passage: { textBlocks: [{ type: 'paragraph', children: [
+//           { type: 'text', value: 'Dogs ', source: { start: 21, end: 26 } },
+//           { type: 'key', role: 'required', id: 'sound', category: 'verb',
+//             source: { start: 26, end: 43 },
+//             children: [{ type: 'text', value: 'bark', source: ... }] },
+//           { type: 'text', value: ' ', source: ... },
+//           { type: 'emphasis', source: ...,
+//             children: [{ type: 'text', value: 'loudly', source: ... }] },
+//           { type: 'text', value: '.', source: ... },
+//         ] }] },
 //         rules: [], feedback: [] }
 //
 //   DisplayText          string
@@ -43,8 +58,17 @@
 //
 //   TextBlock            a SyntaxTree node with a DisplayTextRange
 //     One paragraph, heading, block quote or list item of the DisplayText.
-//     The example has one, a paragraph:
-//       { type: 'paragraph', display: { start: 0, end: 17 }, children: [...] }
+//     A TextBlock is the SyntaxTree's node with one field added, to it and to
+//     every node under it: `display`, the node's DisplayTextRange. The
+//     example has one TextBlock, a paragraph:
+//       { type: 'paragraph', source: ..., display: { start: 0, end: 17 },
+//         children: [
+//           { type: 'text', value: 'Dogs ', source: ...,
+//             display: { start: 0, end: 5 } },
+//           { type: 'key', role: 'required', id: 'sound', category: 'verb',
+//             source: ..., display: { start: 5, end: 9 }, children: [...] },
+//           ...and the other three nodes, as in the SyntaxTree
+//         ] }
 //
 //   Token                DisplayTextRange & { textBlock, id }
 //     One word of the DisplayText. The example has three: "Dogs", "bark" and
