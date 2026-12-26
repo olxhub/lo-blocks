@@ -67,7 +67,8 @@ export type LearnerSelection = ReadonlySet<string>;
 type CategorizedSpan = { tokenSpan: TokenSpan; category: Category };
 
 // One member of a LearnerSelection, as a string so that a LearnerSelection can
-// be a Set: "3:verb", or "3:" with no Category. A Category's name cannot contain a colon (authoring.ts checks).
+// be a Set: "3:verb", or "3:" with no Category. A Category's name cannot
+// contain a colon (authoring.ts checks).
 const memberOf = (selectableSpanIndex: SelectableSpanIndex, category: Category) =>
   `${selectableSpanIndex}:${category}`;
 // The cast is safe: memberOf() wrote the number from a SelectableSpanIndex.
@@ -93,7 +94,7 @@ export const encode = (passage: Passage, selection: LearnerSelection): StoredSpa
 
 /**
  * A StoredSpan, with plain strings where StoredSpan (model.ts) has SpanIds: what
- * is in storage may not be the SpanId of anything in this passage.
+ * is in storage may not be the SpanId of anything in this Passage.
  */
 const untrustedSpanSchema = z.object({
   first: z.string(),
@@ -114,8 +115,8 @@ export const untrustedSpansSchema = z.array(untrustedSpanSchema.nullable().catch
   .catch([]);
 
 /**
- * 2. Categories. Drops a span whose Category the passage does not declare. If
- * the passage declares none, every span is kept and its Category ignored.
+ * 2. Categories. Drops a span whose Category the Passage does not declare. If
+ * the Passage declares none, every span is kept and its Category ignored.
  */
 function checkCategories(
   { categories }: Passage, spans: UntrustedSpan[],
@@ -199,7 +200,10 @@ function extendsSpan(
     && !displayText.slice(tokens[last].end, tokens[next].start).includes('\n');
 }
 
-/** 6. Writing. One StoredSpan per TokenSpan, in passage order, each with its SpanIds. */
+/**
+ * 6. Writing. One StoredSpan per TokenSpan, in the order of the DisplayText,
+ * each with its SpanIds.
+ */
 function writeSpans(passage: Passage, spans: CategorizedSpan[]): StoredSpan[] {
   return inOrder(passage, spans).map(({ tokenSpan, category }) => ({
     ...idsOf(passage, tokenSpan),
@@ -207,7 +211,7 @@ function writeSpans(passage: Passage, spans: CategorizedSpan[]): StoredSpan[] {
   }));
 }
 
-/** By position in the passage; at the same position, by declared order of Category. */
+/** By position in the DisplayText; at the same position, by declared order of Category. */
 function inOrder(passage: Passage, spans: CategorizedSpan[]): CategorizedSpan[] {
   const rank = ({ category }: CategorizedSpan) => passage.categories.indexOf(category);
   return [...spans].sort((a, b) => a.tokenSpan.first - b.tokenSpan.first || rank(a) - rank(b));
@@ -243,7 +247,7 @@ export function countSelected(selection: LearnerSelection): number {
  * One selected TokenSpan, in the form the renderer draws: its range of the
  * DisplayText, the text itself, and its first and last SelectableSpans
  * (`from`, `to`).
- * `category` is NO_CATEGORY when the passage declares none.
+ * `category` is NO_CATEGORY when the Passage declares none.
  */
 export interface SelectedRange extends DisplayTextRange {
   from: SelectableSpanIndex;
@@ -273,17 +277,17 @@ export function selectedRanges(passage: Passage, selection: LearnerSelection): S
  * The one editing operation: a click, a drag and a keyboard toggle all end
  * here. Afterwards, every SelectableSpan from `from` through `to` (inclusive,
  * in either order) is selected in `category` and no other, or, if `category`
- * is null, is not selected. Pass NO_CATEGORY when the passage declares none.
+ * is null, is not selected. Pass NO_CATEGORY when the Passage declares none.
  *
  *   setRange(passage, selection, 3, 4, NO_CATEGORY)   select "words" and "quickly"
  *   setRange(passage, selection, 3, 3, null)          clear "words"
  *
- * Indices outside the passage are clamped to it.
+ * Indices outside Passage.selectableSpans are clamped to it.
  */
 export function setRange(
   passage: Passage, selection: LearnerSelection, from: SelectableSpanIndex, to: SelectableSpanIndex, category: Category | null,
 ): LearnerSelection {
-  // A Category that the passage does not declare changes nothing.
+  // A Category that the Passage does not declare changes nothing.
   if (category !== null && !categoriesOf(passage).includes(category)) return selection;
   // An index can come from the page (useDragSelection.ts), so it is checked.
   if (!Number.isInteger(from) || !Number.isInteger(to)) return selection;
@@ -296,49 +300,50 @@ export function setRange(
 
 // --- The StoredSelection ---
 //
-// The value of the field `selection`: the learner's answer as it is stored.
+// The value of the field `selection`: what the learner selected, as it is stored.
 //
 //   { spans: [{ first: '#words', last: '#quickly' }], fingerprint: '79c605b3' }
 //
 // `spans` says what is selected (ids.ts, and above), and `fingerprint` which
-// text it was selected in. They are one value, so one write records an answer
+// text it was selected in. They are one value, so one write records both
 // and the two cannot disagree.
 //
-// The passage can change after an answer is stored: an author edits it, it is
+// The Passage can change after a StoredSelection is written: an author edits it, it is
 // shown in another language, or, with target=, the learner edits their own
-// text. migrate() below decides what an old answer means on the new text.
+// text. migrate() below decides what an old StoredSelection means on the new DisplayText.
 //
-// The fingerprint records which text the answer was made on. The rule in use
-// today does not read it; the other rule below does. It is stored so that any
-// rule, and an analyst, can tell that the text has changed.
+// The fingerprint records which DisplayText the StoredSelection was made on.
+// The rule in use today does not read the fingerprint; the other rule below
+// does. The fingerprint is stored so that any rule, and an analyst, can tell
+// that the DisplayText has changed.
 
 
-/** What storage may hold. Anything of another shape is read as no answer. */
+/** What storage may hold. Anything of another shape is read as nothing selected. */
 const untrustedSelectionSchema = z.object({
   spans: untrustedSpansSchema,
   fingerprint: z.string(),
 });
 
 /**
- * A short hash of the passage's DisplayText.
+ * A short hash of the Passage's DisplayText.
  *
  * This is the platform's FNV-1a, 32 bits in hex. It is synchronous and gives
  * the same result in every browser and session. Two different texts get the
- * same hash with a chance of 1 in 2^32; an answer made on one would then be
+ * same hash with a chance of 1 in 2^32; a StoredSelection made on one would then be
  * read on the other.
  */
 export const fingerprintOf = ({ displayText }: Passage): string => epochOf(displayText);
 
-// --- Migration: what a StoredSelection means on a passage that has changed ---
+// --- Migration: what a StoredSelection means on a Passage that has changed ---
 //
 // We do not yet know the right rule, and want to experiment. So there is more
 // than one rule here, and a constant that picks one. Keeping two alive is
 // deliberate: it keeps the code honest that the rule can be swapped, where a
 // single rule would soon be assumed everywhere.
 //
-// A rule gets the passage as it is now and the StoredSelection, and returns the
+// A rule gets the Passage as it is now and the StoredSelection, and returns the
 // spans that still apply. readStored() normalizes what it returns, which drops
-// every span with a SpanId that the passage does not have. A rule must be pure:
+// every span with a SpanId that the Passage does not have. A rule must be pure:
 // reading never writes, so the StoredSelection is left as it was.
 
 type MigrationRule = (
@@ -365,10 +370,10 @@ export const MIGRATION_RULES = {
   keepWhileIdsExist: (_passage, { spans }) => spans,
 
   /**
-   * Keep the answer only on exactly the text it was made on, by its
-   * fingerprint. Never wrong about which words are selected, but an author's
+   * Keep the StoredSpans only on exactly the DisplayText they were made on,
+   * by the fingerprint. Never wrong about which words are selected, but an author's
    * typo fix, a change of language or one keystroke in a learner's draft
-   * empties the answer.
+   * leaves nothing selected.
    */
   exactTextOnly: (passage, { spans, fingerprint }) =>
     (fingerprint === fingerprintOf(passage) ? spans : []),
@@ -382,12 +387,12 @@ export const MIGRATION_RULES = {
  */
 export const migrate: MigrationRule = MIGRATION_RULES.keepWhileIdsExist;
 
-/** Any stored value, as the canonical list of the spans that are selected in this passage. */
+/** Any stored value, as the canonical list of the spans that are selected in this Passage. */
 export function readStored(passage: Passage, stored: unknown): StoredSpan[] {
   const { data } = untrustedSelectionSchema.safeParse(stored);
   return data ? normalize(passage, migrate(passage, data)) : [];
 }
 
-/** The value to store for an answer made on this passage. `spans` come from encode(). */
+/** The StoredSelection for StoredSpans made on this Passage. `spans` come from encode(). */
 export const toStored = (passage: Passage, spans: StoredSpan[]): StoredSelection =>
   ({ spans, fingerprint: fingerprintOf(passage) });

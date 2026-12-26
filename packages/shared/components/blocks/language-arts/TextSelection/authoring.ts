@@ -63,7 +63,7 @@ export const passageAttributes = {
  */
 interface PassageKids {
   type: 'parsed';
-  /** Null with target=: the passage is not known until run time. */
+  /** Null with target=: the Passage is not known until run time. */
   parsed: Activity | null;
 }
 
@@ -80,7 +80,7 @@ const EXCERPT_LENGTH = 90;
 /**
  * A diagnostic as an author reads it:
  *
- *   Line 4: The SpanId "claim" is already used in this passage.
+ *   Line 4: The ID "claim" is already used in this passage.
  *       …evidence for the [second claim|claim] is weaker…
  */
 function formatDiagnostic({ message, source: at }: Diagnostic, source: string): string {
@@ -95,8 +95,8 @@ function formatDiagnostic({ message, source: at }: Diagnostic, source: string): 
 }
 
 /**
- * The block's parser, run by the platform at content load. Reads the passage
- * from the element's text or from src=, and returns the activity as kids.
+ * The block's parser, run by the platform at content load. Reads the
+ * AuthoredSource from the element's text or from src=, and returns the Activity as kids.
  *
  * `ctx` is the platform's child-parser context. An authoring error is thrown,
  * and the platform shows it in place of the block. Warnings are added to
@@ -158,7 +158,7 @@ export const parsedOf = (props: RuntimeProps) => (props.kids as unknown as Passa
 const textOf = (targetText: unknown) => (typeof targetText === 'string' ? targetText : '');
 
 /**
- * The activity, however the passage was given: `parsed` if content load built
+ * The Activity, however the AuthoredSource was given: `parsed` if content load built
  * one, otherwise (target=) one built now from `targetText`, the target
  * block's current value. `pick` and `categories` are the attributes as
  * authored.

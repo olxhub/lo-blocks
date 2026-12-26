@@ -9,20 +9,20 @@
 //
 //   the prompt
 //   "Mark as"         the Category for new selections; only with Categories
-//   the DisplayText  with the answer shown on it (_SelectableText.tsx)
+//   the DisplayText   with the LearnerSelection shown on it (_SelectableText.tsx)
 //   "N selected"
 //   Your selections   a list with a way to change each (_SelectionControls.tsx); only
 //                     with Categories
 //   the correct answer, when the grader shows it
 //
-// The passage is drawn in one of two ways. While the answer can be changed,
-// it is the editable rendering: each SelectableSpan is a native checkbox
+// The DisplayText is drawn in one of two ways. While the learner can change what is
+// selected, it is the editable rendering: each SelectableSpan is a native checkbox
 // whose label is its text, set in ordinary headings, paragraphs and lists.
 // Otherwise it is the read-only rendering: plain prose with the selections
 // highlighted. That is what a read-only input shows (readonly="true"), and
-// what is shown with the answer. The learner has no switch between them.
+// what is shown with the correct answer. The learner has no switch between them.
 //
-// The answer changes in exactly one function, edit(). Two paths lead to it:
+// The StoredSelection changes in exactly one function, edit(). Two paths lead to it:
 //
 //   a checkbox's change event   a click, a tap, the keyboard, a screen reader
 //   useDragSelection.ts               a drag with the mouse across several
@@ -56,9 +56,9 @@ export default function TextSelectionInput(props: RuntimeProps) {
   const { fields, target, pick, categories: declared } = props;
   const parsed = parsedOf(props);
   const { value: targetText, error } = useValue(props, { target: target ?? null, fallback: '' });
-  // useMemo, for a stable identity: `slices` below is built per passage, and with
+  // useMemo, for a stable identity: `slices` below is built per Passage, and with
   // target= every render would otherwise build a new one. Benchmark: building a
-  // 2,000-word passage takes 1.7 ms. Replay: derived from content, attributes
+  // 2,000-word Passage takes 1.7 ms. Replay: derived from content, attributes
   // and the target's value, all of which a replay has.
   const { prompt, passage } = useMemo(
     () => activityOf(parsed, targetText, pick, declared),
@@ -67,14 +67,14 @@ export default function TextSelectionInput(props: RuntimeProps) {
   const { displayText, categories } = passage;
   // useMemo, for a stable identity: these are the children of the memoized
   // SelectableControls. Without it every SelectableSpan renders each time a
-  // drag reaches another one. Replay: derived from the passage alone.
+  // drag reaches another one. Replay: derived from the Passage alone.
   const slices = useMemo(() => selectableSlicesOf(passage), [passage]);
   const { t } = useBlockTranslation(props);
   const id = useId();
 
   // What is read and what is written differ. The block's `selection` selector
-  // gives the list of spans that are selected in this passage, already
-  // normalized: StoredSpans that this passage cannot hold are left out. What
+  // gives the list of spans that are selected in this Passage, already
+  // normalized: StoredSpans that this Passage cannot hold are left out. What
   // is stored is an object around such a list (selection.ts).
   const [spans, setSelection] = useFieldState(props, fields.selection);
   const [storedCategory, setActiveCategory] = useFieldState(props, fields.activeCategory, null);
@@ -83,15 +83,15 @@ export default function TextSelectionInput(props: RuntimeProps) {
 
   // --- Derived from the above at every render ---
   const selection = decode(passage, spans);
-  // The stored Category if the passage still declares it, otherwise the first.
+  // The stored Category if the Passage still declares it, otherwise the first.
   const activeCategory = categories.includes(storedCategory)
     ? storedCategory
     : categories[0] ?? NO_CATEGORY;
-  // The answer may be changed, so the editable rendering is drawn.
+  // The learner may change what is selected, so the editable rendering is drawn.
   const canEdit = !readOnly && !showAnswer;
 
   // --- Handlers ---
-  // The one way the answer changes. Takes the arguments of selection.setRange():
+  // The one way the StoredSelection changes. Takes the arguments of selection.setRange():
   // the SelectableSpans `from` through `to` become `category`, or are cleared
   // if it is null.
   //
@@ -100,8 +100,9 @@ export default function TextSelectionInput(props: RuntimeProps) {
   // browser delivers the next event.
   const edit = (from: SelectableSpanIndex, to: SelectableSpanIndex, category: Category | null) => {
     const next = encode(passage, setRange(passage, selection, from, to, category));
-    // Writes nothing if the answer is unchanged, since the platform logs every
-    // write. encode() is canonical, so equal answers are equal as JSON.
+    // Writes nothing if the StoredSpans are unchanged, since the platform logs
+    // every write. encode() is canonical, so an equal LearnerSelection is equal
+    // as JSON.
     if (JSON.stringify(next) === JSON.stringify(spans)) return;
     setSelection(toStored(passage, next));
   };
@@ -115,7 +116,7 @@ export default function TextSelectionInput(props: RuntimeProps) {
     passage,
     enabled: canEdit,
     categoryOnPress,
-    // The pressed SelectableSpan is stored by its SpanIds, like the answer, and
+    // The pressed SelectableSpan is stored by its SpanIds, like a StoredSpan, and
     // not as an index.
     setAnchor: selectableSpanIndex => {
       const ids = selectableSpanIndex === null
@@ -128,7 +129,7 @@ export default function TextSelectionInput(props: RuntimeProps) {
 
   // onToggle is a prop of every memoized SelectableControl, so it must be the
   // same function at every render or every SelectableSpan re-renders. But what a toggle
-  // does depends on the current answer. So onToggle never changes, and calls
+  // does depends on the current LearnerSelection. So onToggle never changes, and calls
   // through a ref that holds the latest render's handler.
   //
   // Replay: the ref holds no state of its own. Its content is rebuilt from
@@ -161,7 +162,7 @@ export default function TextSelectionInput(props: RuntimeProps) {
     ? withRanges(passage, setRange(passage, selection, gesture.from, gesture.to, gesture.category))
     : now;
   const answer = showAnswer ? answerRanges(passage) : [];
-  // The required answer ranges, listed in words below the passage.
+  // The required ranges of the correct answer, listed in words below the DisplayText.
   const correct = answer.filter(({ role }) => role === 'required');
 
   const editableClass = canEdit ? ' lo-text-selection__passage--editable' : '';

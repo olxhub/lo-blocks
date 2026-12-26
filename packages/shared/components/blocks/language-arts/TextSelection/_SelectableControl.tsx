@@ -1,7 +1,7 @@
 // packages/shared/components/blocks/language-arts/TextSelection/_SelectableControl.tsx
 //
 // The React component for one SelectableSpan while the learner can change
-// the answer. (Terms: model.ts.) The component is an HTML checkbox whose
+// what is selected. (Terms: model.ts.) The component is an HTML checkbox whose
 // <label> is the SelectableSpan's text. A screen reader announces, for
 // example, "forget, checkbox, not checked". The <input> is visually hidden,
 // and textselection.css styles the label's text to show whether the
@@ -48,13 +48,13 @@ function forwardClick(event: MouseEvent<HTMLLabelElement>) {
   checkbox.click();
 }
 
-// Keyboard: every checkbox is a tab stop. That is slow in a long passage,
+// Keyboard: every checkbox is a tab stop. That is slow in a long DisplayText,
 // which is why the block has a "skip the passage" link, but it is the
 // behaviour screen readers expect of checkboxes.
 // TODO(later): one tab stop for a group of words, with arrow keys inside it,
 // once that has been tested with screen readers.
 //
-// memo: avoids re-rendering every SelectableSpan. A passage can have
+// memo: avoids re-rendering every SelectableSpan. A Passage can have
 // hundreds, and a drag re-renders the block at every word it crosses. With
 // memo, only the SelectableSpans whose look changes re-render (a test checks
 // this with 700).

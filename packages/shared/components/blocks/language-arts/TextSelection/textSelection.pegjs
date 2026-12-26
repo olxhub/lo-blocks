@@ -351,7 +351,7 @@ Properties "properties by ID"
     }
 FeedbackById "id & id: feedback"
   = ids:IdReference|1.., "&"| ":" text:Feedback { return { ids, text, source: here() }; }
-// Any text: validation.ts reports a name that no KeySpan in the passage has.
+// Any text: validation.ts reports a name that no KeySpan has.
 IdReference = [^&:\r\n]* { return text().trim(); }
 
 // ─── Lines and characters ───────────────────────────────────────────────────

@@ -1,8 +1,8 @@
 // packages/shared/components/blocks/language-arts/TextSelection/TextSelectionGrader.ts
 //
 // The OLX block definition of TextSelectionGrader. A TextSelectionGrader
-// grades the answer in one TextSelectionInput against that input's answer
-// key: the text that the author bracketed as [required], {optional} or
+// grades what the learner selected in one TextSelectionInput against that
+// input's answer key: the text that the author bracketed as [required], {optional} or
 // ~~decoy~~. The input is the grader's child block, or the block that the
 // grader's OLX attribute target= names. (Terms: model.ts.)
 //
@@ -10,7 +10,7 @@
 //     <TextSelectionInput>...</TextSelectionInput>
 //   </TextSelectionGrader>
 //
-// grading.ts compares the answer with the answer key and computes a score.
+// grading.ts compares the LearnerSelection with the answer key and computes a score.
 // This file converts that comparison into the lo-blocks platform's grader
 // result: a correctness value, a score and a feedback message.
 
@@ -30,8 +30,8 @@ import type { Activity } from './model';
 export const fields = state.fields(state.graderFields());
 
 /**
- * The grade for an answer. `spans` is the input's value, a list of the selected
- * spans; `t` translates the keys of this block's i18n files.
+ * The grade for what one learner selected. `spans` is the input's value, a
+ * list of StoredSpans; `t` translates the keys of this block's i18n files.
  *
  * Nothing selected is `unsubmitted`, not `incorrect`: the learner has not
  * answered yet.

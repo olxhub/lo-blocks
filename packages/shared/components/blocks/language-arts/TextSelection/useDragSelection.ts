@@ -14,7 +14,7 @@
 //     checkbox sees it.
 //
 //   Released on the same SelectableSpan
-//     That is an ordinary click. This hook does nothing to the answer; the
+//     That is an ordinary click. This hook writes no StoredSelection; the
 //     browser's click reaches the checkbox (_SelectableControl.tsx), which
 //     toggles as it would for the keyboard. Committing here as well would
 //     toggle twice.
@@ -23,7 +23,7 @@
 // reach the checkboxes directly and never start a gesture.
 //
 // What is written, in order: the field `gestureAnchor` at the press, then the
-// answer if the release changed it, then `gestureAnchor` cleared. That order
+// StoredSelection if the release changed it, then `gestureAnchor` cleared. That order
 // comes from the order of the browser's events and never from a timer.
 
 import {
@@ -55,7 +55,7 @@ interface Gesture {
 
 interface GestureOptions {
   passage: Passage;
-  /** False when the answer cannot be changed: no gesture can start, and one in progress ends. */
+  /** False when the learner cannot change what is selected: no gesture can start, and one in progress ends. */
   enabled: boolean;
   /** What a press on this SelectableSpan should do to it: a Category, or null to clear. */
   categoryOnPress: (selectableSpanIndex: SelectableSpanIndex) => string | null;
@@ -68,7 +68,7 @@ interface GestureOptions {
   commit: (from: SelectableSpanIndex, to: SelectableSpanIndex, category: Category | null) => void;
 }
 
-/** The SelectableSpan that a DOM element is in, if it is one of this passage's. */
+/** The SelectableSpan that a DOM element is in, if it is one of this Passage's. */
 function selectableSpanIndexAt(container: Element, element: Element | null): SelectableSpanIndex | null {
   const label = element?.closest<HTMLElement>('[data-selectable]');
   if (!label || !container.contains(label)) return null;
@@ -78,7 +78,7 @@ function selectableSpanIndexAt(container: Element, element: Element | null): Sel
 
 /**
  * Returns the gesture in progress, for the preview, and the props to spread
- * on the element that contains the passage.
+ * on the element that contains the DisplayText.
  */
 export function useDragSelection({ passage, enabled, categoryOnPress, setAnchor, commit }: GestureOptions) {
   const container = useRef<HTMLDivElement>(null);
@@ -88,10 +88,10 @@ export function useDragSelection({ passage, enabled, categoryOnPress, setAnchor,
   // for every SelectableSpan a drag crosses. Whether that is too many has not been
   // measured, and the platform has no field yet that batches them.
   //
-  // What that costs. The log has the press (gestureAnchor), the answer if the
+  // What that costs. The log has the press (gestureAnchor), the StoredSelection if the
   // release changed it, and the end (gestureAnchor null). It does not have
   // the path of the drag, so an analyst cannot recover what the learner swept
-  // across before releasing, and a replay shows no preview. The answer itself
+  // across before releasing, and a replay shows no preview. The StoredSelection itself
   // replays exactly: the release writes it whole, and only the preview is
   // derived from this state.
   //
@@ -135,11 +135,12 @@ export function useDragSelection({ passage, enabled, categoryOnPress, setAnchor,
     setAnchor(null);
   });
 
-  // A gesture is abandoned when the passage's text changes, when the answer
-  // is locked, and at unmount: its selectable indices no longer mean anything.
+  // A gesture is abandoned when the DisplayText changes, when the learner
+  // can no longer change what is selected, and at unmount: the gesture's
+  // SelectableSpanIndex values no longer mean anything.
   //
-  // The dependencies compare the passage by its text, not by identity, since
-  // an equal passage can arrive as a new object. It is a layout effect so
+  // The dependencies compare the Passage by its DisplayText, not by identity, since
+  // an equal Passage can arrive as a new object. It is a layout effect so
   // that no pointer event can arrive between the change and the gesture's end.
   //
   // The lint rule is disabled because eslint-plugin-react-hooks 5.2 does not
@@ -188,7 +189,7 @@ export function useDragSelection({ passage, enabled, categoryOnPress, setAnchor,
         return;
       }
       const reached = under(event);
-      // Over a gap between SelectableSpans, or outside the passage: the range
+      // Over a gap between SelectableSpans, or outside the DisplayText: the range
       // still ends at the last SelectableSpan reached.
       if (reached === null || reached === to) return;
       to = reached;
@@ -204,7 +205,7 @@ export function useDragSelection({ passage, enabled, categoryOnPress, setAnchor,
       end();
     };
 
-    // Listeners go on the window, because a drag may leave the passage.
+    // Listeners go on the window, because a drag may leave the DisplayText.
     const listen = (
       type: 'pointermove' | 'pointerup' | 'pointercancel', listener: (event: PointerEvent) => void,
     ) => {

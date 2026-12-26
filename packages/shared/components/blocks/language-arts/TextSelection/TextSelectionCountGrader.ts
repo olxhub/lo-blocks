@@ -6,7 +6,7 @@
 // sets the allowed number with the OLX attributes min= and max=.
 // (Terms: model.ts.)
 //
-// The grader is for prompts with no single right answer, such as "choose the
+// The grader is for prompts with no single correct answer, such as "choose the
 // two sentences you find most convincing".
 //
 //   <TextSelectionCountGrader min="2" max="2">
@@ -14,8 +14,8 @@
 //   </TextSelectionCountGrader>
 //
 // A wrong number is graded `invalid`, never `incorrect`. The learner has not
-// given a wrong answer: the learner has not yet given an answer of the shape
-// asked for, and the grader's message says how many to select.
+// selected wrongly: the learner has not yet selected as many SelectableSpans
+// as were asked for, and the grader's message says how many to select.
 
 import { z } from 'zod';
 import * as blocks from '@/lib/blocks';
@@ -30,7 +30,7 @@ export const fields = state.fields(state.graderFields());
 
 /** The grade for `selected` SelectableSpans, when from `min` to `max` are wanted. */
 export function gradeCount(selected: number, min = 1, max = Infinity): RawGraderResult {
-  // As in TextSelectionGrader: nothing selected is not yet an answer.
+  // As in TextSelectionGrader: with nothing selected, the learner has not answered yet.
   if (selected === 0) return { correct: correctness.unsubmitted, message: '' };
   if (min <= selected && selected <= max) return { correct: correctness.correct, message: '' };
   const wanted = min === max ? `exactly ${min}`

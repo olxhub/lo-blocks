@@ -31,18 +31,18 @@
 // prefix says "nobody chose this; it came from the text as it was". So:
 //
 //   - The two kinds can never collide. An author is free to name a KeySpan
-//     "claim" in a passage that contains the word "claim", and assigning a SpanId
+//     "claim" in a DisplayText that contains the word "claim", and assigning a SpanId
 //     to one Token can never make it a duplicate of another's generated SpanId.
 //   - A reader of stored data sees which SpanIds an author stands behind. An
 //     assigned SpanId keeps its meaning when the text is corrected or translated;
 //     a generated SpanId is only as stable as the text around it.
 //   - It leaves room for an author to keep a generated SpanId on purpose. After
 //     correcting "Teh" to "The", writing the Token's SpanId out as "#Teh" would
-//     keep the answers stored for it. (There is no syntax for this yet.)
+//     keep the StoredSpans that refer to it. (There is no syntax for this yet.)
 //
 // A StoredSpan has two SpanIds, `first` and `last`. It runs from the first Token
 // of what `first` refers to, through the last Token of what `last` refers to.
-// In the passage "I went home, then went out." the six Tokens get the SpanIds
+// In the DisplayText "I went home, then went out." the six Tokens get the SpanIds
 //
 //   #I   #went   #home   #then   #went.1   #out
 //
@@ -57,14 +57,14 @@
 // nothing in them shows what is between.
 //
 // Why a KeySpan the author named is stored by that name: the name says what
-// the text is for. A translated passage can have a KeySpan "verb" too, though
+// the text is for. A translated Passage can have a KeySpan "verb" too, though
 // it shares no Token with this one, and an analyst can count who selected the
 // verb.
 //
-// A generated SpanId means something only in the passage it was generated for. If
+// A generated SpanId means something only in the Passage it was generated for. If
 // an earlier "went" is inserted above, "#went" is then that one, and a
 // StoredSelection follows it there (selection.migrate() says what is done about
-// a passage that changes).
+// a Passage that changes).
 //
 // TODO(later): SpanIds that the author assigns to single Tokens. The rules agreed
 // for that, so that the generator below need not change:
@@ -84,8 +84,8 @@ import { findToken, type Passage, type SpanEnds, type SpanId, type TokenSpan } f
 const mint = (id: string) => id as SpanId;
 
 /**
- * Generates a SpanId for each Token, given the texts of all Tokens in passage
- * order. passage.ts calls this once and keeps each SpanId on its Token (Token.id).
+ * Generates a SpanId for each Token, given the texts of all Tokens in the order
+ * of the DisplayText. passage.ts calls this once and keeps each SpanId on its Token (Token.id).
  *
  * The SpanId is "#" and the Token's text. Later Tokens with the same text also get
  * a count: "#went", "#went.1", "#went.2". Case matters: "Went" is another text.
@@ -128,14 +128,14 @@ export function idsOf({ tokens, key }: Passage, { first, last }: TokenSpan): Spa
 }
 
 /**
- * The TokenSpan that a StoredSpan covers in this passage, or null. Takes any
+ * The TokenSpan that a StoredSpan covers in this Passage, or null. Takes any
  * strings, since what is in storage may not be the SpanId of anything here. Such a
  * string refers to nothing; the nearest match is never guessed.
  *
  * This accepts more than idsOf() writes. A named KeySpan can be given by its
- * Tokens, so an author can name a KeySpan, which leaves the passage's text as
- * it was, without losing the answers stored for it. And the two kinds of SpanId can
- * be mixed: with [went|verb] in the passage at the top,
+ * Tokens, so an author can name a KeySpan, which leaves the DisplayText as
+ * it was, without losing the StoredSpans that refer to it. And the two kinds of SpanId can
+ * be mixed: with [went|verb] in the example at the top,
  * { first: 'verb', last: '#home' } is "went home".
  */
 export function resolveIds(passage: Passage, ids: { first: string; last: string }): TokenSpan | null {

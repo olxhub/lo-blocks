@@ -17,7 +17,7 @@
 //   Token            one word
 //   TokenSpan        neighbouring Tokens
 //   SelectableSpan   a TokenSpan that one click selects
-//   KeySpan          a TokenSpan that the author bracketed as an answer
+//   KeySpan          a TokenSpan that the author bracketed for the answer key
 //   Category         a name, such as "claim", that a learner gives to a
 //                    selected SelectableSpan
 //   Passage          the DisplayText with everything above

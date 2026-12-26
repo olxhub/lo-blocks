@@ -11,7 +11,7 @@
 //
 //   pick="block":  The [moon] rose over the hill.
 //     One click selects the whole paragraph, which is required text together
-//     with text that counts against the learner. No answer could be right.
+//     with text that counts against the learner. No LearnerSelection could be right.
 //
 // validate() returns a list of Diagnostic objects, each with the range of
 // the AuthoredSource that it concerns. If any Diagnostic is an error,
@@ -34,13 +34,13 @@ export const error = problem('error');
 const warning = problem('warning');
 
 /**
- * Every problem with the passage.
+ * Every problem with the Passage.
  *
- * `keyNodes` are the tree nodes the key was built from. The passage's key no
+ * `keyNodes` are the tree nodes the key was built from. The Passage's key no
  * longer knows where in the source each KeySpan was written; the nodes do, and a
  * diagnostic has to point there.
  *
- * `tree` is null when the passage is another block's text (target=), which
+ * `tree` is null when the DisplayText is another block's text (target=), which
  * has no rules or feedback to check.
  */
 export function validate(passage: Passage, keyNodes: KeyNode[], tree: SyntaxTree | null): Diagnostic[] {
@@ -113,7 +113,7 @@ function checkKey(passage: Passage, keyNodes: KeyNode[]): Diagnostic[] {
 }
 
 /**
- * Required SelectableSpans that no answer could get right: see the
+ * Required SelectableSpans that no LearnerSelection could get right: see the
  * pick="block" example at the top. Each problem is reported once per
  * SelectableSpan, however many KeySpans are in it.
  */
@@ -150,7 +150,7 @@ function checkSelectableSpans(passage: Passage, keyNodes: KeyNode[]): Diagnostic
 }
 
 /**
- * Whether the passage suits its pick= rule. `authored` is null for another
+ * Whether the Passage suits its pick= rule. `authored` is null for another
  * block's text (target=), which is allowed to be empty: the learner may not
  * have written anything yet.
  */

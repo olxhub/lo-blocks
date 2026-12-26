@@ -9,7 +9,7 @@
 //   SelectionList   A list below the DisplayText, headed "Your selections".
 //                   Each row is one selected TokenSpan, with a menu that
 //                   changes its Category and a button that clears it. With
-//                   the list, a learner can review and correct an answer
+//                   the list, a learner can review and correct what is selected
 //                   without finding each word in the DisplayText again,
 //                   which matters most with a keyboard.
 
@@ -53,7 +53,7 @@ export function Radios({ legend, options, value, onChange }: RadiosProps) {
 }
 
 interface SelectionListProps {
-  /** The selected TokenSpans, in passage order. */
+  /** The selected TokenSpans, in the order of the DisplayText. */
   items: SelectedRange[];
   categories: Category[];
   t: (key: string, values?: Record<string, unknown>) => string;

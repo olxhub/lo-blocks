@@ -15,8 +15,8 @@
 //   </CapaProblem>
 //
 // SimpleTextSelection has no React component and stores no learner state.
-// Learner state is stored under the OLX IDs of those three generated blocks, so the way those
-// OLX IDs are formed must not change.
+// Learner state is stored under the OLX IDs of those three generated blocks,
+// so the way those OLX IDs are formed must not change.
 
 import { z } from 'zod';
 import { dev } from '@/lib/blocks';
@@ -44,7 +44,7 @@ const MODES = {
 
 /**
  * The attributes copied to the generated input. `src` is not one: this block
- * loads the passage itself and gives the input the result. Nor is `target`:
+ * loads the AuthoredSource itself and gives the input the result. Nor is `target`:
  * see NO_TARGET.
  */
 const INPUT_ATTRIBUTES = ['pick', 'categories', 'readonly'];

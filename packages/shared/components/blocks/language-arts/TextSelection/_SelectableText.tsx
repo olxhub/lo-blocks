@@ -1,6 +1,6 @@
 // packages/shared/components/blocks/language-arts/TextSelection/_SelectableText.tsx
 //
-// Draws the DisplayText of one Passage as HTML, with one answer
+// Draws the DisplayText of one Passage as HTML, with one LearnerSelection
 // shown on that DisplayText. (Terms: model.ts.) The functions in this file
 // hold no state.
 //
@@ -97,7 +97,7 @@ interface SelectableTextProps {
   slices: SelectableSlices;
   /** The learner's StoredSelection. */
   now: SelectionWithRanges;
-  /** The answer if the drag in progress were released now. With no drag, equal to `now`. */
+  /** The LearnerSelection if the drag in progress were released now. With no drag, equal to `now`. */
   next: SelectionWithRanges;
   /**
    * The correct answer's ranges (grading.answerRanges), each with a role:
@@ -293,8 +293,8 @@ function drawLinkArrows({ passage, t }: SelectableTextProps, links: Link[]): Rea
   ));
 }
 
-// Read-only drawing. The slices depend on the answer, so they are cut at every
-// render.
+// Read-only drawing. The slices depend on the LearnerSelection, so they are cut
+// at every render.
 
 function drawReadOnlyContent(props: SelectableTextProps, textBlock: TextBlock): ReactNode {
   const { passage: { displayText }, now, answer } = props;
@@ -360,9 +360,9 @@ function drawSlice(props: SelectableTextProps, slice: TextSlice, content: ReactN
   );
 }
 
-/** How one slice should look, given the answer and any drag in progress. */
+/** How one slice should look, given the LearnerSelection and any drag in progress. */
 interface Look {
-  /** Whether the slice is selected in `next`, the answer that releasing the drag would give. */
+  /** Whether the slice is selected in `next`, the LearnerSelection that releasing the drag would give. */
   selected: boolean;
   /** The colour of the slice's Category (toneOf). */
   tone: number;
@@ -372,7 +372,7 @@ interface Look {
 
 function lookOf({ passage, now, next }: SelectableTextProps, slice: TextSlice): Look {
   const { selectableSpanIndex } = slice;
-  // The slice's Category in an answer; null when the slice is not selected there.
+  // The slice's Category in a LearnerSelection; null when the slice is not selected there.
   const categoryIn = ({ selection, ranges }: SelectionWithRanges) => (selectableSpanIndex === null
     ? ranges.find(selected => covers(selected, slice))?.category ?? null
     : categoryOf(passage, selection, selectableSpanIndex));

@@ -1,13 +1,13 @@
 // packages/shared/components/blocks/language-arts/TextSelection/grading.ts
 //
-// Compares one learner's answer with the answer key, and computes a score
+// Compares one LearnerSelection with the answer key, and computes a score
 // and feedback messages from that comparison. (Terms: model.ts.) The
 // functions are pure and do not depend on the lo-blocks platform.
 //
 // Two files call these functions: TextSelectionGrader.ts, to grade, and
 // _TextSelectionInput.tsx, to get the ranges of the correct answer when a
 // grader reveals the correct answer (_SelectableText.tsx draws the ranges).
-// Neither file compares an answer with the answer key itself.
+// Neither file compares a LearnerSelection with the answer key itself.
 //
 //   Passage, LearnerSelection  --computeStats()-->  Stats  --scoreOf()------>  score
 //                                                          --feedbackFor()-->  feedback
@@ -21,7 +21,7 @@
 // Score and feedback are both computed from one Stats, so they cannot
 // contradict each other.
 //
-// Example. In the passage
+// Example. With the AuthoredSource
 //
 //   [Feedback] helps [learners] when it is ~~frequent~~ and {really} timely.
 //
@@ -128,10 +128,10 @@ const requiredCategoryOf = ({ key }: Passage, selectable: TokenSpan) =>
 
 /**
  * The correct answer as a LearnerSelection: every required SelectableSpan, in the Category
- * the key requires for it. Used to show the answer, never stored.
+ * the key requires for it. Used to show the correct answer, never stored.
  *
  * Where the key requires no particular Category, the member has NO_CATEGORY,
- * even in a passage that declares Categories. Picking one would tell the
+ * even in a Passage that declares Categories. Picking one would tell the
  * learner that the Category matters there, and would merge the SelectableSpan
  * into a neighbouring TokenSpan where it does.
  */
@@ -149,7 +149,7 @@ export interface AnswerRange extends SelectedRange {
 }
 
 /**
- * Everything to highlight when the correct answer is shown, in passage order: required
+ * Everything to highlight when the correct answer is shown, in the order of the DisplayText: required
  * text (the correct answer), optional text (allowed, not needed) and decoys
  * (tempting, wrong). The ranges follow SelectableSpans, as selections do, and
  * do not overlap.

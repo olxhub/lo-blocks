@@ -7,8 +7,8 @@
 // TextSelectionCountGrader. (Terms: model.ts.)
 //
 // This file declares four things to the lo-blocks platform: the block's OLX
-// attributes, the redux fields that hold the learner's answer, the selectors
-// through which graders and other blocks read that answer, and the function
+// attributes, the redux fields that hold the StoredSelection, the selectors
+// through which graders and other blocks read the StoredSelection, and the function
 // that parses the AuthoredSource when course content loads.
 //
 // A developer new to this directory should read this file first. Below are
@@ -24,10 +24,10 @@
 //                            SimpleTextSelection; obtaining the
 //                            Activity for a block
 //   ids.ts                   the SpanIds by which a StoredSelection refers to Tokens
-//   selection.ts             the learner's answer: stored form, in-memory
+//   selection.ts             what the learner selected: stored form, in-memory
 //                            form, edits, and whether a StoredSelection still
 //                            applies
-//   grading.ts               comparing an answer with the answer key
+//   grading.ts               comparing a LearnerSelection with the answer key
 //   _TextSelectionInput.tsx  the React component, with _SelectableText.tsx,
 //                            _SelectableControl.tsx, _SelectionControls.tsx
 //                            and useDragSelection.ts
@@ -53,17 +53,17 @@
 //
 // Invariants
 //
-//   1. One source of truth. The answer is the field `selection`. It is
-//      written in one place, edit(), and only in canonical form. One answer is
-//      one write, and so one event in the log.
+//   1. One source of truth. What the learner selected is the field `selection`, a
+//      StoredSelection. It is written in one place, edit(), and only in
+//      canonical form. One change by the learner is one write, and so one event in the log.
 //
 //   2. Nothing derived is stored. Whatever is shown, graded or exported is
-//      computed from the passage and the stored fields when it is needed. No
-//      module keeps a cache. The fingerprint in an answer is not an exception:
-//      it records the text that the answer was made on, which nothing else
-//      stored here does.
+//      computed from the Passage and the stored fields when it is needed. No
+//      module keeps a cache. The fingerprint in a StoredSelection is not an
+//      exception: it records the DisplayText that the StoredSelection was
+//      made on, which nothing else stored here does.
 //
-//   3. Reading never writes. A StoredSelection may not fit the passage (the
+//   3. Reading never writes. A StoredSelection may not fit the Passage (the
 //      content changed, or the value is malformed). It is normalized each
 //      time it is read, and the stored value is left as it was.
 //
@@ -72,10 +72,10 @@
 //
 //   5. Two things are not in the log. A drag in progress is local state
 //      (useDragSelection.ts), so the log lacks the path of the drag, though the
-//      answer still replays exactly. And which control has keyboard focus is
+//      StoredSelection still replays exactly. And which control has keyboard focus is
 //      not recorded (_SelectionControls.tsx).
 //
-//   6. The passage can change under a StoredSelection: an author edits it, or,
+//   6. The Passage can change under a StoredSelection: an author edits it, or,
 //      with target=, the learner does. Two functions then decide what is
 //      read, and no other code does.
 //
@@ -83,9 +83,9 @@
 //      considered at all. Two rules are kept there, because we expect to
 //      experiment: keepWhileIdsExist, in use, considers them always;
 //      exactTextOnly considers them only on the text they were made on, which
-//      the fingerprint in every answer records. One line picks the rule.
+//      the fingerprint in every StoredSelection records. One line picks the rule.
 //
-//      selection.normalize() then drops each span that this passage cannot hold:
+//      selection.normalize() then drops each span that this Passage cannot hold:
 //      a SpanId refers to nothing, an end is inside a SelectableSpan, or the
 //      Category is not declared.
 
@@ -99,10 +99,10 @@ import { activityOf, loadPassage, parsedOf, passageAttributes } from './authorin
 import { decode, readStored, selectedRanges, spansSchema } from './selection';
 import type { Activity, Passage, PickRule } from './model';
 
-// Everything this block stores. The first is the answer; the rest is
+// Everything this block stores. The first is the StoredSelection; the rest is
 // interaction state, kept in fields so that it is in the event log.
 export const fields = state.fields([
-  // The answer, a StoredSelection (model.ts):
+  // The StoredSelection (model.ts):
   // { spans: [{ first: '#words', last: '#quickly' }, ...], fingerprint: '79c605b3' }.
   'selection',
   // The Category that new selections get. Only written when categories= is set.
@@ -126,10 +126,10 @@ const selectActivity = (reduxState: unknown, props: RuntimeProps): Activity =>
   activityOf(parsedOf(props), targetTextOf(reduxState, props), props.pick, props.categories);
 
 /**
- * Makes a selector for something computed from the passage and the
+ * Makes a selector for something computed from the Passage and the
  * StoredSelection, in the platform's { deps, compute } form.
  *
- * `deps` lists what the passage and the answer are made from: content,
+ * `deps` lists what the Passage and the StoredSelection are made from: content,
  * attributes, and values in the store. Each keeps its identity until it
  * changes. A subscribed read (useFieldSelector) therefore recomputes only
  * when one of them changes, and otherwise returns the same object as before.
@@ -164,8 +164,8 @@ const TextSelectionInput = core({
   grammars: ['textSelectionpeg'],
   fields,
   selectors: {
-    // The answer as graders and `@id.value` see it: the canonical list of the
-    // spans selected in the current passage. The fingerprint is bookkeeping for
+    // What the learner selected, as graders and `@id.value` see it: the canonical list of the
+    // spans selected in the current Passage. The fingerprint is bookkeeping for
     // storage and is left out.
     value: derived(readStored),
     // A read of the field by name gets the same list, never the stored object.

@@ -196,8 +196,8 @@ function place(
 // URL. Punctuation, whitespace and emoji are not Tokens.
 //
 // StoredSelections refer to Tokens by SpanIds, which are generated from their text
-// (ids.ts). So if these rules split a passage differently, the SpanIds in existing
-// answers no longer refer to the same Tokens, or to any. That is why
+// (ids.ts). So if these rules split a DisplayText differently, the SpanIds in existing
+// StoredSelections no longer refer to the same Tokens, or to any. That is why
 // the rules are explicit regexes and not Intl.Segmenter, whose output varies
 // between browsers and Node versions.
 //
