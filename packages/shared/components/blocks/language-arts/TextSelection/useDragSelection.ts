@@ -1,4 +1,4 @@
-// packages/shared/components/blocks/language-arts/TextSelection/useGesture.ts
+// packages/shared/components/blocks/language-arts/TextSelection/useDragSelection.ts
 //
 // Drag to select: press the mouse on one selectable span, drag across others,
 // release. Every selectable span from the first to the last then gets what a
@@ -13,7 +13,7 @@
 //
 //   Released on the same selectable span
 //     That is an ordinary click. This hook does nothing to the answer; the
-//     browser's click reaches the checkbox (_ChoiceControl.tsx), which
+//     browser's click reaches the checkbox (_SelectableControl.tsx), which
 //     toggles as it would for the keyboard. Committing here as well would
 //     toggle twice.
 //
@@ -70,7 +70,7 @@ interface GestureOptions {
 function selectableIndexAt(container: Element, element: Element | null): SelectableIndex | null {
   const label = element?.closest<HTMLElement>('[data-selectable]');
   if (!label || !container.contains(label)) return null;
-  // The cast is safe: _ChoiceControl.tsx wrote the attribute from a SelectableIndex.
+  // The cast is safe: _SelectableControl.tsx wrote the attribute from a SelectableIndex.
   return Number(label.dataset.selectable) as SelectableIndex;
 }
 
@@ -78,7 +78,7 @@ function selectableIndexAt(container: Element, element: Element | null): Selecta
  * Returns the gesture in progress, for the preview, and the props to spread
  * on the element that contains the passage.
  */
-export function useGesture({ passage, enabled, categoryOnPress, setAnchor, commit }: GestureOptions) {
+export function useDragSelection({ passage, enabled, categoryOnPress, setAnchor, commit }: GestureOptions) {
   const container = useRef<HTMLDivElement>(null);
 
   // HACK: the gesture is local state and not a field, against this block's

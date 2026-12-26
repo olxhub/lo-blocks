@@ -1,7 +1,7 @@
-// packages/shared/components/blocks/language-arts/TextSelection/_ChoiceControl.tsx
+// packages/shared/components/blocks/language-arts/TextSelection/_SelectableControl.tsx
 //
 // One selectable span in the editable rendering: the SelectableControl
-// component. The file keeps its older name until the files are reorganised.
+// component.
 //
 // To the browser, the keyboard and a screen reader it is a native checkbox,
 // whose label is the selectable span's text: "forget, checkbox, not checked".
@@ -61,7 +61,7 @@ export const SelectableControl = memo(function SelectableControl({
   selectableIndex, selected, tone, preview, describedBy, onToggle, children,
 }: SelectableControlProps) {
   return (
-    // data-selectable is how useGesture.ts finds which selectable span is under the pointer.
+    // data-selectable is how useDragSelection.ts finds which selectable span is under the pointer.
     <label
       className="lo-text-selection__selectable"
       data-selectable={selectableIndex}

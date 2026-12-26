@@ -17,7 +17,7 @@
 //   grading.ts               comparing an answer with the key
 //   authoring.ts             attributes; where the activity comes from
 //   _TextSelectionInput.tsx  the component, with _PassageView, _annotations,
-//                            _ChoiceControl, _Controls and useGesture
+//                            _SelectableControl, _SelectionControls and useDragSelection
 //
 // How data moves
 //
@@ -58,9 +58,9 @@
 //      So it is in the event log and can be replayed.
 //
 //   5. Two things are not in the log. A drag in progress is local state
-//      (useGesture.ts), so the log lacks the path of the drag, though the
+//      (useDragSelection.ts), so the log lacks the path of the drag, though the
 //      answer still replays exactly. And which control has keyboard focus is
-//      not recorded (_Controls.tsx).
+//      not recorded (_SelectionControls.tsx).
 //
 //   6. The passage can change under a stored answer: an author edits it, or,
 //      with target=, the learner does. Two functions then decide what is
@@ -94,10 +94,10 @@ export const fields = state.fields([
   'selection',
   // The category that new selections get. Only written when categories= is set.
   'activeCategory',
-  // From a press on a selectable span until that gesture ends (useGesture.ts):
+  // From a press on a selectable span until that gesture ends (useDragSelection.ts):
   // the IDs of that selectable span, { first, last }. Otherwise null.
   'gestureAnchor',
-  // TODO(later): the selectable spans a drag has reached. See the HACK in useGesture.ts.
+  // TODO(later): the selectable spans a drag has reached. See the HACK in useDragSelection.ts.
   // 'gesturePath',
 ]);
 

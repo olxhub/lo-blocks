@@ -306,7 +306,7 @@ export function isCovered({ first, last }: TokenSpan, tokenSpans: TokenSpan[]): 
 //
 // Where a TokenIndex or a SelectableIndex comes from: the array it points
 // into. Every cast from a plain number is in this section, but for the two
-// places that read back an index this block wrote (selection.ts, useGesture.ts).
+// places that read back an index this block wrote (selection.ts, useDragSelection.ts).
 //
 // There is no arithmetic on indices: code that needs some does it on plain
 // numbers, and gets indices back from one of these functions.

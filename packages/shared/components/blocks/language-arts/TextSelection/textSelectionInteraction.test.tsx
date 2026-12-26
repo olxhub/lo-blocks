@@ -7,8 +7,8 @@ import { act, cleanup, fireEvent, render, waitFor, within } from '@testing-libra
 import { BLOCK_REGISTRY } from '@/components/blockRegistry';
 import { preloadBlockComponents } from '@/lib/blocks/loader/componentLoader';
 import { correctness } from '@/lib/grading/correctness';
-import { SelectableControl } from './_ChoiceControl';
-import { SelectionList } from './_Controls';
+import { SelectableControl } from './_SelectableControl';
+import { SelectionList } from './_SelectionControls';
 import { answerOn, clickWithMouse, installPointer, mount, inputOlx, pointer } from './testMount';
 import { at } from './testPassages';
 

@@ -10,7 +10,7 @@
 //   the passage       _PassageView.tsx for its structure, _annotations.tsx
 //                     for what is drawn in each text block
 //   "N selected"
-//   Your selections   a list with a way to change each (_Controls.tsx); only
+//   Your selections   a list with a way to change each (_SelectionControls.tsx); only
 //                     with categories
 //   the correct answer, when the grader shows it
 //
@@ -24,7 +24,7 @@
 // The answer changes in exactly one function, edit(). Two paths lead to it:
 //
 //   a checkbox's change event   a click, a tap, the keyboard, a screen reader
-//   useGesture.ts               a drag with the mouse across several
+//   useDragSelection.ts               a drag with the mouse across several
 //                               selectable spans
 //
 // TODO(later): test with screen readers. None has been tried.
@@ -48,10 +48,10 @@ import { countSelected, decode, encode, isSelected, setRange, toStored } from '.
 import {
   contentOf, markedOf, selectableSlicesOf, toneOf, type SelectionRenderState,
 } from './_annotations';
-import { Radios, SelectionList } from './_Controls';
+import { Radios, SelectionList } from './_SelectionControls';
 import { PassageView } from './_PassageView';
 import { NO_CATEGORY, type SelectableIndex, type TextBlock } from './model';
-import { useGesture } from './useGesture';
+import { useDragSelection } from './useDragSelection';
 
 export default function TextSelectionInput(props: RuntimeProps) {
   // --- Content and stored state ---
@@ -113,7 +113,7 @@ export default function TextSelectionInput(props: RuntimeProps) {
   // one gets the active category.
   const categoryOnPress = (selectableIndex: SelectableIndex) =>
     (isSelected(marks, selectableIndex) ? null : activeCategory);
-  const { gesture, containerProps } = useGesture({
+  const { gesture, containerProps } = useDragSelection({
     passage,
     enabled: canEdit,
     categoryOnPress,

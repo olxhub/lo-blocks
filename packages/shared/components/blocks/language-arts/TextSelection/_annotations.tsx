@@ -42,7 +42,7 @@
 import React, { Fragment, type ReactNode } from 'react';
 import type { AnswerRange } from './grading';
 import { categoryOf, selectedRanges, type Marks, type SelectedRange } from './selection';
-import { SelectableControl } from './_ChoiceControl';
+import { SelectableControl } from './_SelectableControl';
 import { linksIn, renderInline, takes, type Link, type TextSlice } from './_PassageView';
 import {
   NO_CATEGORY, selectableIndices, type Passage, type SelectableIndex, type TextBlock,

@@ -1,4 +1,4 @@
-// packages/shared/components/blocks/language-arts/TextSelection/_Controls.tsx
+// packages/shared/components/blocks/language-arts/TextSelection/_SelectionControls.tsx
 //
 // The controls around the passage. Both are plain HTML form controls.
 //

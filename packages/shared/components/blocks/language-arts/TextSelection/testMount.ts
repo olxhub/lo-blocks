@@ -71,7 +71,7 @@ export async function mount(olx: string, inputId: string) {
 }
 
 // jsdom has no layout, nor what a PointerEvent adds to a MouseEvent. The
-// helpers find selectable spans by [data-selectable], as useGesture.ts does.
+// helpers find selectable spans by [data-selectable], as useDragSelection.ts does.
 let under: Element = document.body;
 export function installPointer() {
   window.PointerEvent = class extends MouseEvent {

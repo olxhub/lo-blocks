@@ -273,7 +273,7 @@ export function setRange(
 ): Marks {
   // A category that the passage does not declare changes nothing.
   if (category !== null && !categoriesOf(passage).includes(category)) return marks;
-  // An index can come from the page (useGesture.ts), so it is checked.
+  // An index can come from the page (useDragSelection.ts), so it is checked.
   if (!Number.isInteger(from) || !Number.isInteger(to)) return marks;
   const changed = selectablesBetween(passage.selectables, from, to);
   return new Set([
