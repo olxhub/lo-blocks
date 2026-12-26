@@ -1,13 +1,15 @@
 // packages/shared/components/blocks/language-arts/TextSelection/_SelectableControl.tsx
 //
-// One selectable span in the editable rendering: the SelectableControl
-// component.
+// The React component for one selectable span while the learner can change
+// the answer. (Terms: model.ts.) The component is an HTML checkbox whose
+// <label> is the selectable span's text. A screen reader announces, for
+// example, "forget, checkbox, not checked". The <input> is visually hidden,
+// and textselection.css styles the label's text to show whether the
+// selectable span is selected or has keyboard focus.
 //
-// To the browser, the keyboard and a screen reader it is a native checkbox,
-// whose label is the selectable span's text: "forget, checkbox, not checked".
-// To the eye there is no box. The checkbox is invisible, and the text itself
-// shows whether it can be selected, is selected, or has focus
-// (textselection.css).
+// A native checkbox gives keyboard operation and screen-reader announcements
+// without extra code. The component is wrapped in React.memo because one
+// display text can hold several hundred selectable spans.
 //
 //   <label data-selectable="1">
 //     <input type="checkbox">      invisible

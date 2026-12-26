@@ -1,11 +1,22 @@
 // packages/shared/components/blocks/language-arts/TextSelection/ids.ts
 //
-// The IDs by which a stored answer refers to parts of a passage. Only this
-// module knows how they are made and what they refer to.
+// The IDs by which a stored answer refers to tokens and key spans.
+// (Terms: model.ts.) Only this file knows how an ID is made and what an ID
+// refers to.
 //
-// Every token has an ID, which is its identity in the passage. As everywhere in
-// OLX, an author may choose an ID, and the system generates one where none was
-// chosen. There are two kinds, told apart by a prefix:
+// A stored answer does not hold token indices, because an index changes when
+// an author inserts a word earlier in the authored source. A stored answer
+// holds IDs.
+//
+// The file has three functions. generateTokenIds() gives each token its ID
+// when passage.ts builds the tokens. idsOf() converts a token span into the
+// pair of IDs to store. resolveIds() converts a stored pair of IDs back into
+// a token span, or into null if the pair refers to no token span of the
+// display text.
+//
+// Every token has a generated ID. An author may also assign an ID, as
+// everywhere in OLX; today an author can assign one only to a key span. The
+// two kinds of ID are told apart by a prefix:
 //
 //   Generated ID  "#forget.1". Begins with "#". Refers to one token.
 //                 generateTokenIds() makes it from the token's text, so that a

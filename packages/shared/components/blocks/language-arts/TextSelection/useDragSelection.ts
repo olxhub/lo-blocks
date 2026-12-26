@@ -1,8 +1,10 @@
 // packages/shared/components/blocks/language-arts/TextSelection/useDragSelection.ts
 //
-// Drag to select: press the mouse on one selectable span, drag across others,
-// release. Every selectable span from the first to the last then gets what a
-// click would have given the first: selected if it was not, cleared if it was.
+// A React hook that lets the learner select several selectable spans with
+// one mouse drag: press on one selectable span, move across others, release.
+// (Terms: model.ts.) Every selectable span from the first to the last then
+// gets what a click would have given the first: selected if the first was
+// not selected, cleared if the first was selected.
 //
 // A gesture starts with a press on a selectable span and can end in two ways.
 //

@@ -1,14 +1,17 @@
 // packages/shared/components/blocks/language-arts/TextSelection/_SelectionControls.tsx
 //
-// The controls around the passage. Both are plain HTML form controls.
+// The two React components of form controls that TextSelectionInput shows
+// outside the display text. (Terms: model.ts.) Both appear only when the
+// block's OLX attribute categories= declares at least one category.
 //
-//   Radios         A labelled group of radio buttons, for the category that
-//                  new selections get.
-//   SelectionList  "Your selections": each selected token span with a menu to
-//                  change its category and a button to remove it. Shown
-//                  only when the passage has categories. It lets a learner
-//                  review and fix an answer without finding each word in
-//                  the passage again, which matters most with a keyboard.
+//   Radios          A radio-button group above the display text. The learner
+//                   chooses the category that the next selection will get.
+//   SelectionList   A list below the display text, headed "Your selections".
+//                   Each row is one selected token span, with a menu that
+//                   changes its category and a button that clears it. With
+//                   the list, a learner can review and correct an answer
+//                   without finding each word in the display text again,
+//                   which matters most with a keyboard.
 
 import React, { useEffect, useId, useRef } from 'react';
 import type { SelectedRange } from './selection';

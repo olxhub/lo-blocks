@@ -1,15 +1,18 @@
 // packages/shared/components/blocks/language-arts/TextSelection/TextSelectionGrader.ts
 //
-// The block definition of TextSelectionGrader. It grades a TextSelectionInput
-// (its child, or named by target=) against the key that the author bracketed
-// in the passage: [required], {optional}, ~~decoy~~.
+// The OLX block definition of TextSelectionGrader. A TextSelectionGrader
+// grades the answer in one TextSelectionInput against that input's answer
+// key: the text that the author bracketed as [required], {optional} or
+// ~~decoy~~. The input is the grader's child block, or the block that the
+// grader's OLX attribute target= names. (Terms: model.ts.)
 //
 //   <TextSelectionGrader scoring="exact">
 //     <TextSelectionInput>...</TextSelectionInput>
 //   </TextSelectionGrader>
 //
-// The comparison and the scoring rules are in grading.ts. This file turns
-// their result into the platform's correctness, score and message.
+// grading.ts compares the answer with the answer key and computes a score.
+// This file converts that comparison into the lo-blocks platform's grader
+// result: a correctness value, a score and a feedback message.
 
 import i18n from 'i18next';
 import { z } from 'zod';

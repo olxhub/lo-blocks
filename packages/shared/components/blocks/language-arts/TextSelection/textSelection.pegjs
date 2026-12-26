@@ -3,8 +3,15 @@ description: A passage in which learners select words, phrases, sentences or par
 ---*/
 // packages/shared/components/blocks/language-arts/TextSelection/textSelection.pegjs
 //
-// Syntax only; the format is described for authors in SimpleTextSelection.md.
-// Four sections: prompt, passage, scoring, feedback; separated by --- lines.
+// The peggy grammar of an authored source (model.ts defines the term). The
+// grammar turns the four sections of an authored source into a syntax tree,
+// and reports syntax errors with their positions in the authored source.
+// The grammar checks syntax only: validation.ts finds the mistakes that need
+// the tokens and selectable spans. SimpleTextSelection.md describes the
+// format for authors.
+//
+// The four sections are separated by --- lines: a prompt; the text to select
+// in ("passage" in this grammar); scoring rules; properties by ID.
 // Passage supports the documented Markdown subset and nonnested key spans.
 // ]( always makes a link; ~~ always makes a decoy.
 // Recovery returns diagnostics; default parsing throws the first error.

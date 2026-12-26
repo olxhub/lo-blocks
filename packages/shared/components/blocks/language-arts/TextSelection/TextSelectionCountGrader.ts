@@ -1,17 +1,21 @@
 // packages/shared/components/blocks/language-arts/TextSelection/TextSelectionCountGrader.ts
 //
-// The block definition of TextSelectionCountGrader. It checks only how many
-// selectable spans the learner selected in a TextSelectionInput, not which
-// ones. It is for prompts with no right answer, such as "choose the two
-// sentences you find most convincing".
+// The OLX block definition of TextSelectionCountGrader. A
+// TextSelectionCountGrader checks how many selectable spans the learner
+// selected in one TextSelectionInput, and ignores which ones. The author
+// sets the allowed number with the OLX attributes min= and max=.
+// (Terms: model.ts.)
+//
+// The grader is for prompts with no single right answer, such as "choose the
+// two sentences you find most convincing".
 //
 //   <TextSelectionCountGrader min="2" max="2">
 //     <TextSelectionInput pick="between-cuts">...</TextSelectionInput>
 //   </TextSelectionCountGrader>
 //
-// A wrong number is `invalid`, never `incorrect`. The learner has not given a
-// wrong answer; they have not yet given an answer of the shape asked for, and
-// the message tells them how many to select.
+// A wrong number is graded `invalid`, never `incorrect`. The learner has not
+// given a wrong answer: the learner has not yet given an answer of the shape
+// asked for, and the grader's message says how many to select.
 
 import { z } from 'zod';
 import * as blocks from '@/lib/blocks';

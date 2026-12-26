@@ -1,23 +1,27 @@
 // packages/shared/components/blocks/language-arts/TextSelection/authoring.ts
 //
-// Connects the passage model to the platform: the OLX attributes, and where
-// the activity comes from. Shared by TextSelectionInput and
-// SimpleTextSelection.
+// Code shared by the two blocks whose tag holds an authored source:
+// TextSelectionInput and SimpleTextSelection. (Terms: model.ts.)
 //
-// A passage reaches the block in one of three ways, and the first two are
-// settled when the content loads:
+// The file has two parts. The first is the five OLX attributes that both
+// tags accept: pick, categories, src, target and readonly.
 //
-//   inline   <TextSelectionInput>...the four sections...</TextSelectionInput>
-//   src=     the same text, in a file
-//   target=  the text of another block, such as an essay the learner is
-//            still writing. It is not known until run time.
+// The second is the functions that obtain an Activity object for a block.
+// The text to select in reaches a block in one of three ways:
 //
-// For inline and src=, loadPassage() builds the activity once at content
-// load and the platform stores it as the block's kids, so an authoring error
-// stops the load and the browser never parses anything. For target=, the kids
-// hold null and the activity is built in the browser from the target's
-// current text. activityOf() gives the renderer and graders the activity
-// either way.
+//   inline   The authored source is the content of the tag.
+//   src=     The authored source is a file.
+//   target=  There is no authored source. The display text is the current
+//            text of another block, such as an essay the learner is still
+//            writing, and is not known until run time.
+//
+// For inline and src=, loadPassage() builds the Activity object once, when
+// course content loads. The lo-blocks platform stores that object as the
+// block's kids, so an authoring error stops the content load and the browser
+// never parses an authored source. For target=, the block's kids hold null,
+// and activityOf() builds the Activity object in the browser from the target
+// block's current text. activityOf() returns the Activity object in all
+// three cases.
 
 import { z } from 'zod';
 import { src, z_olx_boolean, z_stateRef } from '@/lib/blocks/attributeSchemas';
@@ -30,7 +34,7 @@ import type { Activity, Diagnostic, PassageOptions, PickRule } from './model';
 /** "noun, verb" -> ['noun', 'verb']. */
 const namesIn = (list?: string) => list?.split(',').map(name => name.trim()) ?? [];
 
-/** The attributes that both blocks accept. */
+/** The OLX attributes that <TextSelectionInput> and <SimpleTextSelection> both accept. */
 export const passageAttributes = {
   ...src,
   // TODO(later): a `piece` attribute for other kinds of token than a word

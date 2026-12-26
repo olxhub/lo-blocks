@@ -1,9 +1,11 @@
 // packages/shared/components/blocks/language-arts/TextSelection/_TextSelectionInput.tsx
 //
-// The component for TextSelectionInput. What is stored and what may be relied
-// on is described in TextSelectionInput.ts; read that first.
+// The React component of the TextSelectionInput block. (Terms: model.ts.)
+// TextSelectionInput.ts describes what the block stores and the invariants
+// that this component relies on; read that file first.
 //
-// On screen, top to bottom:
+// The component reads the block's redux fields, obtains the Activity object
+// (authoring.ts), and lays out the block. On screen, top to bottom:
 //
 //   the prompt
 //   "Mark as"         the category for new selections; only with categories

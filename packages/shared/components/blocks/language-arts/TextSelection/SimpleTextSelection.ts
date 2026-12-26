@@ -1,12 +1,12 @@
 // packages/shared/components/blocks/language-arts/TextSelection/SimpleTextSelection.ts
 //
-// The block definition of SimpleTextSelection: a whole graded problem in one
-// tag, for the common case.
+// The OLX block definition of SimpleTextSelection, a shorthand that lets an
+// author write a complete graded problem as one tag. When course content
+// loads, the lo-blocks platform replaces each <SimpleTextSelection>, such as
 //
 //   <SimpleTextSelection id="verbs" mode="graded">...</SimpleTextSelection>
 //
-// is, at content load, replaced by the three blocks an author would otherwise
-// write out:
+// with the three blocks that an author would otherwise write out:
 //
 //   <CapaProblem id="verbs_problem">
 //     <TextSelectionGrader id="verbs_grader">
@@ -14,9 +14,9 @@
 //     </TextSelectionGrader>
 //   </CapaProblem>
 //
-// This block renders nothing itself and stores nothing. Learner state is
-// stored under the three generated IDs, so the way they are formed must not
-// change.
+// SimpleTextSelection has no React component and stores no learner state.
+// Learner state is stored under the three generated IDs, so the way those
+// IDs are formed must not change.
 
 import { z } from 'zod';
 import { dev } from '@/lib/blocks';

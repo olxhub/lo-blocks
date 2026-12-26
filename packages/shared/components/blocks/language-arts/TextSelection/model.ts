@@ -1,31 +1,59 @@
 // packages/shared/components/blocks/language-arts/TextSelection/model.ts
 //
-// Data types shared by the grammar, the pure modules, the blocks and the renderer,
-// with the small functions that construct or test values of those types.
+// The data types of the four TextSelection blocks, and the small pure
+// functions that construct or test values of those types. Nothing in this
+// file depends on React or on the lo-blocks platform.
 //
-// Vocabulary
-//   Display text     what the learner reads: the source without markup (Passage.text).
-//   Text block       a heading, paragraph, quote or list item. Not an OLX block.
-//   Token            the smallest thing that can be selected: a word.
-//   Token span       neighbouring tokens in one text block.
-//   Cut              an authored § or a line break. Stretch: the text between two.
-//   Selectable span  the token span that one click takes; pick= decides which
-//                    token spans are selectable spans.
-//   Key              the author's answer: required, optional and decoy key spans.
-//                    A selectable span that meets none is neutral, and wrong if
-//                    selected.
-//   Marks            the learner's answer in memory: (selectable span, category)
-//                    pairs.
-//   ID               identifies a token ("#went.1", generated) or a key span
-//                    that the author named ("verb"). It is not a quotation
-//                    (ids.ts).
-//   Stored selection the learner's answer as stored (selection.ts): a list
-//                    of stored spans, which hold IDs, and a fingerprint of the
-//                    text that they were selected in.
-//   Tree             the syntax of a source. Activity: the checked model built from it.
+// Vocabulary. The comments in every file of this directory use these terms.
 //
-// A range is in characters (TextRange, SourceRange). A span is in tokens
-// (TokenSpan, SelectableSpan).
+//   Authored source  The text an author writes inside a <TextSelectionInput>
+//                    or <SimpleTextSelection> tag, or in the file that the
+//                    OLX attribute src= names. It has up to four sections:
+//                    a prompt; the text to select in, with Markdown-like
+//                    markup and answer-key brackets; feedback rules chosen
+//                    by the learner's counts; feedback for named key spans.
+//   Syntax tree      What the grammar (textSelection.pegjs) returns for one
+//                    authored source.
+//   Display text     The second section with its markup removed: the
+//                    characters the learner reads.
+//   Text block       One heading, paragraph, block quote or list item of the
+//                    display text. A text block is not an OLX block.
+//   Token            One word of the display text. A token is the smallest
+//                    unit a learner can select.
+//   Token span       One or more neighbouring tokens inside one text block.
+//   Cut              A place in the second section where the author wrote §
+//                    or a line break. A stretch is the tokens between two
+//                    neighbouring cuts.
+//   Selectable span  A token span that one click selects. The OLX attribute
+//                    pick= decides which token spans are selectable spans.
+//   Key span         A token span that the author bracketed as [required],
+//                    {optional} or ~~decoy~~. The answer key is all the key
+//                    spans of one authored source. A selectable span that
+//                    shares no token with a key span is neutral, and counts
+//                    as wrong if the learner selects it.
+//   Category         A name declared in the OLX attribute categories=, such
+//                    as "claim", that a learner gives to a selected
+//                    selectable span.
+//   Answer           The selectable spans that one learner has selected in
+//                    one TextSelectionInput, each with its category. In
+//                    memory an answer is a Marks value (selection.ts).
+//   ID               A string that identifies one token or one named key
+//                    span in a stored answer (ids.ts). An ID is not a
+//                    quotation of the display text.
+//   Stored answer    An answer as the redux field `selection` holds it: a
+//                    list of stored spans, which refer to tokens by ID, and
+//                    a fingerprint of the display text (selection.ts).
+//   Passage object   The display text with its text blocks, tokens,
+//                    selectable spans, answer key and categories.
+//   Activity object  A Passage object with the prompt and the two feedback
+//                    sections: everything built from one authored source.
+//
+// A range is measured in characters (TextRange, SourceRange). A span is
+// measured in tokens (TokenSpan, SelectableSpan, KeySpan).
+//
+// The sections of this file, in order: coordinates; the syntax tree and the
+// functions that walk it; Passage and Activity; tests on ranges and token
+// spans; the functions that create indices; the stored answer.
 
 import type { Branded } from '@/lib/types/brand';
 import { integers } from '@/lib/util';

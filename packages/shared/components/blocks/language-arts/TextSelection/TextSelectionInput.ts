@@ -1,23 +1,36 @@
 // packages/shared/components/blocks/language-arts/TextSelection/TextSelectionInput.ts
 //
-// The block definition of TextSelectionInput: a passage in which the learner
-// selects words, phrases, sentences or paragraphs, optionally sorting them
-// into categories. It can stand alone, ungraded, or sit under a
-// TextSelectionGrader or TextSelectionCountGrader.
+// The OLX block definition of TextSelectionInput. A TextSelectionInput shows
+// a display text in which the learner selects words, phrases, sentences or
+// paragraphs, and may give each selected one a category. A TextSelectionInput
+// can stand alone, ungraded, or be graded by a TextSelectionGrader or a
+// TextSelectionCountGrader. (Terms: model.ts.)
 //
-// This file is the place to start reading the block. It says what is stored
-// and what may be relied on. The other files, by what they do:
+// This file declares four things to the lo-blocks platform: the block's OLX
+// attributes, the redux fields that hold the learner's answer, the selectors
+// through which graders and other blocks read that answer, and the function
+// that parses the authored source when course content loads.
 //
-//   textSelection.pegjs      the authoring format's grammar
-//   passage.ts               source -> activity, the model everything reads
-//   validation.ts            authoring mistakes the grammar cannot see
-//   ids.ts                   the IDs by which a stored answer refers to text
-//   selection.ts             the learner's answer: stored form, in-memory form,
-//                            edits, and whether a stored answer still applies
-//   grading.ts               comparing an answer with the key
-//   authoring.ts             attributes; where the activity comes from
-//   _TextSelectionInput.tsx  the component, with _PassageView, _annotations,
-//                            _SelectableControl, _SelectionControls and useDragSelection
+// A developer new to this directory should read this file first. Below are
+// a list of the other files, the path that data takes through them, and the
+// invariants that hold across all of them.
+//
+//   model.ts                 the vocabulary, the data types and small helpers
+//   textSelection.pegjs      the grammar of an authored source
+//   passage.ts               authored source -> Activity object
+//   validation.ts            mistakes in an authored source that the grammar
+//                            cannot detect
+//   authoring.ts             the OLX attributes shared with
+//                            SimpleTextSelection; obtaining the Activity
+//                            object for a block
+//   ids.ts                   the IDs by which a stored answer refers to tokens
+//   selection.ts             the learner's answer: stored form, in-memory
+//                            form, edits, and whether a stored answer still
+//                            applies
+//   grading.ts               comparing an answer with the answer key
+//   _TextSelectionInput.tsx  the React component, with _PassageView.tsx,
+//                            _annotations.tsx, _SelectableControl.tsx,
+//                            _SelectionControls.tsx and useDragSelection.ts
 //
 // How data moves
 //

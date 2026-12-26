@@ -1,19 +1,23 @@
 // packages/shared/components/blocks/language-arts/TextSelection/passage.ts
 //
-// Builds the activity: the one model that the renderer, the graders and
-// validation all read. None of them looks at the authored source.
+// Converts an authored source into an Activity object. (Terms: model.ts.)
 //
-//   source  --parse()-->  tree  --buildActivity()-->  activity
+//   authored source  --parse()-->  syntax tree  --buildActivity()-->  Activity
 //
-// parse() is the grammar (textSelection.pegjs). buildActivity() works in
-// three steps, each of which needs the one before:
+// parse() runs the grammar (textSelection.pegjs). buildActivity() computes
+// three things from the syntax tree, each from the one before:
 //
-//   1. Display text      The source without its markup: what the learner reads.
+//   1. Display text      The text to select in, without its markup.
 //   2. Tokens            The words of the display text.
-//   3. Selectable spans  What one click selects, which depends on pick=. Each
-//                        gets a role from the key, the author's brackets.
+//   3. Selectable spans  What one click selects, which depends on the OLX
+//                        attribute pick=. Each selectable span gets a role
+//                        from the answer key.
 //
-// Example. The authored passage
+// buildActivity() then passes the result to validation.ts. The React
+// components and the graders read only the Activity object. None of them
+// reads the authored source.
+//
+// Example. The second section of an authored source is
 //
 //   [Feedback helps.] § Praise *alone* does not.
 //
@@ -27,8 +31,9 @@
 //     block          the whole paragraph. That mixes required text with
 //                    other text, so validation refuses it.
 //
-// This file builds the model whether or not it makes sense. validation.ts
-// then says what is wrong with it.
+// buildActivity() builds the Passage object even when the authored source
+// makes no sense. validation.ts then reports what is wrong, and
+// buildActivity() returns no Activity object if any report is an error.
 
 import * as grammar from './_textSelectionParser';
 import { generateTokenIds } from './ids';

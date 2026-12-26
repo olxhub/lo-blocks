@@ -1,8 +1,10 @@
 // packages/shared/components/blocks/language-arts/TextSelection/validation.ts
 //
-// Finds an author's mistakes that the grammar cannot. The grammar checks
-// syntax: brackets that close, sections in order. These checks need the built
-// passage, because they are about words and selectable spans. For example:
+// Finds the mistakes in an authored source that the grammar
+// (textSelection.pegjs) cannot detect. The grammar rejects malformed syntax,
+// such as a bracket that never closes. The checks in this file need the
+// tokens and selectable spans that passage.ts computes. (Terms: model.ts.)
+// Two examples:
 //
 //   The mo[on rose].
 //     A bracket opens inside a word. Only whole words can be selected.
@@ -11,11 +13,14 @@
 //     One click selects the whole paragraph, which is required text together
 //     with text that counts against the learner. No answer could be right.
 //
-// passage.buildActivity() calls validate() on the model it has built. On any
-// error it withholds the activity, so a learner never sees a passage with a
-// broken key. Nothing here changes the model.
+// validate() returns a list of Diagnostic objects, each with the range of
+// the authored source that it concerns. If any Diagnostic is an error,
+// passage.buildActivity() returns no Activity object and the content load
+// fails, so no learner sees a display text whose answer key is wrong.
+// validate() changes nothing in the Passage object that it checks.
 //
-// Messages are written for authors, and say what to do about the problem.
+// Each Diagnostic's message is written for authors, and says how to correct
+// the mistake.
 
 import {
   intersect, isCovered, meet, nodesIn, NOWHERE, type Diagnostic, type InlineNode, type KeyNode,

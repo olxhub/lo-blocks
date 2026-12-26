@@ -1,5 +1,10 @@
 /* packages/shared/components/blocks/language-arts/TextSelection/textselection.css
  *
+ * The styles of the TextSelectionInput block: the two drawings of the
+ * display text, the hidden checkbox and its label (_SelectableControl.tsx),
+ * the category colours, and the controls outside the display text
+ * (_SelectionControls.tsx).
+ *
  * Typography comes from .rendered-markdown. A selection has an underline as
  * well as a colour, a category its name, and focus an outline, so nothing
  * depends on colour. */

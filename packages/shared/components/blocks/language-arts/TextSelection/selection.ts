@@ -1,12 +1,16 @@
 // packages/shared/components/blocks/language-arts/TextSelection/selection.ts
 //
-// The learner's answer, in its two forms, and the conversion between them.
+// One learner's answer to one TextSelectionInput: its two representations,
+// the conversions between them, and the one function that changes an answer.
+// (Terms: model.ts.)
 //
-//   Spans   The stored form: a list with one entry for each selected token span,
-//           which holds the IDs of where it begins and ends (ids.ts).
-//   Marks   The form in memory: a set of (selectable span, category) pairs.
+//   Spans   The stored representation: a list with one entry for each
+//           selected token span. Each entry holds the IDs of where the token
+//           span begins and ends (ids.ts), and the token span's category.
+//   Marks   The representation in memory: a set of (selectable span index,
+//           category) pairs. The React components and the graders use Marks.
 //
-// For the passage "Learners forget new words quickly." with pick="piece",
+// For the display text "Learners forget new words quickly." with pick="piece",
 // when the learner has selected "Learners", "words" and "quickly":
 //
 //   spans   [{ first: '#Learners', last: '#Learners' },
@@ -27,7 +31,7 @@
 // "The stored answer", has the object that is stored around the list, and
 // decides whether a stored answer still applies to the passage at all.
 //
-// Stored spans are not trusted. The author may have changed the brackets,
+// Stored spans are not trusted. The author may have changed the answer key,
 // pick= or categories=, or the value may be malformed. So:
 //
 //   decode     any value -> marks the passage supports

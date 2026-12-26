@@ -1,11 +1,22 @@
 // packages/shared/components/blocks/language-arts/TextSelection/grading.ts
 //
-// Compares the learner's answer with the key. TextSelectionGrader.ts and the
-// renderer (_TextSelectionInput.tsx, _annotations.tsx) call these functions;
-// neither compares anything itself.
+// Compares one learner's answer with the answer key, and computes a score
+// and feedback messages from that comparison. (Terms: model.ts.) The
+// functions are pure and do not depend on the lo-blocks platform.
+//
+// Three files call these functions: TextSelectionGrader.ts, to grade, and
+// _TextSelectionInput.tsx and _annotations.tsx, to draw the correct answer
+// when a grader reveals it. None of the three compares an answer with the
+// answer key itself.
 //
 //   passage, marks  --computeStats()-->  Stats  --scoreOf()------>  score
 //                                               --feedbackFor()-->  feedback
+//
+// computeStats() counts how many required key spans the learner found and
+// how many selected selectable spans are wrong. scoreOf() converts those
+// counts into a score from 0 to 1, by the rule that the OLX attribute
+// scoring= of TextSelectionGrader names. feedbackFor() returns the authored
+// feedback messages whose conditions those counts meet.
 //
 // Score and feedback are both computed from one Stats, so they cannot
 // contradict each other.
@@ -21,8 +32,8 @@
 //
 // "really" costs nothing, and would earn nothing either.
 //
-// The scoring rules are a prototype, to be revisited once usage shows what
-// instructors want.
+// The three values of scoring= are a prototype, to be revisited once usage
+// shows what instructors want.
 //
 // TODO(later), each as another grader:
 //   - every selectable span has to be given a category;
