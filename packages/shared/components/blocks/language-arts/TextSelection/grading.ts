@@ -32,12 +32,10 @@
 import {
   countSelected, isSelected, selectedRanges, toMarks, type Marks, type SelectedRange,
 } from './marks';
-import { selectableIndices } from './indices';
-import { meet } from './ranges';
 import {
-  NO_CATEGORY, type Activity, type Condition, type KeySpan, type Passage, type SelectableIndex,
-  type SelectableSpan, type TokenSpan,
-} from './types';
+  meet, NO_CATEGORY, selectableIndices, type Activity, type Condition, type KeySpan, type Passage,
+  type SelectableIndex, type SelectableSpan, type TokenSpan,
+} from './model';
 
 /** The values of the grader's scoring= attribute. See scoreOf(). */
 export const SCORING = ['rightMinusWrong', 'exact', 'weighted'] as const;

@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { idsOf, resolveIds } from './ids';
 import { at, passageOf, PASSAGES } from './testPassages';
-import type { Passage, TokenSpan } from './types';
+import type { Passage, TokenSpan } from './model';
 
 function allTokenSpans({ tokens }: Passage): TokenSpan[] {
   return tokens.flatMap(({ textBlock }, first) => tokens.flatMap((token, last) =>

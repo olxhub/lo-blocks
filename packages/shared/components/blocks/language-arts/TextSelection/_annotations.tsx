@@ -44,10 +44,10 @@ import type { AnswerRange } from './grading';
 import { categoryOf, selectedRanges, type Marks, type SelectedRange } from './marks';
 import { SelectableControl } from './_ChoiceControl';
 import { linksIn, renderInline, takes, type Link, type TextSlice } from './_PassageView';
-import { selectableIndices } from './indices';
 import {
-  NO_CATEGORY, type Passage, type SelectableIndex, type TextBlock, type TextRange,
-} from './types';
+  NO_CATEGORY, selectableIndices, type Passage, type SelectableIndex, type TextBlock,
+  type TextRange,
+} from './model';
 
 // --- What the drawing is given ---
 //

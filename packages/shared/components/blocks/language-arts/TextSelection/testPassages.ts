@@ -5,9 +5,9 @@
 import { expect } from 'vitest';
 import { buildActivity, parse } from './passage';
 import type {
-  Activity, Passage, PassageOptions, PickRule, SelectableIndex, SourceRange, SpanId,
-  TextRange, TokenIndex,
-} from './types';
+  Activity, Passage, PassageOptions, PickRule, SelectableIndex, SourceRange, SpanId, TextRange,
+  TokenIndex,
+} from './model';
 
 export function build(body: string, pick: PickRule = 'piece', categories: string[] = []) {
   const { tree, diagnostics: syntax } = parse(`Prompt\n---\n${body}`);

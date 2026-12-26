@@ -85,12 +85,12 @@ import { stateKeyForGlobalRef } from '@/lib/types/id-grammar';
 import { activityOf, loadPassage, parsedOf, passageAttributes } from './authoring';
 import { decode, selectedRanges, spansSchema } from './marks';
 import { readStored } from './storedSelection';
-import type { Activity, Passage, PickRule } from './types';
+import type { Activity, Passage, PickRule } from './model';
 
 // Everything this block stores. The first is the answer; the rest is
 // interaction state, kept in fields so that it is in the event log.
 export const fields = state.fields([
-  // The answer, a StoredSelection (types.ts):
+  // The answer, a StoredSelection (model.ts):
   // { spans: [{ first: '#words', last: '#quickly' }, ...], fingerprint: '79c605b3' }.
   'selection',
   // The category that new selections get. Only written when categories= is set.

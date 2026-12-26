@@ -12,7 +12,7 @@
 
 import React, { useEffect, useId, useRef } from 'react';
 import type { SelectedRange } from './marks';
-import type { SelectableIndex } from './types';
+import type { SelectableIndex } from './model';
 
 interface RadiosProps {
   /** The group's visible name. */

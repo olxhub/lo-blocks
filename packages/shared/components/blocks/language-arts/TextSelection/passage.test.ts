@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { getParserForExtension, pegTemplates } from '@/generated/parserRegistry';
 import { buildActivity, parse } from './passage';
 import { build, passageOf, PASSAGES, randomizer, selectableTexts, tokenTexts } from './testPassages';
-import type { InlineNode, PickRule, TextBlock } from './types';
+import type { InlineNode, PickRule, TextBlock } from './model';
 
 const CATEGORIES = ['claim', 'evidence'];
 

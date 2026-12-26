@@ -1,6 +1,7 @@
-// packages/shared/components/blocks/language-arts/TextSelection/types.ts
+// packages/shared/components/blocks/language-arts/TextSelection/model.ts
 //
-// Data types shared by the grammar, the pure modules, the blocks and the renderer.
+// Data types shared by the grammar, the pure modules, the blocks and the renderer,
+// with the small functions that construct or test values of those types.
 //
 // Vocabulary
 //   Display text     what the learner reads: the source without markup (Passage.text).
@@ -27,6 +28,7 @@
 // (TokenSpan, SelectableSpan).
 
 import type { Branded } from '@/lib/types/brand';
+import { integers } from '@/lib/util';
 
 // --- Coordinates ---
 //
@@ -74,7 +76,8 @@ export interface SourceRange {
  *
  * May index `tokens`, and be compared with another. `first + 1` is a plain
  * number again, rightly: it may be past the end. Not to be had from a number
- * or a SelectableIndex by assignment: indices.ts gives them out, from the array.
+ * or a SelectableIndex by assignment: the functions under "Indices" below
+ * give them out, from the array.
  */
 export type TokenIndex = Branded<number, 'TokenIndex'>;
 
@@ -84,7 +87,8 @@ export type TokenIndex = Branded<number, 'TokenIndex'>;
  * in either order.
  *
  * The same number is usually also a valid TokenIndex, of some other token,
- * which is why the two are types. Given out by indices.ts, and read back in
+ * which is why the two are types. Given out by the functions under "Indices"
+ * below, and read back in
  * the two places where this block wrote one: a mark, a data-selectable attribute.
  */
 export type SelectableIndex = Branded<number, 'SelectableIndex'>;
@@ -190,6 +194,32 @@ export interface Tree {
   feedback: (FeedbackById & { source: SourceRange })[];
 }
 
+// --- Walking the syntax tree ---
+//
+// These work on the tree as parsed and on the tree after passage.ts has given
+// its nodes their ranges in the display text.
+
+/**
+ * The source range of a node that no author wrote: one built from another
+ * block's plain text (target=). Diagnostics never point at these.
+ */
+export const NOWHERE: SourceRange = { start: 0, end: 0 };
+
+/**
+ * Every inline node under `nodes`, at any depth, in reading order. A
+ * container such as emphasis comes before the nodes inside it.
+ */
+export function nodesIn<N extends { type: string; children?: any[] }>(
+  nodes: readonly { children: N[] }[],
+): N[] {
+  return nodes.flatMap(node => node.children.flatMap(child =>
+    [child, ...(child.children ? nodesIn<N>([child as { children: N[] }]) : [])]));
+}
+
+/** A marked stretch of the passage: [required], {optional} or ~~decoy~~. */
+export type KeyNode = Extract<ContainerNode, { type: 'key' }>;
+export const isKey = (node: InlineNode): node is KeyNode => node.type === 'key';
+
 // --- Activity: the one model for the renderer, the graders and validation ---
 
 /**
@@ -256,6 +286,66 @@ export interface Activity {
   passage: Passage;
   rules: ScoringRule[];
   feedback: FeedbackById[];
+}
+
+// --- Tests on ranges of text and on token spans ---
+
+/** Do the ranges share any text? */
+export const intersect = (a: TextRange, b: TextRange) => a.start < b.end && b.start < a.end;
+
+/** Do the token spans share a token? */
+export const meet = (a: TokenSpan, b: TokenSpan) => a.first <= b.last && b.first <= a.last;
+
+/** Is every token of the token span in one of `tokenSpans`? */
+export function isCovered({ first, last }: TokenSpan, tokenSpans: TokenSpan[]): boolean {
+  return integers(first, last).every(i =>
+    tokenSpans.some(tokenSpan => tokenSpan.first <= i && i <= tokenSpan.last));
+}
+
+// --- Indices ---
+//
+// Where a TokenIndex or a SelectableIndex comes from: the array it points
+// into. Every cast from a plain number is in this section, but for the two
+// places that read back an index this block wrote (marks.ts, useGesture.ts).
+//
+// There is no arithmetic on indices: code that needs some does it on plain
+// numbers, and gets indices back from one of these functions.
+
+const indicesOf = <Index extends number>(items: readonly unknown[]) =>
+  items.map((_, i) => i as Index);
+
+function find<Item, Index extends number>(items: Item[], test: (item: Item) => boolean) {
+  const found = items.findIndex(test);
+  return found < 0 ? null : found as Index;
+}
+
+/** Every index of `tokens`, ascending. */
+export const tokenIndices = (tokens: Token[]) => indicesOf<TokenIndex>(tokens);
+
+/** Every index of `selectables`, ascending. */
+export const selectableIndices = (selectables: SelectableSpan[]) =>
+  indicesOf<SelectableIndex>(selectables);
+
+/** The index of the first token that passes, or null. */
+export const findToken = (tokens: Token[], test: (token: Token) => boolean) =>
+  find<Token, TokenIndex>(tokens, test);
+
+/** The index of the first selectable span that passes, or null. */
+export const findSelectable = (
+  selectables: SelectableSpan[], test: (selectable: SelectableSpan) => boolean,
+) => find<SelectableSpan, SelectableIndex>(selectables, test);
+
+/**
+ * The selectable spans from one index through another, in either order. The
+ * ends are plain numbers, and may be outside the array: what exists is
+ * returned.
+ */
+export function selectablesBetween(
+  selectables: SelectableSpan[], from: number, to: number,
+): SelectableIndex[] {
+  const lowest = Math.max(Math.min(from, to), 0);
+  const highest = Math.min(Math.max(from, to), selectables.length - 1);
+  return integers(lowest, highest) as SelectableIndex[];
 }
 
 // --- Stored answer ---

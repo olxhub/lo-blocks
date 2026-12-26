@@ -22,7 +22,7 @@ import * as state from '@/lib/state';
 import type { RuntimeProps } from '@/lib/types';
 import { computeStats, feedbackFor, scoreOf, SCORING, type Scoring } from './grading';
 import { decode, spansSchema } from './marks';
-import type { Activity } from './types';
+import type { Activity } from './model';
 
 export const fields = state.fields(state.graderFields());
 

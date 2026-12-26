@@ -17,9 +17,10 @@
 //
 // Messages are written for authors, and say what to do about the problem.
 
-import { intersect, isCovered, meet } from './ranges';
-import { nodesIn, NOWHERE, type KeyNode } from './tree';
-import type { Diagnostic, InlineNode, Passage, SourceRange, Tree } from './types';
+import {
+  intersect, isCovered, meet, nodesIn, NOWHERE, type Diagnostic, type InlineNode, type KeyNode,
+  type Passage, type SourceRange, type Tree,
+} from './model';
 
 // Makers of diagnostics: error(code, message, source), warning(...).
 const problem = (severity: Diagnostic['severity']) =>

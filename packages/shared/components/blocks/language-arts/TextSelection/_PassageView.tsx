@@ -1,7 +1,7 @@
 // packages/shared/components/blocks/language-arts/TextSelection/_PassageView.tsx
 //
 // The document structure of a passage, as HTML. A passage is a flat list of
-// text blocks (types.ts); this file turns each into its element (<p>, <h3>,
+// text blocks (model.ts); this file turns each into its element (<p>, <h3>,
 // <li>, <blockquote>) and nests list items into lists.
 //
 // It knows nothing about selections. The caller passes `contentOf`, which
@@ -14,7 +14,7 @@
 
 import React, { Fragment, type ReactNode } from 'react';
 import { resolveContentPath } from '@/lib/content/contentPaths';
-import type { InlineNode, Passage, SelectableIndex, TextBlock, TextRange } from './types';
+import type { InlineNode, Passage, SelectableIndex, TextBlock, TextRange } from './model';
 
 /** A link node of the syntax tree: its href and its range of the display text. */
 export type Link = Extract<InlineNode, { type: 'link' }>;

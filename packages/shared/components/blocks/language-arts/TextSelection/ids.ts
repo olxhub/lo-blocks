@@ -66,8 +66,7 @@
 // TODO(later): tokens within a word. Text that a learner is still editing needs
 // stable IDs from the editor.
 
-import { findToken } from './indices';
-import type { Passage, SpanEnds, SpanId, TokenSpan } from './types';
+import { findToken, type Passage, type SpanEnds, type SpanId, type TokenSpan } from './model';
 
 /** The one place where a string becomes a SpanId. */
 const mint = (id: string) => id as SpanId;

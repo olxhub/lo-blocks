@@ -41,11 +41,10 @@
 
 import { z } from 'zod';
 import { idsOf, resolveIds } from './ids';
-import { findSelectable, selectableIndices, selectablesBetween } from './indices';
 import {
-  NO_CATEGORY, type Passage, type SelectableIndex, type StoredSpan, type TextRange,
-  type TokenIndex, type TokenSpan,
-} from './types';
+  findSelectable, NO_CATEGORY, selectableIndices, selectablesBetween, type Passage,
+  type SelectableIndex, type StoredSpan, type TextRange, type TokenIndex, type TokenSpan,
+} from './model';
 
 /**
  * The answer in memory. Opaque: other modules read it with the functions in
@@ -82,7 +81,7 @@ export const encode = (passage: Passage, marks: Marks): StoredSpan[] =>
 // --- The six stages of normalize, in order ---
 
 /**
- * A stored span, with plain strings where StoredSpan (types.ts) has IDs: what
+ * A stored span, with plain strings where StoredSpan (model.ts) has IDs: what
  * is in storage may not be the ID of anything in this passage.
  */
 const untrustedSpanSchema = z.object({

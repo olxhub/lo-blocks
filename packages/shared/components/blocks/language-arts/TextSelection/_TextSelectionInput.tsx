@@ -51,7 +51,7 @@ import {
 import { Radios, SelectionList } from './_Controls';
 import { PassageView } from './_PassageView';
 import { toStored } from './storedSelection';
-import { NO_CATEGORY, type SelectableIndex, type TextBlock } from './types';
+import { NO_CATEGORY, type SelectableIndex, type TextBlock } from './model';
 import { useGesture } from './useGesture';
 
 export default function TextSelectionInput(props: RuntimeProps) {

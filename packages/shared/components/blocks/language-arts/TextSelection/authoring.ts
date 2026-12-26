@@ -25,7 +25,7 @@ import { extractTextFromXmlNodes, loadExternalSource } from '@/lib/content/parse
 import type { RuntimeProps } from '@/lib/types';
 import type { OLXLoadingError } from '@/lib/types/errors';
 import { buildActivity, parse } from './passage';
-import type { Activity, Diagnostic, PassageOptions, PickRule } from './types';
+import type { Activity, Diagnostic, PassageOptions, PickRule } from './model';
 
 /** "noun, verb" -> ['noun', 'verb']. */
 const namesIn = (list?: string) => list?.split(',').map(name => name.trim()) ?? [];
@@ -38,7 +38,7 @@ export const passageAttributes = {
   // form of token ID in ids.ts for each.
   //
   // 'piece' and 'block' are the authors' words for a token and a text block
-  // (PickRule in types.ts).
+  // (PickRule in model.ts).
   pick: z.enum(['piece', 'between-cuts', 'block', 'bracketed']).default('piece')
     .describe('What one click selects: a piece, a stretch between cuts (§ or a line break), ' +
       'a block such as a paragraph or list item, or only what the author bracketed'),

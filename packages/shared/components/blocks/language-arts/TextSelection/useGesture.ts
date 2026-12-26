@@ -28,7 +28,7 @@ import {
   useEffect, useEffectEvent, useLayoutEffect, useRef, useState,
   type DragEvent, type PointerEvent as ReactPointerEvent,
 } from 'react';
-import type { Passage, SelectableIndex } from './types';
+import type { Passage, SelectableIndex } from './model';
 
 /** A gesture in progress. */
 interface Gesture {

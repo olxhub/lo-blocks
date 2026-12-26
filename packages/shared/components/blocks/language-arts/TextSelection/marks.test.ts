@@ -4,7 +4,7 @@ import {
   categoryOf, countSelected, decode, encode, isSelected, normalize, selectedRanges, setRange, type Marks,
 } from './marks';
 import { at, passageOf, PASSAGES, randomizer } from './testPassages';
-import type { Passage } from './types';
+import type { Passage } from './model';
 
 const NONE: Marks = new Set();
 const categoriesOf = (p: Passage) => (p.categories.length ? p.categories : ['']);

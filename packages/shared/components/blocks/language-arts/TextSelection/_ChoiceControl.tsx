@@ -15,7 +15,7 @@
 //   </label>
 
 import React, { memo, type MouseEvent, type ReactNode } from 'react';
-import type { SelectableIndex } from './types';
+import type { SelectableIndex } from './model';
 
 interface SelectableControlProps {
   selectableIndex: SelectableIndex;

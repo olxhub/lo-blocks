@@ -19,7 +19,7 @@
 import { z } from 'zod';
 import { epochOf } from '@/lib/crdt/docText';
 import { normalize, untrustedSpansSchema, type UntrustedSpan } from './marks';
-import type { Passage, StoredSelection, StoredSpan } from './types';
+import type { Passage, StoredSelection, StoredSpan } from './model';
 
 /** What storage may hold. Anything of another shape is read as no answer. */
 const untrustedSelectionSchema = z.object({

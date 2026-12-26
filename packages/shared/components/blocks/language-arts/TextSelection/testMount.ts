@@ -8,7 +8,7 @@ import * as lo_event from 'lo_event';
 import { mountOLXString } from '@/integration/demoRenderHarness';
 import { TEST_NS } from '@/lib/test-utils';
 import { fingerprintOf } from './storedSelection';
-import type { Passage } from './types';
+import type { Passage } from './model';
 
 export const SOURCE_NAME = 'text-selection';
 

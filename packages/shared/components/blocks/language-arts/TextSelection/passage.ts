@@ -32,13 +32,12 @@
 
 import * as grammar from './_textSelectionParser';
 import { generateTokenIds } from './ids';
-import { tokenIndices } from './indices';
-import { intersect, isCovered, meet } from './ranges';
-import { isKey, nodesIn, NOWHERE, type KeyNode } from './tree';
-import type {
-  Activity, Diagnostic, InlineNode, KeySpan, LeafNode, Passage, PassageOptions, PickRule,
-  SelectableSpan, TextBlock, TextRange, Token, TokenSpan, Tree, Unplaced,
-} from './types';
+import {
+  intersect, isCovered, isKey, meet, nodesIn, NOWHERE, tokenIndices, type Activity,
+  type Diagnostic, type InlineNode, type KeyNode, type KeySpan, type LeafNode, type Passage,
+  type PassageOptions, type PickRule, type SelectableSpan, type TextBlock, type TextRange,
+  type Token, type TokenSpan, type Tree, type Unplaced,
+} from './model';
 import { error, validate } from './validation';
 
 /**
@@ -266,7 +265,7 @@ function findSelectables(
   const bare = ({ first, last }: TokenSpan) =>
     ({ first, last, start: tokens[first].start, end: tokens[last].end });
   // 'piece' and 'block' are pick= values as authors write them: a token and
-  // a text block (PickRule in types.ts).
+  // a text block (PickRule in model.ts).
   switch (pick) {
     case 'piece': return tokenIndices(tokens).map(i => bare({ first: i, last: i }));
     // Disjoint and ascending, as selectable spans must be: the grammar reports

@@ -5,7 +5,7 @@ import { decode, isSelected, selectedRanges, setRange, type Marks } from './mark
 import { activityFrom, at, passageOf, PASSAGES, randomizer } from './testPassages';
 import { gradeCount } from './TextSelectionCountGrader';
 import TextSelectionGrader, { gradeSelections } from './TextSelectionGrader';
-import type { Activity, Passage } from './types';
+import type { Activity, Passage } from './model';
 
 const NONE: Marks = new Set();
 /** In place of a translation: the key and its counts. */
