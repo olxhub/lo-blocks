@@ -6,26 +6,96 @@
 //
 // Defined terms. In the comments of every file in this directory, a CamelCase
 // word such as DisplayText or SelectableSpan is a type, and the comment on
-// that type is the definition of the term. All of these types are in this
-// file, except LearnerSelection (selection.ts). In the order in which the
-// block builds them:
+// that type is the full definition of the term. All of these types are in
+// this file, except LearnerSelection (selection.ts).
 //
-//   AuthoredSource   what the author wrote
-//   SyntaxTree       what the grammar returns for one AuthoredSource
-//   DisplayText      the characters the learner reads
-//   TextBlock        one paragraph, heading, block quote or list item
-//   Token            one word
-//   TokenSpan        neighbouring Tokens
-//   SelectableSpan   a TokenSpan that one click selects
-//   KeySpan          a TokenSpan that the author bracketed for the answer key
-//   Category         a name, such as "claim", that a learner gives to a
-//                    selected SelectableSpan
-//   Passage          the DisplayText with everything above
-//   Activity         a Passage with its prompt and feedback
+// The list below gives each term with its type and with its value in one
+// example. In the example an author wrote this block, and a learner then
+// selected "bark" as a verb:
 //
-//   LearnerSelection the SelectableSpans one learner has selected, in memory
-//   StoredSelection  the same as it is stored: StoredSpans, which refer to
-//                    Tokens by SpanId
+//   <TextSelectionInput pick="piece" categories="noun,verb">
+//   Select the verb.
+//   ---
+//   Dogs [bark|sound:verb] *loudly*.
+//   </TextSelectionInput>
+//
+// The terms, in the order in which the block builds them:
+//
+//   AuthoredSource       string
+//     What the author wrote inside the tag: every section, with its markup.
+//       'Select the verb.\n---\nDogs [bark|sound:verb] *loudly*.'
+//
+//   SyntaxTree           { prompt, passage, rules, feedback }
+//     What the grammar (textSelection.pegjs) returns for one AuthoredSource.
+//       { prompt: 'Select the verb.',
+//         passage: { textBlocks: [{ type: 'paragraph', children: [...] }] },
+//         rules: [], feedback: [] }
+//
+//   DisplayText          string
+//     The text that the learner selects in, without its markup. The prompt,
+//     the buttons and the other words that the block shows are not part of
+//     the DisplayText.
+//       'Dogs bark loudly.'
+//
+//   DisplayTextRange     { start, end }
+//     Some characters of the DisplayText. The range of "bark":
+//       { start: 5, end: 9 }
+//
+//   TextBlock            a SyntaxTree node with a DisplayTextRange
+//     One paragraph, heading, block quote or list item of the DisplayText.
+//     The example has one, a paragraph:
+//       { type: 'paragraph', display: { start: 0, end: 17 }, children: [...] }
+//
+//   Token                DisplayTextRange & { textBlock, id }
+//     One word of the DisplayText. The example has three: "Dogs", "bark" and
+//     "loudly". The Token "bark":
+//       { start: 5, end: 9, textBlock: 0, id: '#bark' }
+//
+//   TokenSpan            { first: TokenIndex, last: TokenIndex }
+//     One or more neighbouring Tokens. The TokenSpan "bark loudly":
+//       { first: 1, last: 2 }
+//
+//   SelectableSpan       TokenSpan & DisplayTextRange & { role }
+//     A TokenSpan that one click selects. With pick="piece" each Token is a
+//     SelectableSpan, so the example has three. The SelectableSpan "bark",
+//     which has the SelectableSpanIndex 1:
+//       { first: 1, last: 1, start: 5, end: 9, role: 'required' }
+//
+//   KeySpan              TokenSpan & { role, id?, category? }
+//     A TokenSpan that the author bracketed for the answer key. The example
+//     has one, [bark|sound:verb]:
+//       { first: 1, last: 1, role: 'required', id: 'sound', category: 'verb' }
+//
+//   Category             string
+//     A name that a learner gives to a selected SelectableSpan. The OLX
+//     attribute categories= declares the names.
+//       'noun', 'verb'
+//
+//   Passage              { displayText, textBlocks, pick, tokens,
+//                          selectableSpans, key, categories }
+//     The DisplayText with everything above that is made from it.
+//
+//   Activity             { prompt, passage, rules, feedback }
+//     A Passage with its prompt and feedback: everything built from one
+//     AuthoredSource.
+//
+// What the learner selected has two forms:
+//
+//   LearnerSelection     ReadonlySet<string>
+//     The selected SelectableSpans in memory, each with its Category.
+//       Set { '1:verb' }
+//
+//   StoredSelection      { spans: StoredSpan[], fingerprint }
+//     The same as the redux field `selection` stores it. A StoredSpan refers
+//     to Tokens and KeySpans by SpanId, never by index.
+//       { spans: [{ first: 'sound', last: 'sound', category: 'verb' }],
+//         fingerprint: 'bcb294a3' }
+//
+//   SpanId               string
+//     Identifies a Token or a named KeySpan in a StoredSpan. A Token's SpanId
+//     is generated and begins with "#". A KeySpan's SpanId is the name that
+//     the author gave it.
+//       '#bark', 'sound'
 //
 // A range is measured in characters (DisplayTextRange, AuthoredSourceRange).
 // A span is measured in Tokens (TokenSpan, SelectableSpan, KeySpan).
@@ -50,9 +120,10 @@ import { integers } from '@/lib/util';
 export type AuthoredSource = string;
 
 /**
- * The characters the learner reads: the second section of an AuthoredSource
- * with its markup removed. TextBlocks are separated by "\n\n", and a line
- * break inside a TextBlock is "\n".
+ * The text that the learner selects in: the second section of an
+ * AuthoredSource with its markup removed. The prompt and the other words that
+ * the block shows are not part of the DisplayText. TextBlocks are separated
+ * by "\n\n", and a line break inside a TextBlock is "\n".
  */
 export type DisplayText = string;
 
