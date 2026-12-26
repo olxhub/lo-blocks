@@ -75,7 +75,7 @@ export type AuthoredSource = string;
 // "[loudly|sound]", using the name "sound" twice, the block would report
 // this Diagnostic:
 //
-//   { severity: 'error', code: 'duplicate-id',
+//   { severity: 'error', code: 'duplicate-span-id',
 //     message: 'The ID "sound" is already used in this passage.',
 //     source: { start: 44, end: 58 } }
 //

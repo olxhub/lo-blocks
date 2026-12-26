@@ -134,7 +134,7 @@ function loadingErrorOf(
     title: severity === 'error' ? `Error in the passage of ${name}` : `Check the passage of ${name}`,
     message: formatDiagnostic(diagnostic, source),
     location: locate(start),
-    // `code` names the kind of mistake, such as 'duplicate-id'. `range` is
+    // `code` names the kind of mistake, such as 'duplicate-span-id'. `range` is
     // the mistake's AuthoredSourceRange.
     technical: { severity, code, range: { start, end } },
   };

@@ -281,7 +281,7 @@ describe('authoring diagnostics', () => {
     ['[dog|two words]', 'piece', [['error', 'bad-suffix', '|']]],
     ['[dog|]', 'piece', [['error', 'bad-suffix', '|']]],
     ['[dog|id:]', 'piece', [['error', 'bad-suffix', '|']]],
-    ['[a|x] [b|x]', 'piece', [['error', 'duplicate-id', '[b|x]']]],
+    ['[a|x] [b|x]', 'piece', [['error', 'duplicate-span-id', '[b|x]']]],
     ['[a|:opinion]', 'piece', [['error', 'undeclared-category', '[a|:opinion]']]],
     ['un[happy] dog', 'piece', [['error', 'split-token', '[happy]']]],
     ['low-§income homes', 'between-cuts', [['error', 'split-token', '§']]],
@@ -359,7 +359,7 @@ describe('sections, scoring rules and properties by ID', () => {
     expect(codes('p\n---\nx\n---\nfond>1: x')).toEqual([['error', 'bad-condition']]);
     expect(codes('p\n---\nx\n---\n>1: x')).toEqual([['error', 'bad-condition']]);
     expect(codes('p\n---\nx\n---\n: x\nall: y')).toEqual([['warning', 'unreachable-rule']]);
-    expect(codes('p\n---\n[x|a]\n---\n---\nb: y')).toEqual([['error', 'unknown-id']]);
+    expect(codes('p\n---\n[x|a]\n---\n---\nb: y')).toEqual([['error', 'unknown-span-id']]);
   });
 
   it.each([

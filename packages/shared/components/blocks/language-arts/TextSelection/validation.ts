@@ -89,7 +89,7 @@ function checkKey(passage: Passage, keyNodes: KeyNode[]): Diagnostic[] {
     const { id, category, role, source } = node;
     const found: Diagnostic[] = [];
     if (id && keyNodes.findIndex(other => other.id === id) < i) {
-      found.push(error('duplicate-id', `The ID "${id}" is already used in this passage.`, source));
+      found.push(error('duplicate-span-id', `The ID "${id}" is already used in this passage.`, source));
     }
     if (category && !categories.includes(category)) {
       found.push(error(
@@ -190,7 +190,7 @@ function checkFeedback({ rules, feedback }: SyntaxTree, keyNodes: KeyNode[]): Di
       source,
     )),
     ...feedback.flatMap(({ ids, source }) => ids.filter(id => !known.has(id)).map(id => error(
-      'unknown-id',
+      'unknown-span-id',
       `Nothing in the passage has the ID "${id}", so this feedback would never appear.`,
       source,
     ))),
