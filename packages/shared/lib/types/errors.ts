@@ -62,6 +62,11 @@ const z_lofsDependencies = z.array(z.string()) as unknown as z.ZodType<LofsDepen
 // severity in `technical` until this type can hold it.
 const z_olxLoadingErrorType = z.enum([
   'parse_error',
+  // TODO: rename to 'duplicate_olx_id'. This type means that two OLX blocks
+  // share an ID. Blocks have IDs of their own kinds, and name the kind in
+  // their codes: TextSelection reports 'duplicate-span-id' when two answer
+  // spans in one passage share a name (validation.ts in
+  // components/blocks/language-arts/TextSelection).
   'duplicate_id',
   'source_collision',
   'file_error',
