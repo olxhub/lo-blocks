@@ -1,0 +1,17 @@
+<CapaProblem id="text_selection_categories" title="Finding and basis">
+  <TextSelectionGrader scoring="weighted" penalty="0.5">
+    <TextSelectionInput categories="finding, basis" pick="between-cuts"><![CDATA[
+This is how a handbook reports a study. Mark what the study **found**, and the **basis** for it: who was studied, and how.
+
+*From Chapter 2 of Graham, MacArthur and Hebert (eds.), Best Practices in Writing Instruction, 3rd edition (Guilford Press, 2019).*
+---
+Sanders and Damron (2017) studied § [fourth and fifth graders working in a writing center at an Oklahoma elementary school|who:basis] § {in which 57% of students were eligible for free or reduced-price lunch.} § [In this qualitative study,|how:basis] § they found that § [elementary students had the capacity to serve as effective peer tutors,|found:finding] § {focusing the majority of time interacting with their peers around the substance of the writing} …
+---
+all: Yes. Who was studied, how, and what was found.
+found>0, errors=0: Right so far. Have you marked who was studied, how, and what was found?
+errors>0: Something is in the wrong category, or is neither a finding nor its basis.
+---
+how: This names the kind of study.
+]]></TextSelectionInput>
+  </TextSelectionGrader>
+</CapaProblem>

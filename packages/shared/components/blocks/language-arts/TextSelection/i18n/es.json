@@ -1,0 +1,17 @@
+{
+  "answerDecoy": "esto no",
+  "answerOptional": "también vale",
+  "categoryOfText": "Categoría de «{{text}}»",
+  "correctAnswer": "Respuesta correcta:",
+  "foundOfRequired": "Aciertos: {{found}} de {{required}}",
+  "foundOfRequiredWithErrors": "Aciertos: {{found}} de {{required}}; errores: {{errors}}",
+  "markAs": "Marcar como",
+  "nothingSelected": "Aún no has seleccionado nada.",
+  "numberSelected": "Seleccionado: {{number}}",
+  "openLink": "Abrir enlace: {{text}}",
+  "passage": "Texto",
+  "remove": "Quitar",
+  "removeText": "Quitar «{{text}}»",
+  "skipPassage": "Saltar el texto",
+  "yourSelections": "Tus selecciones"
+}

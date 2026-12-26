@@ -1,376 +1,250 @@
 // packages/shared/components/blocks/language-arts/TextSelection/_TextSelectionInput.tsx
 //
-// Renderer for TextSelectionInput. Draws the passage and lets the learner build
-// a selection. The selection — an array of word indices — is the input's value;
-// grading, scoring, feedback text, and the Check/Show-Answer controls all live
-// elsewhere (TextSelectionGrader + the standard problem footer).
+// The React component of the TextSelectionInput block. (Terms: model.ts.)
+// TextSelectionInput.ts describes what the block stores and the invariants
+// that this component relies on; read that file first.
 //
-// Two selectable units, one value:
-//   - TOKEN mode (no `separatorRegexp`): the word. Clicking a word toggles it;
-//     dragging applies one gesture across the span — starting on an unselected
-//     word selects everything it touches, starting on a selected word clears
-//     everything it touches (`applyGesture`).
-//   - CHUNK mode (`separatorRegexp` set): the chunk the model projects between
-//     separator matches. A chunk is a real button — click, Enter, or Space
-//     toggles the whole chunk, hover outlines it, and a drag flips every chunk
-//     it touched. Selecting a chunk writes all of its word indices, so the
-//     stored value, the grader, and the analytics heatmap are unchanged.
+// The component reads the block's redux fields, obtains the Activity
+// (authoring.ts), and lays out the block. On screen, top to bottom:
 //
-// What this component still owns, and why:
-//   - the selection interaction (the two modes above)
-//   - per-term targeted feedback, a pure function of selection × parse
-//   - the answer overlay on Show Answer, driven by the grader's showAnswer
-//     signal (useGraderAnswer) — no hand-rolled reveal state
+//   the prompt
+//   "Mark as"         the Category for new selections; only with Categories
+//   the DisplayText   with the LearnerSelection shown on it (_SelectableText.tsx)
+//   "N selected"
+//   Your selections   a list with a way to change each (_SelectionControls.tsx); only
+//                     with Categories
+//   the correct answer, when the grader shows it
 //
-// The pure parts — chunking, the gesture rules — live in textSelectionModel.ts;
-// this file is the DOM and the styling.
+// The DisplayText is drawn in one of two ways. While the learner can change what is
+// selected, it is the editable rendering: each SelectableSpan is a native checkbox
+// whose label is its text, set in ordinary headings, paragraphs and lists.
+// Otherwise it is the read-only rendering: plain prose with the selections
+// highlighted. That is what a read-only input shows (readonly="true"), and
+// what is shown with the correct answer. The learner has no switch between them.
 //
+// The StoredSelection changes in exactly one function, edit(). Two paths lead to it:
+//
+//   a checkbox's change event   a click, a tap, the keyboard, a screen reader
+//   useDragSelection.ts               a drag with the mouse across several
+//                               SelectableSpans
+//
+// TODO(later): test with screen readers. None has been tried.
+
 'use client';
-import type { RuntimeProps } from '@/lib/types';
 
-import React, { useEffect, useMemo, useRef } from 'react';
-import { useFieldState, getDecodedField } from '@/lib/state';
-import { useGraderAnswer } from '@/lib/player/useGraderAnswer';
+import React, {
+  useCallback, useId, useLayoutEffect, useMemo, useRef, type MouseEvent,
+} from 'react';
+import RenderMarkdown from '@/components/common/RenderMarkdown';
+import { useBlockTranslation } from '@/lib/i18n/blockI18n';
 import { useInputReadOnly } from '@/lib/player/inputInteraction';
+import { useGraderAnswer } from '@/lib/player/useGraderAnswer';
+import { updateField, useFieldState, useValue } from '@/lib/state';
+import type { RuntimeProps } from '@/lib/types';
 import { DisplayError } from '@/lib/util/debug';
-import {
-  projectParse, chunkProjection, targetedFeedbackItems, applyGesture, toggleChunks,
-  anchorChanged, trimEdgeSpaces, isSeparatorHidden,
-  type Chunk, type ParsedDocument, type Token, type WordToken,
-} from './textSelectionModel';
-
-// Stable empty fallback: the subscription compares by reference, so the
-// unanswered case must not mint a new array per store dispatch.
-const EMPTY_SELECTIONS: number[] = [];
+import { activityOf, parsedOf } from './authoring';
+import { answerRanges } from './grading';
+import { idsOf } from './ids';
+import { countSelected, decode, encode, isSelected, setRange, toStored } from './selection';
+import { withRanges, SelectableText, selectableSlicesOf, toneOf } from './_SelectableText';
+import { Radios, SelectionList } from './_SelectionControls';
+import { NO_CATEGORY, type Category, type SelectableSpanIndex } from './model';
+import { useDragSelection } from './useDragSelection';
 
 export default function TextSelectionInput(props: RuntimeProps) {
-  const parsed = (props.kids as { parsed?: ParsedDocument })?.parsed;
-  const separatorRegexp: string | undefined = props.separatorRegexp;
-  const separatorHidden = isSeparatorHidden(props.separatorHidden);
-
-  // One projection of the parse — render tokens AND the grader's segment facts
-  // (types, word indices, labels, feedback map) — from a single tokenization,
-  // shared with the grader through the model's memo. The component classifies
-  // nothing itself; it renders tokens and asks the model which segments a
-  // selection has fully selected.
-  const projection = useMemo(
-    () => (parsed?.segments ? projectParse(parsed) : null),
-    [parsed],
+  // --- Content and stored state ---
+  const { fields, target, pick, categories: declared } = props;
+  const parsed = parsedOf(props);
+  const { value: targetText, error } = useValue(props, { target: target ?? null, fallback: '' });
+  // useMemo, for a stable identity: `slices` below is built per Passage, and with
+  // target= every render would otherwise build a new one. Benchmark: building a
+  // 2,000-word Passage takes 1.7 ms. Replay: derived from content, attributes
+  // and the target's value, all of which a replay has.
+  const { prompt, passage } = useMemo(
+    () => activityOf(parsed, targetText, pick, declared),
+    [parsed, targetText, pick, declared],
   );
-  const tokens: Token[] = projection?.tokens ?? [];
-  const expected = projection?.expected ?? null;
+  const { displayText, categories } = passage;
+  // useMemo, for a stable identity: these are the children of the memoized
+  // SelectableControls. Without it every SelectableSpan renders each time a
+  // drag reaches another one. Replay: derived from the Passage alone.
+  const slices = useMemo(() => selectableSlicesOf(passage), [passage]);
+  const { t } = useBlockTranslation(props);
+  const id = useId();
 
-  // Chunk mode, when the author asked for it. The model throws on an
-  // unusable separator or a bracket span straddling a boundary; both are
-  // authoring errors, surfaced through the block's content-error path rather
-  // than taking the page down.
-  const chunking = useMemo(() => {
-    if (!parsed?.segments || !separatorRegexp) return { projection: null, error: null as string | null };
-    try {
-      return {
-        projection: chunkProjection(parsed, separatorRegexp, separatorHidden, String(props.id)),
-        error: null as string | null,
-      };
-    } catch (e) {
-      return { projection: null, error: (e as Error).message };
-    }
-  }, [parsed, separatorRegexp, separatorHidden, props.id]);
-  const chunks: Chunk[] | null = chunking.projection ? chunking.projection.chunks : null;
-
-  // Word mode renders the token stream as it stands, minus the passage's own
-  // leading/trailing whitespace: the newline before the closing tag is markup,
-  // and `white-space: pre-line` would otherwise print it as a blank line.
-  const renderTokens = useMemo(() => trimEdgeSpaces(projection?.tokens ?? []), [projection]);
-
-  // Stored selection, held as a Set for membership tests, written back as an array.
-  const [selectedArray, setSelectedArray] = useFieldState(props, props.fields.selections, EMPTY_SELECTIONS);
-  const selected = useMemo(() => new Set<number>(selectedArray || []), [selectedArray]);
-  const setSelected = (next: Set<number>) => setSelectedArray(Array.from(next));
-
+  // What is read and what is written differ. The block's `selection` selector
+  // gives the list of spans that are selected in this Passage, already
+  // normalized: StoredSpans that this Passage cannot hold are left out. What
+  // is stored is an object around such a list (selection.ts).
+  const [spans, setSelection] = useFieldState(props, fields.selection);
+  const [storedCategory, setActiveCategory] = useFieldState(props, fields.activeCategory, null);
+  const readOnly = useInputReadOnly(props) || props.readonly;
   const { showAnswer } = useGraderAnswer(props);
-  const readOnly = useInputReadOnly(props);
-  // Once the answer is revealed the passage is a reference, not an input.
-  const locked = readOnly || showAnswer;
 
-  // Drag bookkeeping. A ref (not state) so mid-drag mousemoves don't thrash the
-  // store; a forceUpdate paints the live preview.
-  const wordRefs = useRef(new Map<number, HTMLElement>());
-  const isSelecting = useRef(false);
-  const liveBrowserSelection = useRef(new Set<number>());
+  // --- Derived from the above at every render ---
+  const selection = decode(passage, spans);
+  // The stored Category if the Passage still declares it, otherwise the first.
+  const activeCategory = categories.includes(storedCategory)
+    ? storedCategory
+    : categories[0] ?? NO_CATEGORY;
+  // The learner may change what is selected, so the editable rendering is drawn.
+  const canEdit = !readOnly && !showAnswer;
 
-  // The gesture's anchor lives in the store, as a declared field
-  // (TextSelectionInput.ts) rather than local state, so the platform persists
-  // and logs it like every other piece of block state.
-  const [, setGestureAnchor] = useFieldState(props, props.fields.gestureAnchor, null);
-  // Read from the store, not from the subscribed value above: a word's
-  // mousedown writes the anchor in the same synchronous event that arms the
-  // gesture's finalizer, so the finalizer's closure — and the render that
-  // paints the live preview — must see the write that just happened rather than
-  // the value the last render captured. Level 2 is the whole value here; the
-  // field has no blueprint getter.
-  const anchorNow = (): number | null =>
-    getDecodedField<number | null>(props, props.fields.gestureAnchor, { fallback: null });
-  // One event per transition, so the log holds the gesture and not the pointer.
-  const setAnchor = (next: number | null) => {
-    if (anchorChanged(anchorNow(), next)) setGestureAnchor(next);
+  // --- Handlers ---
+  // The one way the StoredSelection changes. Takes the arguments of selection.setRange():
+  // the SelectableSpans `from` through `to` become `category`, or are cleared
+  // if it is null.
+  //
+  // It edits the LearnerSelection of this render. That LearnerSelection is
+  // current: the store and React process a write in microtasks, so the next render has happened before the
+  // browser delivers the next event.
+  const edit = (from: SelectableSpanIndex, to: SelectableSpanIndex, category: Category | null) => {
+    const next = encode(passage, setRange(passage, selection, from, to, category));
+    // Writes nothing if the StoredSpans are unchanged, since the platform logs
+    // every write. encode() is canonical, so an equal LearnerSelection is equal
+    // as JSON.
+    if (JSON.stringify(next) === JSON.stringify(spans)) return;
+    setSelection(toStored(passage, next));
   };
 
-  const [, forceUpdate] = React.useReducer(x => x + 1, 0);
-  // The document-level mouseup that finalizes the current gesture, held so it can
-  // be removed on the next mousedown or on unmount (F1: releasing outside the
-  // passage must still commit).
-  const finalizeGesture = useRef<(() => void) | null>(null);
+  // What pressing a SelectableSpan will do to it. A press toggles: a
+  // SelectableSpan selected in any Category is cleared (null); an unselected
+  // one gets the active Category.
+  const categoryOnPress = (selectableSpanIndex: SelectableSpanIndex) =>
+    (isSelected(selection, selectableSpanIndex) ? null : activeCategory);
+  const { gesture, containerProps } = useDragSelection({
+    passage,
+    enabled: canEdit,
+    categoryOnPress,
+    // The pressed SelectableSpan is stored by its SpanIds, like a StoredSpan, and
+    // not as an index.
+    setAnchor: selectableSpanIndex => {
+      const ids = selectableSpanIndex === null
+        ? null
+        : idsOf(passage, passage.selectableSpans[selectableSpanIndex]);
+      updateField(props, fields.gestureAnchor, ids);
+    },
+    commit: edit,
+  });
 
-  // Which words the browser's native selection currently covers.
-  const readBrowserSelection = (): Set<number> => {
-    const sel = typeof window !== 'undefined' ? window.getSelection() : null;
-    if (!sel || sel.rangeCount === 0) return new Set();
-    const range = sel.getRangeAt(0);
-    const hit = new Set<number>();
-    wordRefs.current.forEach((el, index) => {
-      if (!el || index < 0) return;
-      const wordRange = document.createRange();
-      wordRange.selectNodeContents(el);
-      const intersects =
-        range.compareBoundaryPoints(Range.START_TO_END, wordRange) >= 0 &&
-        range.compareBoundaryPoints(Range.END_TO_START, wordRange) <= 0;
-      if (intersects) hit.add(index);
-    });
-    return hit;
-  };
+  // onToggle is a prop of every memoized SelectableControl, so it must be the
+  // same function at every render or every SelectableSpan re-renders. But what a toggle
+  // does depends on the current LearnerSelection. So onToggle never changes, and calls
+  // through a ref that holds the latest render's handler.
+  //
+  // Replay: the ref holds no state of its own. Its content is rebuilt from
+  // props and fields at each render.
+  const toggle = useRef<(selectableSpanIndex: SelectableSpanIndex) => void>(null!);
+  // Set in an effect and not during render, because React may discard a render.
+  useLayoutEffect(() => {
+    toggle.current = selectableSpanIndex =>
+      edit(selectableSpanIndex, selectableSpanIndex, categoryOnPress(selectableSpanIndex));
+  });
+  const onToggle = useCallback(
+    (selectableSpanIndex: SelectableSpanIndex) => toggle.current(selectableSpanIndex), [],
+  );
 
-  // The chunks a set of touched words falls in, in passage order. Chunk mode only.
-  const chunksTouchedBy = (touched: Set<number>): Chunk[] => {
-    if (!chunking.projection || !chunks) return [];
-    const hit = new Set<number>();
-    for (const index of touched) {
-      const home = chunking.projection.chunkOfWord.get(index);
-      if (home !== undefined) hit.add(home);
-    }
-    return chunks.filter(chunk => hit.has(chunk.index));
-  };
-
-  // One gesture, applied by whichever rule this input's mode uses.
-  const applyTouched = (base: Set<number>, touched: Set<number>): Set<number> =>
-    chunks ? toggleChunks(base, chunksTouchedBy(touched)) : applyGesture(base, touched, anchorNow());
-
-  const handleWordClick = (wordIndex: number) => {
-    if (locked || wordIndex < 0) return;
-    // A drag ends in mouseup; a bare click (no range) toggles the one word.
-    const sel = window.getSelection();
-    if (sel && sel.toString().length > 0) return;
-    setSelected(applyGesture(selected, new Set([wordIndex]), wordIndex));
-  };
-
-  const handleChunkClick = (chunk: Chunk) => {
-    if (locked) return;
-    const sel = window.getSelection();
-    if (sel && sel.toString().length > 0) return;
-    setSelected(toggleChunks(selected, [chunk]));
-  };
-
-  const handleChunkKeyDown = (event: React.KeyboardEvent, chunk: Chunk) => {
-    if (locked || (event.key !== 'Enter' && event.key !== ' ')) return;
+  // The "skip the passage" link, for keyboard users. It moves focus in script
+  // and does not follow its href, because the application owns the URL's
+  // fragment.
+  const skip = (event: MouseEvent) => {
     event.preventDefault();
-    setSelected(toggleChunks(selected, [chunk]));
+    document.getElementById(`${id}-end`)!.focus();
   };
 
-  const handleMouseDown = () => {
-    if (locked) return;
-    isSelecting.current = true;
-    liveBrowserSelection.current = new Set();
-    window.getSelection()?.removeAllRanges();
+  if (error) return <DisplayError props={props} title="TextSelectionInput" message={error} />;
 
-    // Finalize on the DOCUMENT's mouseup, not the passage's: a drag that starts
-    // in the passage and releases outside it still commits, and isSelecting never
-    // strands. `selected` here is the gesture's start state — the correct base
-    // for the gesture, even if the live preview re-rendered mid-drag.
-    if (finalizeGesture.current) document.removeEventListener('mouseup', finalizeGesture.current);
-    const commit = () => {
-      if (!isSelecting.current) return;
-      isSelecting.current = false;
-      document.removeEventListener('mouseup', commit);
-      finalizeGesture.current = null;
-      const sel = window.getSelection();
-      if (!sel || sel.toString().length === 0) {
-        setAnchor(null); // the gesture is over; the anchor outlives nothing
-        forceUpdate(); // a bare click (the click handler commits it); drop the preview
-        return;
-      }
-      setSelected(applyTouched(selected, readBrowserSelection()));
-      setAnchor(null);
-      // Clear the native highlight so only our styling shows.
-      setTimeout(() => window.getSelection()?.removeAllRanges(), 10);
-    };
-    finalizeGesture.current = commit;
-    document.addEventListener('mouseup', commit);
-  };
+  // --- What is drawn ---
+  // `now` is the StoredSelection; `afterGesture` is what it would become if the
+  // drag in progress were released. See SelectableTextProps in _SelectableText.tsx.
+  const now = withRanges(passage, selection);
+  const afterGesture = gesture
+    ? withRanges(passage, setRange(passage, selection, gesture.from, gesture.to, gesture.category))
+    : now;
+  const answer = showAnswer ? answerRanges(passage) : [];
+  // The required ranges of the correct answer, listed in words below the DisplayText.
+  const correct = answer.filter(({ role }) => role === 'required');
 
-  // Paint a live preview while dragging.
-  useEffect(() => {
-    if (locked) return;
-    const onChange = () => {
-      if (!isSelecting.current) return;
-      liveBrowserSelection.current = readBrowserSelection();
-      forceUpdate();
-    };
-    document.addEventListener('selectionchange', onChange);
-    return () => document.removeEventListener('selectionchange', onChange);
-  }, [locked]);
-
-  // Never leave a gesture's document mouseup registered past unmount.
-  useEffect(() => () => {
-    if (finalizeGesture.current) {
-      document.removeEventListener('mouseup', finalizeGesture.current);
-      finalizeGesture.current = null;
-    }
-  }, []);
-
-  if (!parsed || parsed.error) {
-    return (
-      <DisplayError
-        props={props}
-        title="TextSelection Parsing Error"
-        message="Unable to parse TextSelection content"
-        technical={parsed?.prompt}
-      />
-    );
-  }
-
-  if (chunking.error) {
-    return (
-      <DisplayError
-        props={props}
-        title="TextSelection Separator Error"
-        message="Unable to divide the passage into selectable chunks"
-        technical={chunking.error}
-      />
-    );
-  }
-
-  // The selection actually shown: committed, plus the in-flight drag preview.
-  const effectiveSelection =
-    isSelecting.current && liveBrowserSelection.current.size > 0
-      ? applyTouched(selected, liveBrowserSelection.current)
-      : selected;
-
-  // Per-word painting. In chunk mode the chunk owns the selection outline, so a
-  // word only carries the reveal colours; in token mode it carries both.
-  const wordStyle = (word: WordToken): React.CSSProperties => {
-    const isSelected = effectiveSelection.has(word.index);
-    let backgroundColor = '';
-    let borderColor = '';
-
-    // Semantic theme tokens (defined in styles/tokens/semantic.css) rather than
-    // literal hexes, so the highlights track light/dark like the rest of the UI:
-    // required→success, optional→warning, decoy→error, a bare pick→muted.
-    if (showAnswer) {
-      // Reveal: show the key by segment type, overlaying the learner's picks.
-      if (word.isRequired) backgroundColor = 'var(--lo-success-subtle)';
-      else if (word.isOptional) backgroundColor = 'var(--lo-warning-subtle)';
-      else if (word.isFeedbackTrigger) backgroundColor = 'var(--lo-error-subtle)';
-      if (isSelected && !chunks) borderColor = 'var(--lo-border-strong)';
-    } else if (isSelected && !chunks) {
-      backgroundColor = 'var(--lo-bg-muted)';
-      borderColor = 'var(--lo-border-strong)';
-    }
-
-    return {
-      backgroundColor,
-      outline: borderColor ? `2px solid ${borderColor}` : '',
-      outlineOffset: '-2px',
-      borderRadius: '3px',
-      padding: '2px 4px',
-      margin: '0 -2px',
-      cursor: locked ? 'default' : 'pointer',
-    };
-  };
-
-  // A chunk is outlined as a whole when it is selected. The dashed HOVER
-  // outline is a `:hover` rule on .text-chunk-live (textselection.css) — no
-  // state of any kind — and the inline outline below deliberately wins over it,
-  // so hovering a selected chunk keeps the solid outline.
-  const chunkStyle = (chunk: Chunk): React.CSSProperties => {
-    const isSelected = chunk.wordIndices.every(i => effectiveSelection.has(i));
-    return {
-      backgroundColor: isSelected && !showAnswer ? 'var(--lo-bg-muted)' : '',
-      outline: isSelected ? '2px solid var(--lo-border-strong)' : '',
-      outlineOffset: '1px',
-      borderRadius: '4px',
-      cursor: locked ? 'default' : 'pointer',
-    };
-  };
-
-  const renderToken = (token: Token, key: number) =>
-    token.isSpace ? (
-      <span key={key}>{token.text}</span>
-    ) : (
-      <span
-        key={key}
-        ref={(el) => {
-          if (el) wordRefs.current.set(token.index, el);
-          else wordRefs.current.delete(token.index);
-        }}
-        onMouseDown={() => { setAnchor(token.index); }}
-        onClick={chunks ? undefined : () => handleWordClick(token.index)}
-        style={wordStyle(token)}
-      >
-        {token.text}
-      </span>
-    );
-
-  // Targeted feedback for each FULLY selected labeled segment. The model owns
-  // the "selected ⇔ every word" rule, so these notes track the score exactly —
-  // a half-selected phrase shows nothing rather than a premature "Correct!".
-  const feedbackItems = expected ? targetedFeedbackItems(effectiveSelection, expected) : [];
-
+  const editableClass = canEdit ? ' lo-text-selection__passage--editable' : '';
   return (
-    <div className="text-highlight-container p-4 border rounded-lg">
-      <style>{`
-        .text-highlight-container .text-content ::selection { background-color: transparent; }
-        .text-highlight-container .text-content ::-moz-selection { background-color: transparent; }
-      `}</style>
-
-      {parsed.prompt && <div className="prompt mb-4 font-semibold text-lg">{parsed.prompt}</div>}
-
+    <div className="lo-text-selection">
+      {prompt && (
+        <div id={`${id}-prompt`} dir="auto">
+          <RenderMarkdown ns={props.runtime.ns}>{prompt}</RenderMarkdown>
+        </div>
+      )}
+      {canEdit && categories.length > 0 && (
+        <div className="lo-text-selection__controls">
+          <Radios
+            legend={t('markAs')}
+            options={categories.map((name, tone) => ({ value: name, label: name, tone }))}
+            value={activeCategory}
+            onChange={setActiveCategory}
+          />
+        </div>
+      )}
+      {canEdit && (
+        <a href={`#${id}-end`} onClick={skip} className="lo-text-selection__skip">
+          {t('skipPassage')}
+        </a>
+      )}
       <div
-        className="text-content mb-4 text-base leading-relaxed"
-        onMouseDownCapture={() => { setAnchor(null); }}
-        onMouseDown={handleMouseDown}
-        style={{ WebkitUserSelect: 'text', MozUserSelect: 'text', userSelect: 'text' }}
+        {...containerProps}
+        role="group"
+        aria-labelledby={prompt ? `${id}-prompt` : undefined}
+        aria-label={prompt ? undefined : t('passage')}
+        className={`lo-text-selection__passage rendered-markdown${editableClass}`}
       >
-        {chunks
-          // Chunk mode. `chunk.gap` is the passage's own spacing before the
-          // chunk -- a single space where the separator swallowed one, and the
-          // author's line break where the passage had one (the container is
-          // `white-space: pre-line`, textselection.css). Hiding a separator
-          // hides the separator, not the line it ended.
-          ? chunks.map(chunk => (
-            <React.Fragment key={chunk.index}>
-              {chunk.gap}
-              <span
-                // .text-chunk-live is the hover affordance: a locked passage is
-                // a reference, not an input, so it does not get one.
-                className={locked ? 'text-chunk' : 'text-chunk text-chunk-live'}
-                role="button"
-                tabIndex={locked ? -1 : 0}
-                aria-pressed={chunk.wordIndices.every(i => effectiveSelection.has(i))}
-                onClick={() => handleChunkClick(chunk)}
-                onKeyDown={(event) => handleChunkKeyDown(event, chunk)}
-                style={chunkStyle(chunk)}
-              >
-                {chunk.tokens.map(renderToken)}
-              </span>
-            </React.Fragment>
-          ))
-          : renderTokens.map(renderToken)}
+        {/*
+          Keyed by the passage's text, so the editable rendering is rebuilt when a
+          target's text changes: a click that began on a word that has since been replaced
+          must not land on its replacement.
+        */}
+        <SelectableText
+          key={canEdit ? displayText : 'read'}
+          passage={passage}
+          slices={slices}
+          now={now}
+          next={afterGesture}
+          answer={answer}
+          editable={canEdit}
+          id={id}
+          t={t}
+          onToggle={onToggle}
+        />
       </div>
-
-      {feedbackItems.length > 0 && (
-        <div className="targeted-feedback mt-2 text-sm">
-          {feedbackItems.map(({ id, label, text }) => (
-            <div key={id} className="mb-1 text-secondary"><strong>{label}:</strong> {text}</div>
-          ))}
+      {canEdit && <div id={`${id}-end`} tabIndex={-1} />}
+      {canEdit && (
+        <div role="status" className="lo-text-selection__status">
+          {t('numberSelected', { number: countSelected(selection) })}
+        </div>
+      )}
+      {canEdit && categories.length > 0 && (
+        <SelectionList
+          items={now.ranges}
+          categories={categories}
+          t={t}
+          onChange={edit}
+        />
+      )}
+      {correct.length > 0 && (
+        <div className="lo-text-selection__answer">
+          {t('correctAnswer')}
+          <ul>
+            {correct.map(({ start, text: words, category }) => (
+              <li key={start} dir="auto">
+                {words}
+                {category && (
+                  <>
+                    {' '}
+                    <span className="lo-text-selection__category" data-tone={toneOf(passage, category)} dir="auto">
+                      {category}
+                    </span>
+                  </>
+                )}
+              </li>
+            ))}
+          </ul>
         </div>
       )}
     </div>

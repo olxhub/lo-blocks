@@ -1,0 +1,11 @@
+<SimpleTextSelection id="text_selection_sorted" title="Claim and example" categories="claim, example" pick="between-cuts" mode="graded"><![CDATA[
+Mark the sentence that states Dewey's general **claim** about activity, and the sentence that gives a concrete **example**. Choose a category above the passage, then select.
+---
+[Mere activity does not constitute experience.|main:claim] § It is dispersive, centrifugal, dissipating. § {Experience as trying involves change, but change is meaningless transition unless it is consciously connected with the return wave of consequences which flow from it.} § {When an activity is continued into the undergoing of consequences, when the change made by action is reflected back into a change made in us, the mere flux is loaded with significance.} § We learn something. § [It is not experience when a child merely sticks his finger into a flame; it is experience when the movement is connected with the pain which he undergoes in consequence.|flame:example] § {Henceforth the sticking of the finger into flame means a burn.}
+---
+all: Yes. The child and the flame make the abstract claim visible.
+found=1, errors=0: One of the two is right. Find the other.
+errors>0: Something is in the wrong category, or is neither the claim nor the example.
+---
+main: The rest of the paragraph explains and illustrates this sentence.
+]]></SimpleTextSelection>

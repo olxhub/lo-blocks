@@ -1,0 +1,6 @@
+<Vertical id="text_selection_own_text" title="Reviewing your own text">
+  <Markdown>Should homework be graded? Answer in three or four sentences, **one sentence per line**.</Markdown>
+  <TextArea id="text_selection_draft" rows="5" />
+  <Markdown>Now read what you wrote. Mark the sentence that states your claim, and each sentence that gives evidence for it.</Markdown>
+  <TextSelectionInput id="text_selection_review" target="text_selection_draft" categories="claim, evidence" pick="between-cuts" />
+</Vertical>

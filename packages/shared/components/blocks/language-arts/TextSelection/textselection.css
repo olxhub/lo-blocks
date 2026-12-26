@@ -1,37 +1,313 @@
 /* packages/shared/components/blocks/language-arts/TextSelection/textselection.css
  *
- * Chunk-mode hover for TextSelectionInput.
+ * The styles of the TextSelectionInput block: the two drawings of the
+ * display text, the hidden checkbox and its label (_SelectableControl.tsx),
+ * the category colours, and the controls outside the display text
+ * (_SelectionControls.tsx).
  *
- * The dashed outline that says "this chunk is what a click would toggle" is
- * presentation, so it is a `:hover` rule and no state at all — nothing about
- * where the pointer is reaches the store. The component's remaining state is
- * the selection and the gesture anchor, which are logic.
- *
- * Two interactions with the component's inline styles, both deliberate:
- *   - A SELECTED chunk carries its solid outline inline, and an inline style
- *     beats a stylesheet rule, so hovering a selected chunk keeps the solid
- *     outline rather than flickering to dashed.
- *   - `.text-chunk-live` is present only while the passage is unlocked; a
- *     read-only passage, or one showing the answer, is a reference and gets no
- *     hover affordance.
- *
- * Semantic theme tokens (styles/tokens/semantic.css), like everything else in
- * this block, so the outline tracks light/dark.
- */
-.text-highlight-container .text-chunk-live:hover {
-  outline: 2px dashed var(--lo-border-strong);
+ * Typography comes from .rendered-markdown. A selection has an underline as
+ * well as a colour, a category its name, and focus an outline, so nothing
+ * depends on colour. */
+
+.lo-text-selection__controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--lo-space-xs) var(--lo-space-xl);
+  margin-block-start: var(--lo-space-md);
+  font-size: var(--lo-font-size-sm);
+}
+
+.lo-text-selection__radios {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--lo-space-xs) var(--lo-space-md);
+}
+
+/* In the row with its radios. 24px, here and below: the least target of WCAG 2.2. */
+.lo-text-selection__radios legend {
+  float: inline-start;
+  line-height: 24px;
+  color: var(--lo-text-secondary);
+}
+
+.lo-text-selection__radios label {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--lo-space-xs);
+  min-block-size: 24px;
+  cursor: pointer;
+}
+
+.lo-text-selection__skip {
+  text-decoration: underline;
+}
+
+.lo-text-selection__skip:not(:focus) {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.lo-text-selection__passage {
+  margin-block-start: var(--lo-space-md);
+}
+
+.lo-text-selection__passage :is(h4, h5, h6) {
+  font-family: var(--lo-font-heading);
+  font-weight: 600;
+  margin-block: var(--lo-space-lg) var(--lo-space-sm);
+}
+
+.lo-text-selection__passage blockquote p {
+  margin-block-end: 0;
+}
+
+.lo-text-selection__passage img {
+  display: inline-block;
+  max-inline-size: 100%;
+}
+
+/* A drag selects selectable spans, so it must not also select text. */
+.lo-text-selection__passage--editable {
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+/* --- Selectable spans --- */
+
+/* Inline, not inline-block: that would let a line begin with the comma after a
+ * word, and would reverse the words of a phrase in the other direction. */
+.lo-text-selection__selectable {
+  position: relative;
+  cursor: pointer;
+}
+
+/* The checkbox is invisible and lies over its text, on the first line. Not
+ * clipped to a pixel: a phone's screen reader finds a control by where the
+ * finger is. 1.2em is about the height of a line's text. */
+.lo-text-selection__selectable > input {
+  position: absolute;
+  inset-block-start: calc((1.2em - 1lh) / 2);
+  inset-inline-start: 0;
+  inline-size: 24px;
+  block-size: 1lh;
+  margin: 0;
+  font: inherit;
+  opacity: 0;
+  cursor: pointer;
+}
+
+/* As wide as the first line, whose end only an anchor gives: 100% is nothing
+ * for a selectable span that wraps. Without anchors the box is at the start of
+ * the text; the rest is still its label. */
+@supports (anchor-scope: --selectable) {
+  .lo-text-selection__selectable {
+    anchor-name: --selectable;
+    anchor-scope: --selectable;
+  }
+
+  .lo-text-selection__selectable > input {
+    position-anchor: --selectable;
+    inset-inline-end: anchor(end);
+    inline-size: auto;
+  }
+}
+
+/* A fill is taller than its text without moving it, and square, so that the
+ * words of one selection and the gaps between them are one bar. */
+.lo-text-selection__selectable > span,
+.lo-text-selection__passage :is([data-preview], .lo-text-selection__selected) {
+  padding-block: 0.2em;
+  text-underline-offset: 0.3em;
+  text-decoration-skip-ink: none;
+}
+
+/* What can be selected: the gaps in the line show where each selectable span ends. */
+.lo-text-selection__selectable > span {
+  text-decoration: underline dotted 1px color-mix(in srgb, currentColor 40%, transparent);
+}
+
+@media (hover: hover) {
+  /* :where(), so that it yields to a selection and to a preview. */
+  :where(.lo-text-selection__selectable:hover) > span {
+    background-color: color-mix(in srgb, currentColor 9%, transparent);
+  }
+
+  .lo-text-selection__selectable:hover > .lo-text-selection__selected:not([data-preview]) {
+    text-decoration-thickness: 3px;
+  }
+}
+
+.lo-text-selection__selectable:has(> input:focus-visible) > span {
+  outline: var(--lo-focus-ring-width) solid var(--lo-focus-ring);
   outline-offset: 1px;
 }
 
-/* The passage keeps the line breaks the author typed.
- *
- * A TextSelection passage is laid-out prose -- a transcript is one turn per
- * line -- so a newline in the source is a line break on screen, in word mode and
- * chunk mode alike, while runs of spaces still collapse the way HTML collapses
- * them. Chunk mode carries the same breaks across its boundaries through
- * `Chunk.gap` (textSelectionModel.ts), so `separatorHidden` hides the separator
- * and not the line it ended.
- */
-.text-highlight-container .text-content {
-  white-space: pre-line;
+/* --- Links --- */
+
+.lo-text-selection__linked {
+  color: var(--lo-primary);
+}
+
+.lo-text-selection__open {
+  /* Above the checkbox of a very short selectable span before it. */
+  position: relative;
+  padding-inline: 0.3em;
+}
+
+@media (pointer: coarse) {
+  /* Lines far enough apart for a finger to meet one selectable span. */
+  .lo-text-selection__passage--editable {
+    line-height: 2.25;
+  }
+
+  .lo-text-selection__open {
+    padding: 0.3em 0.5em;
+  }
+}
+
+/* --- Selections and categories --- */
+
+/* data-tone is the index of the category. Four colours: a fifth category has
+ * that of the first, and its own name beside it. */
+.lo-text-selection [data-tone] {
+  --tone: var(--lo-primary);
+  /* Stronger on a dark page, where the same share of the tone is fainter. */
+  --fill: light-dark(
+    color-mix(in srgb, var(--tone) 16%, transparent),
+    color-mix(in srgb, var(--tone) 42%, transparent)
+  );
+}
+.lo-text-selection [data-tone="1"] { --tone: var(--lo-info); }
+.lo-text-selection [data-tone="2"] { --tone: var(--lo-warning); }
+.lo-text-selection [data-tone="3"] { --tone: var(--lo-secondary); }
+
+.lo-text-selection__passage .lo-text-selection__selected {
+  background-color: var(--fill);
+  color: var(--lo-text);
+  text-decoration: underline solid 2px var(--tone);
+}
+
+/* During a drag: what release would select, and what it would clear. */
+.lo-text-selection__passage [data-preview="select"] {
+  background-color: color-mix(in srgb, var(--fill) 50%, transparent);
+  text-decoration: underline solid 2px color-mix(in srgb, var(--tone) 45%, transparent);
+}
+
+.lo-text-selection__passage [data-preview="clear"] {
+  background-color: transparent;
+  text-decoration: underline dotted 2px color-mix(in srgb, currentColor 50%, transparent);
+}
+
+/* With the answer shown: required, optional and decoy text differ in the
+ * line as well as its colour, and the last two are named in words. */
+.lo-text-selection__passage .lo-text-selection__answer-text {
+  text-decoration: underline double 2px var(--lo-success);
+  text-underline-offset: 0.2em;
+}
+
+.lo-text-selection__passage .lo-text-selection__answer-text[data-role="optional"] {
+  text-decoration: underline dashed 2px var(--lo-text-secondary);
+}
+
+.lo-text-selection__passage .lo-text-selection__answer-text[data-role="decoy"] {
+  text-decoration: underline wavy 2px var(--lo-error);
+}
+
+.lo-text-selection__category[data-role="optional"] { --tone: var(--lo-text-secondary); }
+.lo-text-selection__category[data-role="decoy"] { --tone: var(--lo-error); }
+
+.lo-text-selection__category {
+  padding-inline: 0.3em;
+  border: 1px solid var(--tone);
+  border-radius: var(--lo-radius-sm);
+  font-size: var(--lo-font-size-xs);
+  font-weight: 400;
+  font-style: normal;
+  white-space: nowrap;
+  /* Not part of the text that is copied; hence also a margin and not a space. */
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+.lo-text-selection__passage .lo-text-selection__category {
+  margin-inline-start: 0.3em;
+}
+
+@media (forced-colors: none) {
+  .lo-text-selection__passage a .lo-text-selection__selected {
+    color: inherit;
+  }
+}
+
+@media (forced-colors: active) {
+  /* The underline is drawn inside the fill, the one place where it contrasts. */
+  .lo-text-selection__passage .lo-text-selection__selected:not([data-preview]),
+  .lo-text-selection__selected:not([data-preview]) .lo-text-selection__linked {
+    forced-color-adjust: none;
+    background-color: Highlight;
+    color: HighlightText;
+    text-decoration: underline solid 2px HighlightText;
+    text-underline-offset: 0.12em;
+  }
+
+  .lo-text-selection__passage .lo-text-selection__selected .lo-text-selection__answer-text {
+    text-decoration-color: HighlightText;
+  }
+
+  .lo-text-selection__selectable:has(> input:focus-visible) > span {
+    outline-color: CanvasText;
+  }
+}
+
+/* --- Below the passage --- */
+
+.lo-text-selection__status {
+  margin-block-start: var(--lo-space-sm);
+  font-size: var(--lo-font-size-sm);
+  color: var(--lo-text-secondary);
+}
+
+.lo-text-selection__selections {
+  margin-block-start: var(--lo-space-sm);
+  font-size: var(--lo-font-size-sm);
+}
+
+.lo-text-selection__selections > div {
+  font-weight: 600;
+}
+
+.lo-text-selection__selections li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--lo-space-xs) var(--lo-space-md);
+  padding-block: var(--lo-space-xs);
+}
+
+.lo-text-selection__selections li > span {
+  flex: 1 1 12rem;
+}
+
+.lo-text-selection__selections :is(select, button) {
+  min-block-size: 24px;
+  padding-inline: var(--lo-space-sm);
+  border: 1px solid var(--lo-border);
+  border-radius: var(--lo-radius-sm);
+  background-color: var(--lo-bg-surface);
+  cursor: pointer;
+}
+
+.lo-text-selection__answer {
+  margin-block-start: var(--lo-space-sm);
+  padding: var(--lo-space-sm);
+  border-inline-start: 4px double var(--lo-success);
+}
+
+.lo-text-selection__answer ul {
+  list-style: disc;
+  padding-inline-start: var(--lo-space-xl);
 }

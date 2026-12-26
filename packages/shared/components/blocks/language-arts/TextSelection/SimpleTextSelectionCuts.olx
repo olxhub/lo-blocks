@@ -1,0 +1,11 @@
+<SimpleTextSelection id="text_selection_cuts" title="Evidence in a narrative" pick="between-cuts" mode="graded"><![CDATA[
+Douglass says that he turned the boys in the street into teachers. Select the sentence that shows what they got in return.
+---
+The plan which I adopted, and the one by which I was most successful, was that of making friends of all the little white boys whom I met in the street. § As many of these as I could, I converted into teachers. § With their kindly aid, obtained at different times and in different places, I finally succeeded in learning to read. § When I was sent of errands, I always took my book with me, and by going one part of my errand quickly, I found time to get a lesson before my return. § ~~I used also to carry bread with me, enough of which was always in the house, and to which I was always welcome; for I was much better off in this regard than many of the poor white children in our neighborhood.|house~~ § [This bread I used to bestow upon the hungry little urchins, who, in return, would give me that more valuable bread of knowledge.|trade]
+---
+all: Yes. Bread for lessons.
+: Look for the sentence in which something changes hands.
+---
+house: This sentence says where the bread came from. Who received it?
+trade: He calls the lessons "that more valuable bread of knowledge".
+]]></SimpleTextSelection>

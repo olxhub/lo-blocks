@@ -53,8 +53,20 @@ import { safeStringify } from '@/lib/util';
 // only the serialized representation, not the LofsCanonical brand or address
 // structure.
 const z_lofsDependencies = z.array(z.string()) as unknown as z.ZodType<LofsDependencies>;
+// TODO: a severity on OLXLoadingError, or a 'warning' type. A block's parser
+// can find a problem that the author should be told about but that must not
+// replace the block with an ErrorNode. Such a warning has no type of its own
+// today, so it is pushed as a 'parse_error' and reads like an error. Example:
+// loadingErrorOf() in
+// components/blocks/language-arts/TextSelection/authoring.ts, which keeps the
+// severity in `technical` until this type can hold it.
 const z_olxLoadingErrorType = z.enum([
   'parse_error',
+  // TODO: rename to 'duplicate_olx_id'. This type means that two OLX blocks
+  // share an ID. Blocks have IDs of their own kinds, and name the kind in
+  // their codes: TextSelection reports 'duplicate-span-id' when two answer
+  // spans in one passage share a name (validation.ts in
+  // components/blocks/language-arts/TextSelection).
   'duplicate_id',
   'source_collision',
   'file_error',

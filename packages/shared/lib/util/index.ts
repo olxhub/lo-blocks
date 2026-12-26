@@ -70,3 +70,8 @@ export async function hashContent(content: string): Promise<string> {
     .join('');
   return hex.slice(0, 16);
 }
+
+/** Integers from `from` through `to`; none if `to` is less. */
+export function integers(from: number, to: number): number[] {
+  return Array.from({ length: Math.max(to - from + 1, 0) }, (_, i) => from + i);
+}

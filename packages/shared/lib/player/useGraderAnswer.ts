@@ -82,9 +82,10 @@ export function findGrader(props: RuntimeProps): StateKey | null {
   const targetingGrader = findTargetingGrader(props);
   if (targetingGrader) return targetingGrader;
 
-  // Then try parent grader
+  // Then try parent grader. Not through the input's own target=: on an input
+  // that names another block it reads (TextSelectionInput), never its grader.
   try {
-    return getGrader(props);
+    return getGrader({ ...props, target: undefined });
   } catch {
     return null;
   }

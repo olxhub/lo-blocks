@@ -1,0 +1,17 @@
+{
+  "answerDecoy": "not this",
+  "answerOptional": "also fine",
+  "categoryOfText": "Category of “{{text}}”",
+  "correctAnswer": "Correct answer:",
+  "foundOfRequired": "{{found}} of {{required}} found",
+  "foundOfRequiredWithErrors": "{{found}} of {{required}} found, {{errors}} incorrect",
+  "markAs": "Mark as",
+  "nothingSelected": "Nothing selected yet.",
+  "numberSelected": "Selected: {{number}}",
+  "openLink": "Open link: {{text}}",
+  "passage": "Passage",
+  "remove": "Remove",
+  "removeText": "Remove “{{text}}”",
+  "skipPassage": "Skip the passage",
+  "yourSelections": "Your selections"
+}

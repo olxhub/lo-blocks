@@ -1,6 +1,12 @@
-<TextSelectionInput id="free_selection">
-Highlight any words you find interesting or want to come back to:
+<Vertical id="text_selection_collect" title="Collecting sentences">
+  <TextSelectionInput id="text_selection_ideas" pick="between-cuts"><![CDATA[
+Dewey argues that explaining something to another person changes the one who explains. Select the sentences you would like to discuss in class.
 ---
-The mitochondria is the powerhouse of the cell, converting nutrients into
-usable energy through cellular respiration.
-</TextSelectionInput>
+Try the experiment of communicating, with fullness and accuracy, some experience to another, especially if it be somewhat complicated, and you will find your own attitude toward your experience changing; otherwise you resort to expletives and ejaculations. § The experience has to be formulated in order to be communicated. § To formulate requires getting outside of it, seeing it as another would see it, considering what points of contact it has with the life of another so that it may be got into such form that he can appreciate its meaning. § Except in dealing with commonplaces and catch phrases one has to assimilate, imaginatively, something of another's experience in order to tell him intelligently of one's own experience. § All communication is like art.
+]]></TextSelectionInput>
+  <Markdown>
+**To discuss:**
+
+{{@text_selection_ideas.selectedSegments.join(' / ')}}
+  </Markdown>
+</Vertical>

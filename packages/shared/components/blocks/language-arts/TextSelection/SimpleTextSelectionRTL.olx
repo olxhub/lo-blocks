@@ -1,0 +1,19 @@
+<Vertical id="text_selection_rtl" title="Right-to-left text">
+  <SimpleTextSelection id="text_selection_hebrew" title="איזהו חכם?"><![CDATA[
+בן זומא שואל שאלה ועונה עליה. בחרו את המילים שהן התשובה.
+---
+בן זומא אומר: איזהו חכם? [הלומד מכל אדם].
+---
+all: נכון.
+: חפשו את המילים שאחרי סימן השאלה.
+]]></SimpleTextSelection>
+  <SimpleTextSelection id="text_selection_arabic" title="خير جليس"><![CDATA[
+اختر الكلمة التي يصفها الشاعر بأنها خير جليس.
+---
+أعَزُّ مَكانٍ في الدُّنَى ~~سَرْجُ~~ سابحٍ
+وَخَيرُ جَليسٍ في الزّمانِ [كِتابُ]
+---
+all: صحيح.
+: ابحث في الشطر الثاني.
+]]></SimpleTextSelection>
+</Vertical>

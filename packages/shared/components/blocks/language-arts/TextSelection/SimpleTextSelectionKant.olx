@@ -1,0 +1,11 @@
+<SimpleTextSelection id="text_selection_kant" title="Claim and reasons" categories="claim, reason" pick="between-cuts" mode="graded"><![CDATA[
+The passage is cut into clauses, and one click selects a clause. Mark the clause that states the author's **claim** about empirical psychology, and the two clauses beginning "because" that give his **reasons**.
+
+*From Immanuel Kant, Metaphysical Foundations of Natural Science (1786), Preface, in the translation of E. Belfort Bax (London: George Bell and Sons, 1883), pp. 141–142.*
+---
+[But still farther even than chemistry must empirical psychology be removed from the rank of what may be termed a natural science proper;|position:claim] § [firstly, because mathematics is inapplicable to the phenomena of the internal sense and its laws,|mathematics:reason] § unless indeed we consider merely the *law of permanence* in the flow of its internal changes; but this would be an extension of cognition, bearing much the same relation to that procured by the mathematics of corporeal knowledge, as the doctrine of the properties of the straight line does to the whole of geometry; § {for the pure internal intuition in which psychical phenomena are constructed is time, which has only one dimension.} § But not even as a systematic art of analysis, or experimental doctrine, can it ever approach chemistry, § [because in it the manifold of internal observation is only separated in thought, but cannot be kept separate and be connected again at pleasure;|separate:reason] § {still less is another thinking subject amenable to investigations of this kind,} § {and even the observation itself, alters and distorts the state of the object observed.} § {It can never therefore be anything more than an historical, and as such, as far as possible systematic natural doctrine of the internal sense, i.e. a natural description of the soul, but not a science of the soul, nor even a psychological experimental doctrine.}
+---
+all: Yes. The claim, and the two reasons he introduces with "because".
+found>0, errors=0: Right so far. You need the claim and two reasons.
+errors>0: Something is in the wrong category, or is neither the claim nor one of the two reasons.
+]]></SimpleTextSelection>

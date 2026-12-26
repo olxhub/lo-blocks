@@ -1,0 +1,13 @@
+<SimpleTextSelection id="text_selection_several" title="What would science gain?" pick="bracketed" mode="graded"><![CDATA[
+In 1890 James McKeen Cattell proposed a series of "mental tests". Six phrases can be selected. Choose the three things he says the results would help **science** to discover.
+
+*From J. McK. Cattell, "Mental Tests and Measurements", Mind 15 (1890).*
+---
+Psychology cannot attain the certainty and exactness of the physical sciences, unless it rests on a foundation of experiment and measurement. A step in this direction could be made by applying a series of mental tests and measurements to a large number of individuals. The results would be of considerable scientific value in discovering [the constancy of mental processes], [their interdependence], and [their variation under different circumstances]. Individuals, besides, would find their tests interesting, and, perhaps, useful in regard to ~~training|training~~, ~~mode of life|life~~ or ~~indication of disease|disease~~.
+---
+all: Yes. Whether mental processes are constant, how they depend on one another, and how they vary.
+found>0, errors=0: Right so far. He names three.
+errors>0: At least one of these is a use he offers to the person tested, not to science.
+---
+training & life & disease: "Individuals, besides" begins a second list.
+]]></SimpleTextSelection>

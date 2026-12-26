@@ -1,0 +1,17 @@
+{
+  "answerDecoy": "to nie",
+  "answerOptional": "też dobrze",
+  "categoryOfText": "Kategoria: „{{text}}”",
+  "correctAnswer": "Poprawna odpowiedź:",
+  "foundOfRequired": "Znaleziono: {{found}} z {{required}}",
+  "foundOfRequiredWithErrors": "Znaleziono: {{found}} z {{required}}, błędnie zaznaczono: {{errors}}",
+  "markAs": "Zaznacz jako",
+  "nothingSelected": "Nic jeszcze nie zaznaczono.",
+  "numberSelected": "Zaznaczono: {{number}}",
+  "openLink": "Otwórz link: {{text}}",
+  "passage": "Tekst",
+  "remove": "Usuń",
+  "removeText": "Usuń „{{text}}”",
+  "skipPassage": "Pomiń tekst",
+  "yourSelections": "Twoje zaznaczenia"
+}

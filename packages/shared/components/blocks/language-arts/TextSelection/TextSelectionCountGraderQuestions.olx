@@ -1,0 +1,11 @@
+<CapaProblem id="text_selection_questions" title="A question to discuss">
+  <TextSelectionCountGrader min="1" max="2">
+    <TextSelectionInput id="text_selection_questions_input" pick="bracketed"><![CDATA[
+John Warner asks his reader three questions about being watched at school. Select the one or two you would most like to discuss.
+
+*From John Warner, Why They Can't Write (Johns Hopkins University Press, 2018), Part Two, "The Problem of Surveillance".*
+---
+Imagine a real-time ranking of your school performance. {How would you begin to think and feel about school?} {How would you feel about taking a risk, or exploring an idea about which you're uncertain?} {What would be your strategy to get through the school day?}
+]]></TextSelectionInput>
+  </TextSelectionCountGrader>
+</CapaProblem>

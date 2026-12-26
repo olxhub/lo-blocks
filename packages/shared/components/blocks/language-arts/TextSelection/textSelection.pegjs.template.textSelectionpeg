@@ -1,10 +1,9 @@
-Select the key terms:
+Select the phrase that names what new learning builds on.
 ---
-The [first key concept|term1] is important. So is the [second key concept|term2]. A {bonus insight|bonus1} is optional. A <<common mistake|trap1>> triggers targeted feedback.
+A learner makes sense of new ideas using {their} [prior knowledge|prior], not ~~raw talent~~.
 ---
-all: Perfect! You found everything.
-found>=1: Good start, but look for more.
+all: Yes.
+errors>0: Not quite. One of your choices is something else.
+: Look again.
 ---
-term1: Feedback shown when this term is selected or missed.
-term2: Each term ID gets its own targeted explanation.
-trap1: Feedback for why this selection is wrong.
+prior: Asking what learners already know, before teaching, brings it to the surface.

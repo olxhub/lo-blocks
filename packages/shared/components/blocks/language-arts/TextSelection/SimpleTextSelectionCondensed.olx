@@ -1,0 +1,14 @@
+<SimpleTextSelection id="text_selection_condensed" title="A claim about a cause" categories="claim, evidence" pick="between-cuts" mode="graded"><![CDATA[
+Sam had an eye disease, and needed a test score to apply to law school. Mark the sentence that states the **claim** about the cause of his injury, and the two sentences that give **evidence** bearing on the cause.
+
+*Condensed from Allan Nairn and Associates, The Reign of ETS: The Corporation That Makes Up Minds (The Ralph Nader Report on the Educational Testing Service), 1980.*
+---
+[He also understood his doctor's reminder that the intense visual concentration involved in taking the LSAT would elongate his eyeball for extended periods.|warning:evidence] § … § Sam called ETS and explained that, due to his eye disorder, he had to pause to rest his eyes after each passage he read using his magnifying glass. § {He told of the danger he faced if he failed to rest, mentioned the warning of his physician, and asked to have his time on the test extended.} § … § Sam Harrison lost his appeal to the authorities at ETS. § Though informed about the prospect of injury, they would not yield to ensure the safety of his eyesight. § … § He decided to take the LSAT. § … § [Later that week, Sam started to suffer incidents of “simple vision loss”; all of a sudden, everything would go black.|timing:evidence] § … § {Sam had suffered a retinal tear and two retinal detachments.} § … § [Both Sam and his physician attributed the injury to the prolonged elongation of the eyeball caused by his taking the LSAT within the prescribed time limit.|cause:claim] § {Sam explained what happened to his retina with a graphic analogy, “It's like taking a piece of paper and it gets wet and just gives there, the retina gave and broke.”} § … § Later that spring, when his scores came back and law school admissions officers told him that the scores ruled him out of consideration, Sam wrote to ETS, asking that they invalidate the results of his test. § {He enclosed a statement from his ophthalmologist who reported that Sam had suffered “superior temporal retinal tear and local retinal detachment.”|statement} § Sam received no response from ETS.
+---
+all: Yes. The claim, the warning given before the test, and the time at which the symptoms began.
+found>0, errors=0: Right so far. You need one claim and two pieces of evidence.
+errors>0: Something is in the wrong category, or is neither the claim nor evidence for it.
+---
+cause: "Attributed" marks the claim, and the sentence names who makes it.
+statement: This reports the injury. It is optional here, since the question was about the cause.
+]]></SimpleTextSelection>

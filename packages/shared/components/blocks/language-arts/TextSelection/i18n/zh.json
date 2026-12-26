@@ -1,0 +1,17 @@
+{
+  "answerDecoy": "不是这个",
+  "answerOptional": "也可以",
+  "categoryOfText": "“{{text}}”的类别",
+  "correctAnswer": "正确答案：",
+  "foundOfRequired": "已找到：{{found}}/{{required}}",
+  "foundOfRequiredWithErrors": "已找到：{{found}}/{{required}}，错误：{{errors}}",
+  "markAs": "标记为",
+  "nothingSelected": "尚未选择任何内容。",
+  "numberSelected": "已选：{{number}}",
+  "openLink": "打开链接：{{text}}",
+  "passage": "文本",
+  "remove": "移除",
+  "removeText": "移除“{{text}}”",
+  "skipPassage": "跳过文本",
+  "yourSelections": "你的选择"
+}

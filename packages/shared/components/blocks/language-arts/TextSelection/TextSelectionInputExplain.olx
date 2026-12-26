@@ -1,0 +1,12 @@
+<Sequential id="text_selection_explain" title="Select, then explain">
+  <TextSelectionInput id="text_selection_method" pick="between-cuts"><![CDATA[
+Benjamin Franklin describes how he taught himself to write. Select the two steps you think did most to improve his writing.
+---
+About this time I met with an odd volume of the *Spectator*. § I thought the writing excellent, and wished, if possible, to imitate it. § With this view I took some of the papers, and, making short hints of the sentiment in each sentence, laid them by a few days, and then, without looking at the book, try'd to compleat the papers again, by expressing each hinted sentiment at length, and as fully as it had been expressed before, in any suitable words that should come to hand. § Then I compared my *Spectator* with the original, discovered some of my faults, and corrected them.
+]]></TextSelectionInput>
+  <Vertical id="text_selection_explain_page">
+    <Markdown>Here is the passage with your selection. For each step you selected, say in a sentence or two why it would improve his writing.</Markdown>
+    <Use ref="text_selection_method" readonly="true" />
+    <TextArea id="text_selection_method_reason" rows="5" />
+  </Vertical>
+</Sequential>

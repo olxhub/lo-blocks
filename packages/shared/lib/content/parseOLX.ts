@@ -695,6 +695,14 @@ export async function parseOLX(
     // A parser that THROWS is downgraded to a recoverable ErrorNode for this
     // block (below), mirroring the invalid-id / bad-attribute downgrades — so
     // one bad block can't abort parsing the whole file.
+    //
+    // TODO: tell the parser where its element's content begins in `xml`, and
+    // export offsetToLineCol(). A parser that finds a mistake inside the
+    // content could then give `location.line` and `column` in the .olx file.
+    // Example: loadPassage() in
+    // components/blocks/language-arts/TextSelection/authoring.ts knows the
+    // offset of each mistake in the element's text, and can turn it into a
+    // file position only for content read through src=.
     try {
     await parser({
       definitionKey,
@@ -847,6 +855,17 @@ export async function parseOLX(
       // The block's parser threw. Downgrade to a recoverable ErrorNode (same
       // shape/handling as the invalid-id and bad-attribute paths above) so the
       // rest of the file still parses and the failure is visible in the tree.
+      //
+      // TODO: a way for a parser to hand back OLXLoadingErrors for its own
+      // block without throwing. An author's mistake is an expected error, for
+      // which lib/types/errors.ts prefers an error value. Throwing is the only
+      // way to get an ErrorNode today, and this catch keeps only the message:
+      // a `location` or `technical` that the parser had is lost, several
+      // mistakes arrive as one, and the `location` below is that of the
+      // element, not of the mistake. Example: loadPassage() in
+      // components/blocks/language-arts/TextSelection/authoring.ts builds one
+      // OLXLoadingError for each mistake and then has to throw their joined
+      // messages.
       const appError = toAppError(parserError);
       const errorObj = {
         type: 'parse_error' as const,

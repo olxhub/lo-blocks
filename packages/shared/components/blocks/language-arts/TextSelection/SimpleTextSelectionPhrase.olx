@@ -1,0 +1,10 @@
+<SimpleTextSelection id="text_selection_phrase" title="What did he write with?" mode="graded" maxAttempts="3"><![CDATA[
+Frederick Douglass taught himself to write. What did he write with? Select the word, or the whole phrase.
+---
+During this time, my copy-book was the board ~~fence|fence~~, brick ~~wall|wall~~, and ~~pavement|pavement~~; my pen and ink was {a lump of} [chalk].
+---
+all: Yes. A lump of chalk stood in for pen and ink.
+: Read the second half of the sentence again.
+---
+fence & wall & pavement: That is what he wrote on, not what he wrote with.
+]]></SimpleTextSelection>

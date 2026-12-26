@@ -1,0 +1,25 @@
+<SimpleTextSelection id="text_selection_transcript" title="Where does the boy go wrong?" pick="block" mode="graded"><![CDATA[
+Socrates has drawn a square with sides of two feet. The boy answers four questions. Select the answer that is wrong.
+---
+**SOCRATES:** And how many are twice two feet? count and tell me.
+
+**BOY:** Four, Socrates.
+
+**SOCRATES:** And might there not be another square twice as large as this, and having like this the lines equal?
+
+**BOY:** Yes.
+
+**SOCRATES:** And of how many feet will that be?
+
+~~**BOY:** Of eight feet.|eight~~
+
+**SOCRATES:** And now try and tell me the length of the line which forms the side of that double square: this is two feet—what will that be?
+
+[**BOY:** Clearly, Socrates, it will be double.|double]
+---
+all: Yes. A side twice as long gives a square four times as large.
+: Work out each answer yourself. Which one does not hold?
+---
+eight: Twice four is eight, so this answer is right. The mistake comes later.
+double: Doubling the side gives sixteen square feet, not eight.
+]]></SimpleTextSelection>

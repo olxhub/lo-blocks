@@ -1,3 +1,15 @@
-Highlight the nouns:
+Select the two levels that Vygotsky compared.
 ---
-The [cat] sat on the [mat].
+# The zone of proximal development
+
+Vygotsky compared two levels. {The} [actual level|actual] is what a child does alone. {The} [potential level|potential] is what the child does with guidance.
+
+- Neither level is a ~~fixed trait~~ of the child.
+- The *distance* between the levels is the zone.
+---
+found>=2, errors=0: Yes. The zone lies between these two levels.
+errors>0: One of your choices is not a level that Vygotsky compared.
+: Look for the two things being compared.
+---
+actual: This level shows development that is already complete.
+potential: This level shows development that is under way.

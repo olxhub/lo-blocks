@@ -1,0 +1,17 @@
+{
+  "answerDecoy": "ليس هذا",
+  "answerOptional": "مقبول أيضًا",
+  "categoryOfText": "فئة «{{text}}»",
+  "correctAnswer": "الإجابة الصحيحة:",
+  "foundOfRequired": "الصحيح: {{found}} من {{required}}",
+  "foundOfRequiredWithErrors": "الصحيح: {{found}} من {{required}}، الخطأ: {{errors}}",
+  "markAs": "تحديد كـ",
+  "nothingSelected": "لم يتم تحديد أي شيء بعد.",
+  "numberSelected": "المحدد: {{number}}",
+  "openLink": "فتح الرابط: {{text}}",
+  "passage": "النص",
+  "remove": "إزالة",
+  "removeText": "إزالة «{{text}}»",
+  "skipPassage": "تخطي النص",
+  "yourSelections": "تحديداتك"
+}

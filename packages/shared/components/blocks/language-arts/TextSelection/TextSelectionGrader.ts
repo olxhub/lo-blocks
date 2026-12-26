@@ -1,90 +1,110 @@
 // packages/shared/components/blocks/language-arts/TextSelection/TextSelectionGrader.ts
 //
-// Grader half of the TextSelection family. Scores a stored selection (array of
-// word indices) from a sibling/child TextSelectionInput against the answer key
-// marked in that input's passage. Sync and immediate-capable.
+// The OLX block definition of TextSelectionGrader. A TextSelectionGrader
+// grades what the learner selected in one TextSelectionInput against that
+// input's answer key: the text that the author bracketed as [required], {optional} or
+// ~~decoy~~. The input is the grader's child block, or the block that the
+// grader's OLX attribute target= names. (Terms: model.ts.)
 //
-// The answer key and scoring rules come from the INPUT, through its
-// `getExpectedSelections` local — one tokenization, owned by the input. This
-// grader never re-tokenizes; it consumes segment-level facts and the shared
-// scoring model. That keeps grading working from Block + state + static DOM,
-// with no rendered tree (the static-grader-topology doctrine).
+//   <TextSelectionGrader scoring="exact">
+//     <TextSelectionInput>...</TextSelectionInput>
+//   </TextSelectionGrader>
 //
+// grading.ts compares the LearnerSelection with the answer key and computes a score.
+// This file converts that comparison into the lo-blocks platform's grader
+// result: a correctness value, a score and a feedback message.
+
+import i18n from 'i18next';
 import { z } from 'zod';
-import * as parsers from '@/lib/content/parsers';
 import * as blocks from '@/lib/blocks';
-import { graderInputStateKeys } from '@/lib/grading/topology';
-import { scopedStateKeyForBlock } from '@/lib/types/id-grammar';
+import * as parsers from '@/lib/content/parsers';
+import { correctness } from '@/lib/grading/correctness';
+import { initBlockI18n } from '@/lib/i18n/blockI18n';
+import type { RawGraderResult } from '@/lib/grading/model';
 import * as state from '@/lib/state';
-import { resolveTarget } from '@/lib/state';
-import { correctness, type Correctness } from '@/lib/grading/correctness';
-import {
-  computeStats, scoreFromStats, messageForStats, displayAnswerFromExpected,
-  type ExpectedSelections,
-} from './textSelectionModel';
+import type { RuntimeProps } from '@/lib/types';
+import { computeStats, feedbackFor, scoreOf, SCORING, type Scoring } from './grading';
+import { decode, spansSchema } from './selection';
+import type { Activity } from './model';
 
 export const fields = state.fields(state.graderFields());
 
-function gradeSelection(props, { input, inputApi }) {
-  const selected = new Set<number>(Array.isArray(input) ? input : []);
-  const expected = inputApi.getExpectedSelections() as ExpectedSelections;
+/**
+ * The grade for what one learner selected. `spans` is the input's value, a
+ * list of StoredSpans; `t` translates the keys of this block's i18n files.
+ *
+ * Nothing selected is `unsubmitted`, not `incorrect`: the learner has not
+ * answered yet.
+ */
+export function gradeSelections(
+  activity: Activity,
+  spans: unknown,
+  scoring: Scoring,
+  penalty: number,
+  t: Parameters<typeof feedbackFor>[2],
+): RawGraderResult {
+  const stats = computeStats(activity.passage, decode(activity.passage, spans));
+  if (stats.selected === 0) return { correct: correctness.unsubmitted, message: '' };
 
-  const stats = computeStats(selected, expected);
+  const message = feedbackFor(activity, stats, t);
+  const fraction = scoreOf(stats, scoring, penalty);
+  // HACK: the key requires nothing, so there is nothing to grade, and the
+  // platform's correctness enum has no value for that. `unsubmitted` is the
+  // least wrong: `submitted` would lock the input waiting for a grade that
+  // never comes, and `correct` would claim a judgement that was not made.
+  if (fraction === null) return { correct: correctness.unsubmitted, message };
+  // END HACK
 
-  // No marked answers → free selection; there is nothing to grade.
-  if (stats.totalRequired === 0) return { correct: correctness.unsubmitted, message: '' };
-  // Nothing selected yet → not an answer (keeps immediate mode from flashing red).
-  if (selected.size === 0) return { correct: correctness.unsubmitted, message: '' };
-
-  const score = scoreFromStats(stats);
-  const message = messageForStats(stats, expected.scoring);
-
-  let correct: Correctness;
-  if (stats.complete) correct = correctness.correct;
-  else if (score > 0) correct = correctness.partiallyCorrect;
-  else correct = correctness.incorrect;
-
-  return { correct, message, score };
+  const correct = fraction === 1 ? correctness.correct
+    : fraction > 0 ? correctness.partiallyCorrect
+    : correctness.incorrect;
+  return { correct, score: fraction, message };
 }
 
 /**
- * The required phrases to reveal on Show Answer. Discovered from the STATIC DOM
- * (graderInputStateKeys), exactly as KeyGrader/CheckboxGrader do — the grader's
- * props come from staticTargetProps, so dynamic-DOM discovery is neither
- * available nor correct here.
+ * The platform's grader function. `input` is the input's value (the
+ * selected spans, in canonical form) and `inputApi` is the input's locals.
+ *
+ * The defaults for scoring= and penalty= are applied here and not in the
+ * attribute schema, because the grader that SimpleTextSelection generates has
+ * neither attribute.
  */
-function getSelectionDisplayAnswer(props) {
-  if (props.displayAnswer != null) return props.displayAnswer;
-  if (props.answer != null) return props.answer;
-
-  const reduxState = props.runtime.store.getState();
-  const inputIds = graderInputStateKeys(reduxState, props, scopedStateKeyForBlock(props));
-  if (inputIds.length === 0) {
-    throw new Error(`TextSelectionGrader "${props.id}": No input found. Nest a TextSelectionInput inside, or add target="inputId".`);
+function gradeFromInput(props: RuntimeProps, { input, inputApi }): RawGraderResult {
+  const { scoring = 'rightMinusWrong', penalty = 1 } = props;
+  if (!inputApi.getActivity) {
+    // TODO(later): translate this, and the messages of TextSelectionCountGrader.
+    return {
+      correct: correctness.invalid,
+      message: 'TextSelectionGrader can only grade a TextSelectionInput.',
+    };
   }
-
-  // Resolve the input's OWN props — never spread this grader's props into them:
-  // the auto-wired target= would leak in and getExpectedSelections would follow
-  // it back to the grader instead of the input.
-  const inputStateKey = inputIds[0];
-  const input = resolveTarget(reduxState, props, inputStateKey);
-  if (!input) {
-    throw new Error(`TextSelectionGrader "${props.id}": Input "${inputStateKey}" not found. Check the target attribute.`);
-  }
-  const expected = input.loBlock.locals.getExpectedSelections(input.targetProps) as ExpectedSelections;
-  return displayAnswerFromExpected(expected);
+  initBlockI18n();
+  // The message is stored with the grade, so it stays in the language the
+  // learner was using when it was graded.
+  const t = i18n.getFixedT(props.runtime.locale.code, 'blocks/TextSelectionGrader');
+  const translate = (key: string, counts: object) => t(key, { ...counts });
+  return gradeSelections(inputApi.getActivity(), input, scoring, penalty, translate);
 }
 
-const TextSelectionGrader = blocks.test({
+const TextSelectionGrader = blocks.core({
   ...parsers.blocks.allowHTML(),
-  ...blocks.grader({ grader: gradeSelection }),
+  ...blocks.grader({ grader: gradeFromInput }),
   name: 'TextSelectionGrader',
+  description: 'Grades a text selection against the answer key marked in the passage',
   category: 'grading',
-  description: 'Grades a TextSelectionInput: required phrases earn credit, plain-text and decoy (<<...>>) selections subtract. Partial credit by default; authored scoring rules drive the feedback message.',
   componentLoader: () => import('@/components/blocks/grading/_GraderShell').then(m => m.default),
   fields,
-  getDisplayAnswer: getSelectionDisplayAnswer,
-  inputSchema: z.array(z.number()),
+  inputSchema: spansSchema,
+  // The grader shows no answer of its own: the input highlights the correct
+  // answer in the DisplayText.
+  answerDisplayMode: 'custom',
+  attributes: z.object({
+    scoring: z.enum(SCORING).optional()
+      .describe('rightMinusWrong (default): (right − wrong) / required; exact: all or nothing; ' +
+        'weighted: each wrong choice costs penalty / required'),
+    penalty: z.coerce.number().finite().min(0).optional()
+      .describe('With scoring="weighted", what a wrong choice costs, relative to a right one. Default 1'),
+  }).strict(),
 });
 
 export default TextSelectionGrader;

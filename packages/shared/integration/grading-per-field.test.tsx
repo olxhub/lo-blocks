@@ -306,9 +306,8 @@ describe('grading dispatches per-field events', () => {
   });
 
   it('TextSelectionGrader scores a composed selection end-to-end (submit)', async () => {
-    // Full path for the split TextSelection: the input stores selected word
-    // indices, the grader reads them plus the answer key (via the input's
-    // getExpectedSelections local) and applies subtractive partial credit.
+    // The input stores selections; the grader scores them against the answer
+    // key in the same parsed passage, with subtractive partial credit.
     const TS_OLX = `<CapaProblem id="TSGrade" title="Nouns" grade="submit">
       <TextSelectionGrader>
         <TextSelectionInput>
@@ -328,19 +327,14 @@ The [cat] sat on the [mat].
       const key = scopedKey('_grader_0');
       return key ? comp[key]?.correct : undefined;
     };
-    const selectionCount = () => {
-      const comp = reduxStore.getState().application_state?.component ?? {};
-      const key = scopedKey('_input_0');
-      const sel = key ? comp[key]?.selections : undefined;
-      return Array.isArray(sel) ? sel.length : 0;
-    };
+    const selectionCount = () => container.querySelectorAll('[data-selectable] > input:checked').length;
     // Click a word and wait for the selection to fold into the store (lo_event
     // dispatch is queued) before the caller submits.
     const selectWord = async (word: string, expectedCount: number) => {
-      const span = Array.from(container.querySelectorAll('.text-content span'))
+      const label = Array.from(container.querySelectorAll('[data-selectable]'))
         .find(s => s.textContent?.trim() === word);
-      expect(span, `word span "${word}"`).toBeTruthy();
-      fireEvent.click(span!);
+      expect(label, `word "${word}"`).toBeTruthy();
+      fireEvent.click(label!);
       await waitFor(() => expect(selectionCount()).toBe(expectedCount));
     };
 
@@ -354,19 +348,13 @@ The [cat] sat on the [mat].
     fireEvent.click(getByText(/Check/));
     await waitFor(() => expect(graderCorrect()).toBe('correct'));
 
-    // Two ADJACENT plain words ("sat on") are one contiguous mistake, not two:
-    // both required still found (2), wrongSelected 1 → (2−1)/2 = 0.5 → partial.
-    // (The old per-word rule charged 2 here and dropped straight to incorrect.)
+    // Each wrong word is one error: (2−1)/2 = 0.5 → partial.
     await selectWord('sat', 3);
-    await selectWord('on', 4);
     fireEvent.click(getByText(/Check/));
     await waitFor(() => expect(graderCorrect()).toBe('partiallyCorrect'));
 
-    // Add "The", a plain word separated from the "sat on" run by the unselected
-    // "the": now two contiguous runs → wrongSelected 2 → (2−2)/2 = 0 → incorrect.
-    // Penalties erase the credit — the bug the split fixed (the old block ignored
-    // wrong picks and scored a select-everything answer as perfect).
-    await selectWord('The', 5);
+    // Its neighbour is another: (2−2)/2 = 0 → incorrect.
+    await selectWord('on', 4);
     fireEvent.click(getByText(/Check/));
     await waitFor(() => expect(graderCorrect()).toBe('incorrect'));
   });

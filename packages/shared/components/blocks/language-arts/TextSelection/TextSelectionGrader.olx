@@ -1,13 +1,18 @@
-<CapaProblem id="graded_verbs" grade="submit" title="Find the verbs">
-  <TextSelectionGrader>
-    <TextSelectionInput>
-Find the verbs in this paragraph:
+<CapaProblem id="text_selection_errors" title="Proofreading" maxAttempts="3">
+  <TextSelectionGrader scoring="weighted" penalty="0.5">
+    <TextSelectionInput><![CDATA[
+A student wrote this summary. Select each word that is misspelled or misused. There may be more than one.
 ---
-The dog [runs] quickly. It [barks] at the mailman and [chases] the car.
+Franklin [red|red] each essay and wrote a short hint for every sentence. A few days later he tried to rebuild the essay from the hints alone, and [than|than] compared his version with the original. [Their|their] were faults in it, and he corrected them.
 ---
-all: Perfect! You found all three verbs.
-&gt;1: Good progress! There are more verbs to find.
-: Look for action words - what is the dog doing?
-    </TextSelectionInput>
+all: All three found.
+found>0, errors=0: Right so far. Keep reading.
+errors>0: At least one of the words you selected is correct as written.
+---
+red: The past tense of "read" is spelled "read".
+than: "Than" compares. "Then" says what came next.
+their: "There were faults", not "their".
+]]></TextSelectionInput>
+    <Explanation>Each of the three is a real word, so a spelling checker would pass it. Only reading for meaning finds them.</Explanation>
   </TextSelectionGrader>
 </CapaProblem>

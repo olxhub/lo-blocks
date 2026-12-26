@@ -1,150 +1,131 @@
 // packages/shared/components/blocks/language-arts/TextSelection/SimpleTextSelection.ts
 //
-// The terse one-tag spelling of a text-highlighting problem. <SimpleTextSelection>
-// is a thin composition, exactly like SimpleSortable: it parses the passage once
-// and, in postprocess, generates a REAL CapaProblem wrapping the
-// TextSelectionGrader → TextSelectionInput pair. The block itself renders
-// nothing (it reuses the shared _Noop renderer); the generated CapaProblem owns
-// the header/footer/grading chrome and the showAnswer state.
+// The OLX block definition of SimpleTextSelection, a shorthand that lets an
+// author write a complete graded problem as one tag. When course content
+// loads, the lo-blocks platform replaces each <SimpleTextSelection>, such as
 //
-// The authoring `mode` maps onto standard CapaProblem semantics, and everything
-// else the author writes on the tag (title, maxAttempts, ...) passes through to
-// the generated CapaProblem:
+//   <SimpleTextSelection id="verbs" mode="graded">...</SimpleTextSelection>
 //
-//   mode="immediate" (default) → grade="immediate": correctness derives live,
-//                                no button.
-//   mode="graded"              → grade="submit": the standard Check button and
-//                                submit-time grading.
-//   mode="selfcheck"           → grade="submit" + showAnswer="always": the
-//                                learner selects and reveals the answer to
-//                                compare (grading is available but incidental).
+// with the three blocks that an author would otherwise write out:
 //
+//   <CapaProblem id="verbs_problem">
+//     <TextSelectionGrader id="verbs_grader">
+//       <TextSelectionInput id="verbs_input">...</TextSelectionInput>
+//     </TextSelectionGrader>
+//   </CapaProblem>
+//
+// SimpleTextSelection has no React component and stores no learner state.
+// Learner state is stored under the OLX IDs of those three generated blocks,
+// so the way those OLX IDs are formed must not change.
+
 import { z } from 'zod';
 import { dev } from '@/lib/blocks';
-import * as state from '@/lib/state';
-import { blockReference, peggyParser, directKidDefinitionKeys } from '@/lib/content/parsers';
-import {
-  src, problemAttributes, z_olx_boolean, type ProblemCondition,
-} from '@/lib/blocks/attributeSchemas';
+import { problemAttributes } from '@/lib/blocks/attributeSchemas';
+import { blockReference, childParser, directKidDefinitionKeys } from '@/lib/content/parsers';
 import { problemGradeMode } from '@/lib/grading';
-import { splitNs, asDefinitionRef, joinDefinitionRef, parseLeafId } from '@/lib/types/id-grammar';
-import type { KidEntry, DefinitionRef } from '@/lib/types';
-import * as parser from './_textSelectionParser';
+import * as state from '@/lib/state';
+import { asDefinitionRef, joinDefinitionRef, parseLeafId, splitNs } from '@/lib/types/id-grammar';
+import { loadPassage, passageAttributes } from './authoring';
 
-// Typed child-role suffixes for joinDefinitionRef (validated once at import).
+// The endings of the three generated OLX IDs.
 const PROBLEM = parseLeafId('problem');
-const GRADER  = parseLeafId('grader');
-const INPUT   = parseLeafId('input');
-
-// Map the authoring mode onto the problem attributes CapaProblem's renderer
-// reads. Returns the (grade, showAnswer) the generated problem should carry.
-function problemAttrsForMode(mode: string): {
-  grade: 'immediate' | 'submit';
-  showAnswer?: ProblemCondition;
-} {
-  switch (mode) {
-    case 'graded':    return { grade: 'submit' };
-    case 'selfcheck': return { grade: 'submit', showAnswer: 'always' };
-    case 'immediate':
-    default:          return { grade: 'immediate' };
-  }
-}
+const GRADER = parseLeafId('grader');
+const INPUT = parseLeafId('input');
 
 /**
- * Generate the CapaProblem → grader → input subtree from the parsed passage.
- * Mirrors SimpleSortable.generateSortableComponents: store the child entries
- * and return this block's kids (just the problem). The passage parse is handed
- * to the input as pre-parsed kids so it renders without re-parsing.
+ * What each value of mode= sets on the generated problem. An attribute the
+ * author writes on this block overrides it.
  */
-function generateComposition({ parsed, storeEntry, definitionKey, attributes }) {
-  const parentRef = asDefinitionRef(splitNs(definitionKey).path);
-  const ns = splitNs(definitionKey).ns;
-  const blockRef = (definitionRef: DefinitionRef): KidEntry => blockReference(definitionRef, ns);
-  const problemRef = joinDefinitionRef(parentRef, PROBLEM);
-  const graderRef  = joinDefinitionRef(parentRef, GRADER);
-  const inputRef   = joinDefinitionRef(parentRef, INPUT);
+const MODES = {
+  immediate: { grade: 'immediate' },
+  graded: { grade: 'submit' },
+  selfcheck: { grade: 'submit', showAnswer: 'always' },
+} as const;
 
-  // `mode` and `src` are consumed here; the block's own `id` is replaced by the
-  // generated problem ref. `separatorRegexp`/`separatorHidden` belong to the
-  // input, so they are forwarded there rather than to the problem. Everything
-  // else (title, maxAttempts, ...) passes through to the CapaProblem. Order
-  // matters: the mode mapping wins over any stray grade/showAnswer the author
-  // passed through.
-  const { mode, src: _src, id: _id, separatorRegexp, separatorHidden, ...passthrough } = attributes;
-  const problemAttrs = {
-    id: problemRef,
-    ...passthrough,
-    ...problemAttrsForMode(mode ?? 'immediate'),
+/**
+ * The attributes copied to the generated input. `src` is not one: this block
+ * loads the AuthoredSource itself and gives the input the result. Nor is `target`:
+ * see NO_TARGET.
+ */
+const INPUT_ATTRIBUTES = ['pick', 'categories', 'readonly'];
+
+// target= is refused. Another block's text has no answer key, so the
+// generated grader could never score it. The schema's strict() would reject
+// the attribute anyway; it is declared here to give a message that says why.
+const NO_TARGET = z.string().optional().refine(
+  target => target === undefined,
+  'SimpleTextSelection grades against the key in its own passage, and the text of another ' +
+  'block has none. To select from another block\'s text, use <TextSelectionInput target="…">.',
+);
+
+/**
+ * The attributes copied to the generated problem. Any others the platform
+ * accepts on every block (when, class, …) stay on this block.
+ */
+const problemSchema = {
+  ...problemAttributes.omit({ grade: true }).shape,
+  submitLabel: z.string().optional().describe('Override the check/submit button label'),
+};
+
+// Runs at content load. Stores the three generated blocks, innermost first,
+// and returns a reference to the problem as this block's only kid.
+const expandingParser = childParser(async function expandTextSelection(ctx: any) {
+  const { attributes, definitionKey, storeEntry } = ctx;
+  const { ns, path } = splitNs(definitionKey);
+  const parent = asDefinitionRef(path);
+  const [problem, grader, input] = [PROBLEM, GRADER, INPUT]
+    .map(leaf => joinDefinitionRef(parent, leaf));
+
+  const kids = await loadPassage(ctx);
+  // Of the attributes named, those the author wrote.
+  const authored = (names: string[]) => Object.fromEntries(
+    names.filter(name => attributes[name] !== undefined).map(name => [name, attributes[name]]));
+  const problemValues = {
+    id: problem,
+    ...MODES[attributes.mode],
+    ...authored(['title', ...Object.keys(problemSchema)]),
   };
 
-  // The input carries the parsed passage as pre-parsed kids, plus the selectable
-  // unit the author asked for (omitted entirely when they didn't ask, so the
-  // generated input's attributes stay as bare as they always were).
-  const inputAttrs: Record<string, unknown> = { id: inputRef };
-  if (separatorRegexp !== undefined) inputAttrs.separatorRegexp = separatorRegexp;
-  if (separatorHidden !== undefined) inputAttrs.separatorHidden = separatorHidden;
-  storeEntry(inputRef, {
-    id: inputRef,
+  storeEntry(input, {
+    id: input,
     tag: 'TextSelectionInput',
-    attributes: inputAttrs,
-    kids: { type: 'parsed', parsed },
+    attributes: { id: input, ...authored(INPUT_ATTRIBUTES) },
+    kids,
   });
-
-  // The grader is the boundary grader of the generated problem. capaParser
-  // stamps a hand-authored problem's grading mode onto its boundary graders at
-  // parse time; because we store the CapaProblem entry directly (its parser
-  // never re-runs), we replicate that stamp here — exactly as MarkupProblem does.
-  // gradeModeOf reads this at grade time; without it, immediate mode never fires.
-  const gradeMode = problemGradeMode(problemAttrs);
-  storeEntry(graderRef, {
-    id: graderRef,
+  storeEntry(grader, {
+    id: grader,
     tag: 'TextSelectionGrader',
-    attributes: { id: graderRef, target: inputRef, gradeMode },
-    kids: [blockRef(inputRef)],
+    attributes: { id: grader, target: input, gradeMode: problemGradeMode(problemValues) },
+    kids: [blockReference(input, ns)],
   });
-
-  // The real CapaProblem container: owns the chrome, footer, and showAnswer.
-  storeEntry(problemRef, {
-    id: problemRef,
+  storeEntry(problem, {
+    id: problem,
     tag: 'CapaProblem',
-    attributes: problemAttrs,
-    kids: [blockRef(graderRef)],
+    attributes: problemValues,
+    kids: [blockReference(grader, ns)],
   });
-
-  return [blockRef(problemRef)];
-}
-
-export const fields = state.fields([]);
+  return [blockReference(problem, ns)];
+});
+// Tells the platform to load the generated problem along with this block.
+expandingParser.staticKids = directKidDefinitionKeys;
+expandingParser.childMode = 'text';
 
 const SimpleTextSelection = dev({
-  ...peggyParser(parser, { postprocess: generateComposition, skipStoreEntry: false }),
+  ...expandingParser(),
   name: 'SimpleTextSelection',
-  category: 'language-arts',
-  description: 'Text-highlighting problem in a terse one-tag syntax: the learner selects words or phrases marked in the passage. Expands to a CapaProblem wrapping a TextSelectionGrader + TextSelectionInput.',
-  // Non-conventional: this block doesn't render itself — it generates a
-  // CapaProblem subtree in postprocess, so it reuses the shared layout Noop
-  // renderer (the SimpleSortable / MarkupProblem pattern).
+  description: 'Text selection problem in a terse format - expands to CapaProblem+TextSelectionGrader+TextSelectionInput',
+  grammars: ['textSelectionpeg'],
+  // This block draws nothing of its own; its one kid, the problem, is drawn.
   componentLoader: () => import('@/components/blocks/layout/_Noop').then(m => m.default),
-  fields,
-  // Problem attributes pass through to the generated CapaProblem.
+  fields: state.fields([]),
   attributes: z.object({
-    mode: z.enum(['immediate', 'graded', 'selfcheck']).optional()
-      .describe('Interaction mode: "immediate" (live feedback, default), "graded" (Check button), or "selfcheck" (reveal answer to compare)'),
-    ...problemAttributes.shape,
-    // Forwarded to the generated TextSelectionInput, which owns their semantics.
-    separatorRegexp: z.string().optional()
-      .describe('JavaScript regexp source dividing the passage into selectable chunks (e.g. "\\." for sentences, "\\|" for hand-placed markers). Absent: the learner selects single words.'),
-    separatorHidden: z_olx_boolean.optional()
-      .describe('true: the matched separator is consumed and never rendered. false (default): it stays at the end of the left chunk and renders as content.'),
-    ...src,  // Optional external passage file (peggyParser loads it).
-  }),
-  // peggyParser sets staticKids: () => [], but SimpleTextSelection generates its
-  // CapaProblem (and its grader/input subtree) dynamically in postprocess.
-  // Without this, collectBlockWithKids won't ship the generated CapaProblem and
-  // the client render fails with "Block <id>_problem not found in content".
-  // Mirrors SimpleSortable/MarkupProblem; the generated CapaProblem's own
-  // staticKids recurses the rest of the subtree.
-  staticKids: directKidDefinitionKeys,
+    ...passageAttributes,
+    target: NO_TARGET,
+    ...problemSchema,
+    mode: z.enum(['immediate', 'graded', 'selfcheck']).default('immediate')
+      .describe('immediate: graded as the learner selects; graded: on Check; ' +
+        'selfcheck: as graded, with the answer always available'),
+  }).strict(),
 });
 
 export default SimpleTextSelection;

@@ -1,0 +1,12 @@
+<SimpleTextSelection id="text_selection_bracketed" title="Checking your own work" pick="bracketed" mode="graded"><![CDATA[
+Franklin describes how he practised writing. Five phrases can be selected. Choose the step in which he finds out how well he has done.
+---
+With this view I took some of the papers, and, ~~making short hints of the sentiment in each sentence|hints~~, ~~laid them by a few days|wait~~, and then, without looking at the book, ~~try'd to compleat the papers again|rewrite~~, by expressing each hinted sentiment at length, and as fully as it had been expressed before, in any suitable words that should come to hand. Then I [compared my *Spectator* with the original|compare], discovered some of my faults, and ~~corrected them|correct~~.
+---
+all: Yes. The original is his answer key.
+: Which step tells him whether his version is good?
+---
+hints & wait: This prepares the exercise. He has not written anything yet.
+rewrite: This is the exercise itself. How does he learn whether it went well?
+correct: He can only correct the faults once he has found them.
+]]></SimpleTextSelection>
